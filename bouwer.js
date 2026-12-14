@@ -364,7 +364,7 @@ const bpm = () => T.bpm;
 const DIR = () => DIRS[T.dir];
 const stepDur = () => 60 / T.bpm / 4;
 const LOOK = .14;
-let play = null, flashAt = -9;              // { bus, startStep, endStep, step, nextT, t0, prevHz:{} }
+let play = null, flashAt = -9, pausedAt = null;              // { bus, startStep, endStep, step, nextT, t0, prevHz:{} }
 
 function secSteps(s) { return s.bars * 16; }
 function totalSteps() { return T.sections.reduce((a, s) => a + secSteps(s), 0); }
@@ -373,10 +373,12 @@ function stepToSec(abs) {
   for (let i = 0; i < T.sections.length; i++) { const n = secSteps(T.sections[i]); if (abs < acc + n) return { i, local: abs - acc, start: acc }; acc += n; }
   return null;
 }
-function startPlay(fromSec = 0, onEnd = null) {
+function startPlay(fromSec = 0, onEnd = null, fromStep = null) {
   audio(); stopPlay(true);
   if (!T.sections.length) return;
   let start = 0; for (let i = 0; i < fromSec; i++) start += secSteps(T.sections[i]);
+  if (fromStep !== null) { start = clamp(fromStep - fromStep % 4, 0, Math.max(0, totalSteps() - 1)); }
+  pausedAt = null;
   const t0 = ac.currentTime + .08;
   play = { bus: newPlayBus(), startStep: start, endStep: totalSteps(), step: start, nextT: t0, t0, prevHz: {}, onEnd, started: new Set() };
   audio.dl.delayTime.setValueAtTime(stepDur() * 3, ac.currentTime);
@@ -1279,6 +1281,14 @@ function fatTrack() {
   ];
 }
 let fatSeen = (() => { try { return localStorage.getItem('bp-meteoor') === '1'; } catch (e) { return false; } })();
+// pauze / verder en terug naar het begin (vaste knopjes linksonder, altijd in beeld)
+function togglePause() {
+  if (rec.state === 'rec') return;
+  if (play) { const st = Math.floor(play.startStep + Math.max(0, ac.currentTime - play.t0) / stepDur()); stopPlay(); pausedAt = st < totalSteps() ? st : null; }
+  else { cam.pan = null; startPlay(0, null, pausedAt); }
+}
+function restartPlay() { if (rec.state === 'rec') return; pausedAt = null; cam.pan = null; startPlay(0); }
+const ppPos = () => [42, H - 36], rsPos = () => [92, H - 36];
 function loadFat() {
   fatSeen = true; try { localStorage.setItem('bp-meteoor', '1'); } catch (e) {}
   if (T.sections.length) saveVersion();
@@ -1320,6 +1330,20 @@ function drawUI(g, W, H, pt, now) {
   g.save();
   if (ptr.on) { const R = drag ? 120 : 80, gc = mixc(LK().glow, W3, .4), gr = g.createRadialGradient(ptr.x, ptr.y, 0, ptr.x, ptr.y, R);
     gr.addColorStop(0, rgba(gc, drag ? .24 : .1)); gr.addColorStop(1, rgba(gc, 0)); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(ptr.x, ptr.y, R, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over'; }
+  if (T.sections.length) {
+    const [px, py] = ppPos(), [qx, qy] = rsPos(), h1 = hoverUI && hoverUI.pp ? 1 : 0, h2 = hoverUI && hoverUI.rs ? 1 : 0;
+    const beat = 60 / T.bpm, ph = ((now % beat) + beat) % beat / beat, pu = play ? Math.pow(1 - ph, 3) : 0, gc = LK().glow;
+    const R = 20 * (1 + h1 * .1);
+    const gr = g.createRadialGradient(px, py, 0, px, py, R * 2.2); gr.addColorStop(0, rgba(play ? C.lime : gc, .18 + pu * .3 + h1 * .15)); gr.addColorStop(1, rgba(gc, 0));
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(px, py, R * 2.2, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over';
+    g.beginPath(); g.arc(px, py, R, 0, TAU); g.fillStyle = 'rgba(255,255,255,.08)'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = `rgba(255,255,255,${.5 + h1 * .4})`; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.92)';
+    if (play) { g.fillRect(px - 7, py - 8, 5, 16); g.fillRect(px + 2, py - 8, 5, 16); }        // pauze
+    else { g.beginPath(); g.moveTo(px - 5, py - 9); g.lineTo(px + 9, py); g.lineTo(px - 5, py + 9); g.closePath(); g.fill(); }   // spelen / verder
+    if (pausedAt !== null && !play) { const f = pausedAt / Math.max(1, totalSteps()); g.beginPath(); g.arc(px, py, R + 4, -Math.PI / 2, -Math.PI / 2 + f * TAU); g.lineWidth = 2.5; g.lineCap = 'round'; g.strokeStyle = rgba(C.lime, .9); g.stroke(); }
+    const a = .55 + h2 * .4; g.fillStyle = `rgba(255,255,255,${a})`;                        // terug naar het begin
+    g.fillRect(qx - 9, qy - 8, 3.5, 16); g.beginPath(); g.moveTo(qx + 8, qy - 8); g.lineTo(qx - 4, qy); g.lineTo(qx + 8, qy + 8); g.closePath(); g.fill();
+  }
   { // rond pijltje: opnieuw beginnen met een lege sliert
     const [ex, ey] = emptyPos(), hv = hoverUI && hoverUI.empty ? 1 : 0, r = 11 * (1 + hv * .15), a0 = -Math.PI * .35 + hv * Math.sin(pt * 6) * .2, a1 = a0 + Math.PI * 1.65;
     g.beginPath(); g.arc(ex, ey, r, a0, a1); g.lineWidth = 3.2; g.lineCap = 'round'; g.strokeStyle = `rgba(255,255,255,${.55 + hv * .4})`; g.stroke();
@@ -1379,6 +1403,17 @@ function drawUI(g, W, H, pt, now) {
     const gl = g.createLinearGradient(0, c.y - ry, 0, c.y + ry); gl.addColorStop(0, 'rgba(255,255,255,.55)'); gl.addColorStop(.45, 'rgba(255,255,255,0)'); gl.addColorStop(1, 'rgba(0,0,0,.4)'); g.fillStyle = gl; g.fillRect(c.x - rx, c.y - ry, rx * 2, ry * 2);
     g.restore(); g.beginPath(); g.ellipse(c.x, c.y, rx, ry, 0, 0, TAU); g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.55)'; g.stroke();
   }
+  { // bewaren zichtbaar maken: een druppel vliegt uit het flesje naar de rij versies
+    const e = (performance.now() / 1000 - verFx) / .7, vg = verGeom();
+    if (e >= 0 && e < 1 && vg.length) {
+      const [vx, vy] = vialPos(), t2 = vg[0], u = 1 - Math.pow(1 - e, 3), x = lerp(vx, t2.x, u), y = lerp(vy, t2.y, u) - Math.sin(u * Math.PI) * 26;
+      const gc = mixc(LK().glow, W3, .4), gr = g.createRadialGradient(x, y, 0, x, y, 22);
+      gr.addColorStop(0, rgba(gc, .8 * (1 - e * .5))); gr.addColorStop(1, rgba(gc, 0));
+      g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(x, y, 22, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over';
+      ball(g, x, y, 5, gc);
+      if (e > .8) { g.beginPath(); g.ellipse(t2.x, t2.y, t2.rx + (e - .8) * 60, t2.ry + (e - .8) * 40, 0, 0, TAU); g.lineWidth = 2; g.strokeStyle = rgba(gc, (1 - e) * 4); g.stroke(); }
+    }
+  }
   // overzicht van het hele nummer (als het buiten beeld loopt)
   if (!curCam.fits && T.sections.length) {
     const sg = stripGeom(), hv = hoverUI && hoverUI.strip || (drag && drag.kind === 'strip') ? 1 : 0;
@@ -1410,6 +1445,8 @@ function pickUI(sx, sy) {
   const [vx, vy] = vialPos(); if (Math.hypot(sx - vx, sy - vy) < 22) return { vial: true };
   const [ex, ey] = emptyPos(); if (Math.hypot(sx - ex, sy - ey) < 19) return { empty: true };
   const [fx, fy] = fatPos(); if (Math.hypot(sx - fx, sy - fy) < 26) return { fat: true };
+  { const [a, b] = ppPos(); if (Math.hypot(sx - a, sy - b) < 26) return { pp: true }; }
+  { const [a, b] = rsPos(); if (Math.hypot(sx - a, sy - b) < 20) return { rs: true }; }
   for (const c of verGeom()) if (Math.abs(sx - c.x) < c.rx + 3 && Math.abs(sy - c.y) < c.ry + 5) return { ver: c.v };
   if (!curCam.fits && T.sections.length) { const sg = stripGeom(); if (Math.abs(sy - sg.y) < 14 && sx > sg.x0 - 10 && sx < sg.x0 + sg.w + 10) return { strip: true }; }
   for (let i = gal.length - 1; i >= 0; i--) { const it = gal[i]; if (Math.hypot(sx - it.x, sy - it.y) < it.r + 7) return { gal: it }; }
@@ -1438,7 +1475,7 @@ function build() {
     </ul>
     <h4>Spelen, bewaren, opnieuw</h4>
     <ul>
-      <li>De lens aan het begin van de buis: vanaf het begin spelen / stoppen. Tik op een cel: speel vanaf daar (nog eens: stop).</li>
+      <li><b>Linksonder</b> (altijd in beeld): de ronde knop = spelen / pauze / verder waar je was (de groene boog laat zien hoe ver je was); het streepje met pijl ernaast = terug naar het begin. Ook: de lens aan het begin van de buis, en tik op een cel om vanaf daar te spelen.</li>
       <li>Het kristal aan het eind: tikken = andere richting (rollend · zwoel · techno · house), de ruimte kleurt mee. Vasthouden = ander tempo (alleen gangbare bpm's).</li>
       <li>Het flesje linksboven: deze stand bewaren. Ernaast verschijnen druppels: tik er een om die versie terug te halen; vasthouden haalt de druppel weg.</li>
       <li>Je begint met een lege sliert. Het ronde pijltje helemaal linksboven: opnieuw leeg beginnen. Je huidige nummer wordt eerst automatisch als druppel bewaard.</li>
@@ -1447,7 +1484,7 @@ function build() {
     </ul>
     <h4>Toetsen en muis (computer)</h4>
     <ul>
-      <li><b>H</b> of <b>?</b>: deze uitleg · <b>Spatie</b> spelen / stoppen · <b>Ctrl+Z</b> terug · <b>Ctrl+Y</b> of <b>Ctrl+Shift+Z</b> opnieuw · <b>Esc</b> loslaten / stoppen met tikken.</li>
+      <li><b>H</b> of <b>?</b>: deze uitleg · <b>Spatie</b> pauze / verder · <b>Ctrl+Z</b> terug · <b>Ctrl+Y</b> of <b>Ctrl+Shift+Z</b> opnieuw · <b>Esc</b> loslaten / stoppen met tikken.</li>
       <li><b>Delete</b> of <b>Backspace</b>: de vorm onder de muis weghalen · <b>L</b>: de cel onder de muis op slot / los.</li>
       <li>Scrollen op een vorm: groter/kleiner · <b>Shift</b> + scrollen: harder/zachter · <b>Alt</b> + scrollen: toonhoogte · scrollen op een cel: lengte · scrollen op het kristal: tempo.</li>
       <li>Scrollen in de ruimte of <b>Ctrl</b> + scrollen: zoomen · slepen in de ruimte: schuiven · dubbelklik: alles terug in beeld.</li>
@@ -1598,6 +1635,8 @@ function onDown(e) {
     if (u.vial) { saveVersion(); return; }
     if (u.empty) { emptyTrack(); return; }
     if (u.fat) { loadFat(); return; }
+    if (u.pp) { togglePause(); return; }
+    if (u.rs) { restartPlay(); return; }
     if (u.strip) { drag = { kind: 'strip', id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: true }; cam.pan = stripUnmap(sx, stripGeom()); cam.py = 0; return; }
     const it = u.gal; if (!it) return;
     if (it.kind === 'egg') { drag = { kind: 'egg', src: it, id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false, hold: setTimeout(startListen, 550) }; return; }
@@ -1609,7 +1648,7 @@ function onDown(e) {
   if (e.button === 2) { if (hit.sec) duplicateSection(hit.sec); return; }
   if (e.button !== 0) return;
   e.preventDefault();
-  if (hit.head) { if (play) stopPlay(); else { cam.pan = null; startPlay(0); } return; }
+  if (hit.head) { if (play) { stopPlay(); pausedAt = null; } else restartPlay(); return; }
   const base = { id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false, wx: hit.p.x, wy: hit.p.y, p0: hit.p, camX: curCam.x, camY: curCam.y, touch: e.pointerType === 'touch' };
   if (hit.tail) {        // tik: andere richting · vasthouden: ander tempo
     const d = { ...base, kind: 'tail' };
@@ -1787,7 +1826,7 @@ function onKey(e) {
   if (!isOpen) return;
   if (!helpEl.hidden) { if (e.key === 'Escape' || e.key === ' ') { e.preventDefault(); closeHelp(); } return; }
   if ((e.key === '?' || e.key.toLowerCase() === 'h') && !e.ctrlKey && !e.metaKey) { e.preventDefault(); openHelp(); return; }
-  if (e.code === 'Space' && !e.repeat) { e.preventDefault(); if (listen.on) tapIn(); else if (rec.state !== 'rec') { if (play) stopPlay(); else startPlay(0); } return; }
+  if (e.code === 'Space' && !e.repeat) { e.preventDefault(); if (listen.on) tapIn(); else togglePause(); return; }
   if (rec.state === 'rec') return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
