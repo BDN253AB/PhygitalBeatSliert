@@ -1252,7 +1252,8 @@ function galItem(key, kind, extra) {
 }
 const inSpace = sy => Math.abs(sy - spineSY) > galBand + 30;
 function updateGalaxy(dt, pt) {
-  const keys = [...TYPE_ORDER.map(t => 'type:' + t), 'egg'];
+  const seen = new Set(), uniq = seedList.filter(id => { const f = seedLook(id).form; if (seen.has(f)) return false; seen.add(f); return true; });   // elke vorm maar één keer
+  const keys = [...TYPE_ORDER.map(t => 'type:' + t), ...uniq.map(id => 'seed:' + id), 'egg'];
   gal = keys.map(k => k === 'egg' ? galItem(k, 'egg', {}) : k.startsWith('type:') ? galItem(k, 'type', { type: k.slice(5) }) : galItem(k, 'seed', { id: k.slice(5) }));
   spineSY = H * curCam.cy - curCam.y * curCam.zoom;
   galBand = Math.min(H * .34, Math.max(60, maxRy * curCam.zoom * 1.05 + 14));
