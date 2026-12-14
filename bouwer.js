@@ -778,9 +778,9 @@ function spec(g, x, y, rx, ry, rot, a = .85) { g.save(); g.translate(x, y); g.ro
 
 // ---------- de objecten (rond 0,0 getekend) ----------
 function drGear(g, r, t, p, e, c, n) {
-  const sp = r * .62;
+  const rr = r * .85 / (1 + (n - 1) * .35), sp = rr * 2.05;
   for (let k = 0; k < n; k++) {
-    const x = (k - (n - 1) / 2) * sp, w = r * .34, h = r * (1 + p * .14);
+    const x = (k - (n - 1) / 2) * sp, w = rr * (1 + p * .14), h = rr * (1 + p * .14);   // rond, niet platgedrukt
     const teeth = 9 + Math.round(e * 9), tl = .1 + e * .18, N = teeth * 4;
     g.beginPath();
     for (let i = 0; i <= N; i++) { const a = i / N * TAU, q = i % 4, o = (q === 1 || q === 2) ? 1 + tl : 1; g.lineTo(x + Math.cos(a) * w * o, Math.sin(a) * h * o); }
@@ -789,7 +789,6 @@ function drGear(g, r, t, p, e, c, n) {
     lg.addColorStop(0, rgba(mixc(c, W3, .45))); lg.addColorStop(.5, rgba(c)); lg.addColorStop(1, rgba(mixc(c, K3, .35)));
     g.fillStyle = lg; g.fill();
     g.beginPath(); g.ellipse(x - w * .18, 0, w * .6, h * .7, 0, 0, TAU); g.fillStyle = rgba(mixc(c, K3, .12)); g.fill();
-    g.lineWidth = Math.max(1, w * .12); g.strokeStyle = rgba(mixc(c, W3, .35), .8); g.stroke();
     g.beginPath(); g.ellipse(x - w * .2, 0, w * .2, h * .26, 0, 0, TAU); g.fillStyle = 'rgba(40,10,30,.22)'; g.fill();
     spec(g, x - w * .45, -h * .55, w * .12, h * .18, .2, .7);
   }
@@ -913,7 +912,7 @@ function drSeed(g, r, t, p, L, lv) {
         g.beginPath(); g.moveTo(-sa * w, ca * w + r * .4); g.lineTo(ca * Lg, sa * Lg + r * .4); g.lineTo(sa * w, -ca * w + r * .4); g.closePath();
         const lg = g.createLinearGradient(0, r * .4, ca * Lg, sa * Lg + r * .4);
         lg.addColorStop(0, rgba(mixc(i % 2 ? L.a : L.b, K3, .3), .8)); lg.addColorStop(1, rgba(mixc(i % 2 ? L.a : L.b, W3, .6), .85));
-        g.fillStyle = lg; g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.5)'; g.stroke();
+        g.fillStyle = lg; g.fill();
       }
       break;
     }
@@ -954,15 +953,14 @@ function drSeed(g, r, t, p, L, lv) {
       g.save(); g.beginPath(); g.roundRect(-w, -h, w * 2, h * 2, w * .3); g.fillStyle = 'rgba(255,255,255,.42)'; g.fill(); g.clip();
       for (let y = -h, row = 0; y < h; y += r * .24, row++) for (let x = -w; x < w + r * .3; x += r * .26) { g.beginPath(); g.arc(x + (row % 2) * r * .13, y, r * .06, 0, TAU); g.fillStyle = rgba(L.a, .85); g.fill(); }
       g.restore();
-      g.beginPath(); g.roundRect(-w, -h, w * 2, h * 2, w * .3); g.lineWidth = 1.3; g.strokeStyle = rgba(mixc(L.a, W3, .3), .6); g.stroke();
-      g.beginPath(); g.ellipse(0, -h + 2, w * .9, w * .2, 0, 0, TAU); g.strokeStyle = 'rgba(255,255,255,.8)'; g.stroke();
+            g.beginPath(); g.ellipse(0, -h + 2, w * .9, w * .2, 0, 0, TAU); g.strokeStyle = 'rgba(255,255,255,.8)'; g.stroke();
       break;
     }
     case 'pyramid': {
       g.beginPath(); g.moveTo(-r * .7, r * .9); g.lineTo(r * .7, r * .9); g.lineTo(r * .16, -r); g.lineTo(-r * .16, -r); g.closePath();
       const lg = g.createLinearGradient(-r, -r, r, r);
       lg.addColorStop(0, '#f4f6fa'); lg.addColorStop(.35, '#9aa2ae'); lg.addColorStop(.55, '#ffffff'); lg.addColorStop(1, '#7d8694');
-      g.fillStyle = lg; g.fill(); g.lineWidth = Math.max(1.5, r * .09); g.strokeStyle = rgba(mixc(L.a, W3, .25)); g.stroke();
+      g.fillStyle = lg; g.fill();
       g.beginPath(); g.moveTo(-r * .3, r * .5); g.lineTo(r * .05, -r * .5); g.lineWidth = r * .08; g.strokeStyle = 'rgba(255,255,255,.7)'; g.stroke();
       break;
     }
@@ -985,7 +983,6 @@ function drSeed(g, r, t, p, L, lv) {
       break;
     default: {   // lens
       g.beginPath(); g.ellipse(0, 0, r, r * .82, 0, 0, TAU); g.fillStyle = 'rgba(255,255,255,.45)'; g.fill();
-      g.lineWidth = 1.4; g.strokeStyle = rgba(L.a, .55); g.stroke();
       g.save(); g.setLineDash([r * .1, r * .1]); g.beginPath(); g.ellipse(r * .1, -r * .1, r * .6, r * .5, 0, 0, TAU); g.lineWidth = r * .1; g.strokeStyle = rgba(L.a, .9); g.stroke(); g.restore();
       ball(g, r * .1, -r * .1, r * .38 * (1 + p * .2), L.b === L.a ? C.lime : L.b);
       spec(g, -r * .45, -r * .4, r * .16, r * .07, -.4, .8);
