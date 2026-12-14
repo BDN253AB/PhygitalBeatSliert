@@ -8,9 +8,12 @@ Een tekstloze, phygital nummer-bouwer. Vormen zweven als een sterrenstelsel rond
 
 ## Wat je kunt doen
 
-- **Vormen erin slepen.** Tik op een zwevende vorm voor een andere variant van dat geluid (andere kleur en klank, zelfde soort).
+- **Vormen erin slepen.** Klikken start nooit het nummer; dat doen de speelknop, het beeldje aan het begin en de tijdlijn.
+   Tik op een zwevende vorm voor een andere variant van dat geluid (andere kleur en klank, zelfde soort).
 - **Uitrekken of vasthouden** maakt een vorm groter en harder; omlaag slepen of knijpen maakt hem kleiner. Weggooien in de ruimte haalt hem eruit.
-- **Vier stijlen** met elk een eigen wereld en lijn: rollend (UV-paars en rood, bliksem-zigzag), zwoel (geel en rood, parelsnoer), techno (fluorgroen en roze, laser) en house (roze en cyaan, lint). Wisselen speelt gewoon door.
+- **Vier genres** met elk een eigen wereld en lijn: downtempo (UV-paars en rood, bliksem-zigzag), reggaeton (geel en rood, parelsnoer), schranz (snoeiharde treintechno, fluorgroen en roze, laser) en drill (ijzig cyaan, lint). Wisselen speelt gewoon door.
+- **Diepte**: een sub en warm breed bed eronder voor een vol, volwassen geluid.
+- **Overgangen**: schuif een cel over de vorige heen voor een kortere, punchier overgang.
 - **Zoet ↔ rauw**: de lichtstreep rechts verandert het karakter van het hele nummer.
 - **Climax bouwen** met de wervelkegel (spanning).
 - **Tijdlijn** onderaan: klik of sleep om naar een plek te springen.
