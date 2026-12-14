@@ -1215,7 +1215,7 @@ function updateGalaxy(dt, pt) {
   gal = keys.map(k => k === 'egg' ? galItem(k, 'egg', {}) : k.startsWith('type:') ? galItem(k, 'type', { type: k.slice(5) }) : galItem(k, 'seed', { id: k.slice(5) }));
   spineSY = H * curCam.cy - curCam.y * curCam.zoom;
   galBand = Math.min(H * .34, Math.max(60, maxRy * curCam.zoom * 1.05 + 14));
-  const top = Math.max(0, spineSY - galBand - 16), bot = Math.max(0, H - 50 - (spineSY + galBand));
+  const top = Math.max(0, spineSY - galBand - 16), bot = Math.max(0, H - 72 - (spineSY + galBand));
   for (const it of gal) {
     const held = (hoverUI && hoverUI.gal === it) || (drag && drag.src === it);
     it.hov += ((held ? 1 : 0) - it.hov) * Math.min(1, dt * 10);
@@ -1320,7 +1320,7 @@ function removeVersion(v) {
   versions = versions.filter(x => x !== v); try { localStorage.setItem('bp-versies', JSON.stringify(versions)); } catch (e) {}
 }
 // ---------- overzicht van het hele nummer onderaan, alleen als het buiten beeld loopt ----------
-function stripGeom() { const w = Math.min(W * .46, 520); return { x0: (W - w) / 2, w, y: H - 24 }; }
+function stripGeom() { const w = Math.min(W * .46, 520); return { x0: (W - w) / 2, w, y: H - 50 }; }
 const stripMap = (wx, sg) => sg.x0 + clamp((wx - headX()) / (tailX() - headX() || 1), 0, 1) * sg.w;
 const stripUnmap = (sx, sg) => headX() + clamp((sx - sg.x0) / sg.w, 0, 1) * (tailX() - headX());
 
@@ -1423,6 +1423,13 @@ function drawUI(g, W, H, pt, now) {
     g.beginPath(); g.roundRect(va - 3, sg.y - 10, vb - va + 6, 20, 10); g.fillStyle = `rgba(255,255,255,${.06 + hv * .06})`; g.fill(); g.lineWidth = 1; g.strokeStyle = `rgba(255,255,255,${.35 + hv * .3})`; g.stroke();
     const pp = playPos(now); if (pp) { const x = stripMap(phX(pp), sg); ball(g, x, sg.y, 3.5, [120, 200, 255]); }
   }
+  for (const d of dirDots()) {   // stijlbolletjes
+    const st = STYLE[d.k], cur = d.k === T.dir, hv = hoverUI && hoverUI.dir && hoverUI.dir.k === d.k ? 1 : 0, r = (cur ? 10 : 7) * (1 + hv * .2);
+    const gr = g.createRadialGradient(d.x, d.y, 0, d.x, d.y, r * 2.4); gr.addColorStop(0, rgba(st.glow, cur ? .35 : .12 + hv * .2)); gr.addColorStop(1, rgba(st.glow, 0));
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(d.x, d.y, r * 2.4, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over';
+    ball(g, d.x, d.y, r, mixc(st.bg[0], st.glow, .35));
+    if (cur) { g.beginPath(); g.arc(d.x, d.y, r + 4, 0, TAU); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,.8)'; g.stroke(); }
+  }
   // discobal: video opnemen
   const [rx, ry] = recPos(), shake = performance.now() / 1000 - rec.bad < .5 ? Math.sin(pt * 60) * 3 : 0;
   const rl = trayLayer('rec', 'tik', null); rl.edge = 1; const rlv = vis.layer(rl); rlv.spawn = 1; rlv.tt = pt;
@@ -1446,6 +1453,7 @@ function pickUI(sx, sy) {
   const [ex, ey] = emptyPos(); if (Math.hypot(sx - ex, sy - ey) < 19) return { empty: true };
   const [fx, fy] = fatPos(); if (Math.hypot(sx - fx, sy - fy) < 26) return { fat: true };
   { const [a, b] = ppPos(); if (Math.hypot(sx - a, sy - b) < 26) return { pp: true }; }
+  for (const d of dirDots()) if (Math.hypot(sx - d.x, sy - d.y) < 14) return { dir: d };
   { const [a, b] = rsPos(); if (Math.hypot(sx - a, sy - b) < 20) return { rs: true }; }
   for (const c of verGeom()) if (Math.abs(sx - c.x) < c.rx + 3 && Math.abs(sy - c.y) < c.ry + 5) return { ver: c.v };
   if (!curCam.fits && T.sections.length) { const sg = stripGeom(); if (Math.abs(sy - sg.y) < 14 && sx > sg.x0 - 10 && sx < sg.x0 + sg.w + 10) return { strip: true }; }
@@ -1476,7 +1484,7 @@ function build() {
     <h4>Spelen, bewaren, opnieuw</h4>
     <ul>
       <li><b>Linksonder</b> (altijd in beeld): de ronde knop = spelen / pauze / verder waar je was (de groene boog laat zien hoe ver je was); het streepje met pijl ernaast = terug naar het begin. Ook: de lens aan het begin van de buis, en tik op een cel om vanaf daar te spelen.</li>
-      <li>Het kristal aan het eind: tikken = andere richting (rollend · zwoel · techno · house), de ruimte kleurt mee. Vasthouden = ander tempo (alleen gangbare bpm's).</li>
+      <li><b>De vier gekleurde bolletjes onderaan</b>: tik er een om van stijl te wisselen (rollend · zwoel · techno · house); de ruimte kleurt mee vanaf dat bolletje. Het kristal aan het eind: tikken = volgende stijl, vasthouden = ander tempo (alleen gangbare bpm's).</li>
       <li>Het flesje linksboven: deze stand bewaren. Ernaast verschijnen druppels: tik er een om die versie terug te halen; vasthouden haalt de druppel weg.</li>
       <li>Je begint met een lege sliert. Het ronde pijltje helemaal linksboven: opnieuw leeg beginnen. Je huidige nummer wordt eerst automatisch als druppel bewaard.</li>
       <li><b>Het gloeiende meteoortje</b> ernaast (met de knipperende cirkel zolang je hem nog niet geprobeerd hebt): de bouwer maakt zelf een vet nummer in de huidige richting, met intro, opbouw, twee climaxen en drops, en speelt het meteen af. Elke tik een nieuwe variant; je eigen nummer gaat eerst als druppel opzij.</li>
@@ -1522,13 +1530,18 @@ function resize() {
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
 }
 function restartIfPlaying() { if (play) { const pp = playPos(ac.currentTime); startPlay(pp ? pp.i : 0); } }
-function cycleDir() {
-  const i = DIR_ORDER.indexOf(T.dir);
-  Object.assign(bgState, { from: T.dir, t: performance.now() / 1000, x: (tailX() - curCam.x) * curCam.zoom + W / 2, y: H * curCam.cy - curCam.y * curCam.zoom });
-  change(() => { T.dir = DIR_ORDER[(i + 1) % DIR_ORDER.length]; T.bpm = DIR().bpm; });
+function setDir(key, x, y) {
+  if (key === T.dir) return;
+  Object.assign(bgState, { from: T.dir, t: performance.now() / 1000, x, y });
+  change(() => { T.dir = key; T.bpm = DIR().bpm; });
   restartIfPlaying();
   blip((b, t) => INST.impact(b, t, .5));
 }
+function cycleDir() {
+  setDir(DIR_ORDER[(DIR_ORDER.indexOf(T.dir) + 1) % DIR_ORDER.length], (tailX() - curCam.x) * curCam.zoom + W / 2, H * curCam.cy - curCam.y * curCam.zoom);
+}
+// vier gekleurde bolletjes onderaan: direct van stijl wisselen
+const dirDots = () => DIR_ORDER.map((k, i) => ({ k, x: W / 2 + (i - 1.5) * 30, y: H - 22 }));
 function blip(fn) { if (!ac) return; const b = newPlayBus(); fn(b, ac.currentTime + .01); setTimeout(() => b.kill(), 1600); }
 
 // scherm ↔ wereld
@@ -1636,6 +1649,7 @@ function onDown(e) {
     if (u.empty) { emptyTrack(); return; }
     if (u.fat) { loadFat(); return; }
     if (u.pp) { togglePause(); return; }
+    if (u.dir) { setDir(u.dir.k, u.dir.x, u.dir.y); return; }
     if (u.rs) { restartPlay(); return; }
     if (u.strip) { drag = { kind: 'strip', id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: true }; cam.pan = stripUnmap(sx, stripGeom()); cam.py = 0; return; }
     const it = u.gal; if (!it) return;
