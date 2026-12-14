@@ -409,6 +409,7 @@ function startPlay(fromSec = 0, onEnd = null, fromStep = null) {
 function stopPlay(silent) {
   if (!play) return;
   play.bus.kill(); const cb = play.onEnd; play = null;
+  if (curCam && !curCam.fits && cam.pan === null) { cam.pan = curCam.x; cam.py = curCam.y; }
   if (audio.ten) { audio.ten.frequency.cancelScheduledValues(ac.currentTime); audio.ten.frequency.setTargetAtTime(10, ac.currentTime, .04); }
   if (!silent) ui.playState(false);
   if (cb && !silent) cb(false);
@@ -1208,6 +1209,13 @@ function camFor(W, H, now, forExport) {
   let x = (headX() + tailX()) / 2, y = 0;
   if (!fits) x = pp ? clamp(phX(pp), lo, hi) : hi;
   if (forExport) return { x, y, zoom, base, cy, fits };
+  const handPan = drag && (drag.kind === 'pan' || drag.kind === 'strip' || drag.kind === 'pinch');
+  if (pp && !fits && cam.pan !== null && !handPan) {          // tikken op een cel: beeld blijft staan tot het licht de rand bereikt
+    if (Math.abs(phX(pp) - cam.pan) * zoom > W * .4) { cam.sx = cam.pan; cam.pan = null; cam.py = 0; }
+  }
+  if (pp && !fits && cam.pan === null && cam.sx !== null && isFinite(cam.sx)) {   // meelopen met speling: niet steeds centreren
+    const m = W * .28 / zoom, px = phX(pp); x = clamp(clamp(cam.sx, px - m, px + m), lo, hi);
+  }
   if (cam.pan !== null) { x = cam.pan; y = cam.py; cam.sx = x; }
   else { if (cam.sx === null || !isFinite(cam.sx)) cam.sx = x; cam.sx += (x - cam.sx) * Math.min(1, frameDt * 3.5); x = cam.sx; }
   return { x, y, zoom, base, cy, fits };
@@ -1227,6 +1235,15 @@ function trayLayer(key, type, seed) {
   if (!l) { l = { id: 'tray-' + key, type, size: .5, edge: type === 'tik' ? .2 : .3, pitch: 0, seed }; trayLayers.set(key, l); }
   return l;
 }
+const VAR_PITCH = [0, -5, 3, 7, -3, 5, -7, 2], VAR_EDGE = [.3, .12, .55, .22, .75, .4, .18, .62];
+function varLayer(type, n) {          // n-de variant van een soort: andere toonhoogte, hardheid, en bij perc een ander ritme
+  const l = trayLayer(type, type, null);
+  l.pitch = ['kick', 'klap', 'spanning'].includes(type) ? Math.round(VAR_PITCH[n % 8] / 2) : VAR_PITCH[n % 8];
+  l.edge = VAR_EDGE[n % 8];
+  const ids = seedList.filter(id => seeds.get(id) && seeds.get(id).steps);
+  l.seed = type === 'perc' && n > 0 && ids.length ? seeds.get(ids[(n - 1) % ids.length]) : null;
+  return l;
+}
 function galItem(key, kind, extra) {
   let it = galMap.get(key);
   if (!it) { const r = rngFrom('g' + key); it = { key, kind, ...extra, th: r() * TAU, ring: r(), depth: .62 + r() * .55, wob: r() * TAU, hov: 0, x: 0, y: 0, r: 10 }; galMap.set(key, it); }
@@ -1234,7 +1251,7 @@ function galItem(key, kind, extra) {
 }
 const inSpace = sy => Math.abs(sy - spineSY) > galBand + 30;
 function updateGalaxy(dt, pt) {
-  const keys = [...TYPE_ORDER.map(t => 'type:' + t), ...seedList.map(id => 'seed:' + id), 'egg'];
+  const keys = [...TYPE_ORDER.map(t => 'type:' + t), 'egg'];
   gal = keys.map(k => k === 'egg' ? galItem(k, 'egg', {}) : k.startsWith('type:') ? galItem(k, 'type', { type: k.slice(5) }) : galItem(k, 'seed', { id: k.slice(5) }));
   spineSY = H * curCam.cy - curCam.y * curCam.zoom;
   galBand = Math.min(H * .34, Math.max(60, maxRy * curCam.zoom * 1.05 + 14));
@@ -1290,12 +1307,14 @@ function fatTrack() {
   const sd = () => seedList.length ? seeds.get(seedList[Math.floor(r() * seedList.length)]) || null : null;
   const S = (bars, ls) => newSection(bars, ls.filter(Boolean).map(([t, sz, e, seed]) => newLayer(t, j(sz), j(e, .1), seed || null)));
   const p1 = sd(), p2 = sd(), maybe = (x, k = .5) => r() < k ? x : null;
-  return [
-    S(8, [['textuur', .55, .3], ['akkoord', .45, .15], ['tik', .2, .2], maybe(['perc', .35, .3, p1])]),
-    S(8, [['kick', .6, .35], ['bas', .55, .35], ['tik', .45, .3], ['textuur', .4, .3], p1 ? ['perc', .45, .35, p1] : null]),
-    S(16, [['kick', .78, .45], ['bas', .75, .5], ['tik', .65, .4], ['klap', .6, .45], ['perc', .55, .35], ['akkoord', .35, .25]]),
-    S(8, [['akkoord', .75, .15], ['textuur', .7, .35], ['bas', .3, .2], maybe(['tik', .25, .15], .6)]),
-    S(8, [['spanning', .95, .7], ['akkoord', .55, .3], ['textuur', .5, .4], ['tik', .45, .4], ['bas', .4, .4]]),
+  return [   // langzaam opbouwen: eerst alleen ruimte, dan pas ritme, de kick komt pas laat en klein binnen
+    S(16, [['textuur', .5, .25], ['akkoord', .35, .1]]),
+    S(8, [['textuur', .55, .3], ['akkoord', .45, .15], ['tik', .15, .15], maybe(['perc', .25, .25, p1], .6)]),
+    S(8, [['textuur', .5, .35], ['akkoord', .45, .2], ['tik', .3, .25], ['bas', .3, .2], p1 ? ['perc', .35, .3, p1] : null]),
+    S(8, [['kick', .35, .25], ['bas', .45, .3], ['tik', .4, .3], ['textuur', .45, .35], ['akkoord', .35, .2]]),
+    S(16, [['kick', .6, .4], ['bas', .6, .45], ['tik', .55, .4], ['klap', .45, .4], ['perc', .45, .35, p1], ['akkoord', .3, .25]]),
+    S(8, [['akkoord', .75, .15], ['textuur', .7, .35], ['bas', .25, .2], maybe(['tik', .2, .15], .6)]),
+    S(8, [['spanning', .95, .7], ['akkoord', .55, .3], ['textuur', .5, .4], ['tik', .45, .4], ['bas', .35, .4]]),
     S(16, [['kick', 1, .7], ['bas', 1, .78], ['tik', .9, .6], ['klap', .9, .65], ['perc', .8, .55, p2 || null], ['akkoord', .5, .55], ['textuur', .35, .5]]),
     S(16, [['kick', .95, .65], ['bas', .9, .85], ['tik', .85, .7], ['klap', .8, .7], ['perc', .7, .6, p1], ['textuur', .45, .55]]),
     S(4, [['textuur', .7, .5], ['akkoord', .6, .2]]),
@@ -1309,7 +1328,7 @@ let fatSeen = (() => { try { return localStorage.getItem('bp-meteoor') === '1'; 
 function togglePause() {
   if (rec.state === 'rec') return;
   if (play) { const st = Math.floor(play.startStep + Math.max(0, ac.currentTime - play.t0) / stepDur()); stopPlay(); pausedAt = st < totalSteps() ? st : null; }
-  else { cam.pan = null; startPlay(0, null, pausedAt); }
+  else startPlay(0, null, pausedAt);
 }
 function restartPlay() { if (rec.state === 'rec') return; pausedAt = null; cam.pan = null; startPlay(0); }
 const ppPos = () => [40 + SAFE.l, BOTY() - 40], rsPos = () => [88 + SAFE.l, BOTY() - 40];
@@ -1450,6 +1469,15 @@ function drawUI(g, W, H, pt, now) {
     g.beginPath(); g.roundRect(va - 3, sg.y - 10, vb - va + 6, 20, 10); g.fillStyle = `rgba(255,255,255,${.06 + hv * .06})`; g.fill(); g.lineWidth = 1; g.strokeStyle = `rgba(255,255,255,${.35 + hv * .3})`; g.stroke();
     const pp = playPos(now); if (pp) { const x = stripMap(phX(pp), sg); ball(g, x, sg.y, 3.5, [120, 200, 255]); }
   }
+  if (selOn()) {
+    const l = sel.layer, v = vis.layer(l), x = (v.x - curCam.x) * curCam.zoom + W / 2, y = (v.y - curCam.y) * curCam.zoom + H * curCam.cy;
+    const nowp = performance.now(), left = (sel.until - nowp) / SEL_MS, R = radius(l) * curCam.zoom + 12, fl = sel.flash ? Math.max(0, 1 - (nowp - sel.flash) / 350) : 0;
+    const a = Math.min(1, left * 4) * (.55 + fl * .45), c = colOf(l);
+    g.save(); g.lineCap = 'round';
+    g.strokeStyle = `rgba(255,255,255,${a * .25})`; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, R + fl * 6, 0, TAU); g.stroke();
+    g.strokeStyle = rgba(mixc(c, W3, .5), a); g.lineWidth = 3; g.shadowColor = rgba(c, a); g.shadowBlur = 10;
+    g.beginPath(); g.arc(x, y, R + fl * 6, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(left, 0, 1)); g.stroke(); g.restore();
+  }
   { // zoet ↔ rauw: lichtstreep met een vorm die van rond naar stekelig verandert
     const rg = rawGeom(), r = rawOf(), y = lerp(rg.y1, rg.y0, r), hv = (hoverUI && hoverUI.raw) || (drag && drag.kind === 'raw') ? 1 : 0;
     const lg = g.createLinearGradient(0, rg.y0, 0, rg.y1); lg.addColorStop(0, `rgba(255,90,60,${.5 + hv * .3})`); lg.addColorStop(1, `rgba(255,170,210,${.5 + hv * .3})`);
@@ -1526,6 +1554,7 @@ function build() {
     <ul>
       <li><b>Linksonder</b> (altijd in beeld): de ronde knop = spelen / pauze / verder waar je was (de groene boog laat zien hoe ver je was); het streepje met pijl ernaast = terug naar het begin. Ook: de lens aan het begin van de buis, en tik op een cel om vanaf daar te spelen.</li>
       <li><b>De lichtstreep rechts</b>: het karakter van het hele nummer. Sleep het bolletje omlaag = zoet (mooie volle akkoorden, zacht, meer galm, het beeld wordt warm en wazig) of omhoog = rauw (verzadigd, korrelig, scherp, alle vormen worden stekeliger). Het midden is de standaard.</li>
+      <li><b>Tik op een zwevende vorm</b>: je hoort een andere variant van dat geluid (andere toon, harder of zachter, bij koraal een ander ritme). Sleep hem dan in de sliert: die variant gaat mee.</li>
       <li><b>De vier gekleurde bolletjes onderaan</b>: tik er een om van stijl te wisselen (rollend · zwoel · techno · house); de ruimte kleurt mee vanaf dat bolletje. Het kristal aan het eind: tikken = volgende stijl, vasthouden = ander tempo (alleen gangbare bpm's).</li>
       <li>Het flesje linksboven: deze stand bewaren. Ernaast verschijnen druppels: tik er een om die versie terug te halen; vasthouden haalt de druppel weg.</li>
       <li>Je begint met een lege sliert. Het ronde pijltje helemaal linksboven: opnieuw leeg beginnen. Je huidige nummer wordt eerst automatisch als druppel bewaard.</li>
@@ -1542,6 +1571,7 @@ function build() {
     </ul>
     <h4>Op je telefoon</h4>
     <ul>
+      <li><b>Tik je een vorm aan, dan is hij 3 tellen gekozen</b> (een lichtring die afloopt). Andere vormen kun je dan niet per ongeluk raken; met twee vingers knijpen of spreiden, waar dan ook, werkt op die vorm. Tik in de lege ruimte om hem meteen los te laten.</li>
       <li>Alles met één vinger: slepen, uitrekken (omhoog = groter), tikken. <b>Twee vingers op een vorm spreiden of knijpen: die vorm groter of kleiner.</b> Twee vingers in de ruimte: zoomen. Eén vinger in de ruimte slepen: schuiven.</li>
       <li>Vasthouden doet wat op de computer een toets doet: vorm vasthouden = opblazen, lege plek in een cel vasthouden = op slot, kristal vasthouden = tempo, druppel vasthouden = weghalen, eitje vasthouden = ritme tikken.</li>
       <li>Zet het geluid van je telefoon aan (stille modus uit), anders hoor je niets.</li>
@@ -1619,10 +1649,10 @@ function pick(sx, sy, skip) {
   return { p };
 }
 function insertIndex(wx) { let i = 0; for (const s of T.sections) { if (wx > vis.sec(s).x) i++; } return i; }
-function addLayerTo(sec, type, seed) {
+function addLayerTo(sec, type, seed, from) {
   const ex = sec.layers.find(l => l.type === type);
-  if (ex) { ex.size = clamp(ex.size + .15, .1, 1); if (seed) ex.seed = seed; vis.layer(ex).pulse = 1; return ex; }
-  const l = newLayer(type, .5, .3, seed); sec.layers.push(l); return l;
+  if (ex) { ex.size = clamp(ex.size + .15, .1, 1); if (seed) ex.seed = seed; if (from) { ex.pitch = from.pitch || 0; ex.edge = from.edge; } vis.layer(ex).pulse = 1; return ex; }
+  const l = newLayer(type, .5, from ? from.edge : .3, seed); if (from) l.pitch = from.pitch || 0; sec.layers.push(l); return l;
 }
 function removeLayer(l) {
   change(() => { for (const s of T.sections) { const i = s.layers.indexOf(l); if (i >= 0) s.layers.splice(i, 1); } T.sections = T.sections.filter(s => s.layers.length); });
@@ -1671,11 +1701,28 @@ function finishListen() {
 
 // ---------- muis / touch ----------
 const pointers = new Map();
+// telefoon: een aangetikte vorm blijft even geselecteerd; andere vormen reageren dan niet
+const SEL_MS = 3000;
+let sel = null, selClear = null;
+function selOn() {
+  if (!sel) return false;
+  if (performance.now() > sel.until || !T.sections.some(s => s.layers.includes(sel.layer))) { sel = null; return false; }
+  return true;
+}
+function selFlash() { if (sel) { sel.flash = performance.now(); vis.layer(sel.layer).pulse = .6; } }
 function onDown(e) {
   audio();
+  if (e.pointerType === 'touch' && pointers.size === 0) selClear = null;
   const [sx, sy] = sxy(e); pointers.set(e.pointerId, [sx, sy]);
   if (pointers.size === 2 && !listen.on && rec.state !== 'rec') {
     const [a, b] = [...pointers.values()], d0 = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
+    selClear = null;
+    if (selOn() && !locked(T.sections.find(s => s.layers.includes(sel.layer))) && !(drag && drag.layer && drag.layer !== sel.layer)) {
+      if (drag && drag.layer && drag.mode === 'stretch') { drag.layer.size = drag.size0; drag.layer.edge = drag.edge0; }
+      const l = sel.layer; vis.layer(l).stx = vis.layer(l).sty = 0; pushUndoOnce(); sel.until = performance.now() + SEL_MS;
+      drag = { kind: 'pinchL', id: -1, layer: l, d0, size0: l.size, moved: true };
+      return;
+    }
     if (drag && drag.layer && drag.mode === 'stretch' && !locked(drag.sec)) {   // knijpen op een element: alleen dat element groter / kleiner
       const l = drag.layer, lv = vis.layer(l); l.edge = drag.edge0; lv.stx = lv.sty = 0;
       if (!drag.moved) pushUndoOnce();
@@ -1711,12 +1758,19 @@ function onDown(e) {
     if (u.rs) { restartPlay(); return; }
     if (u.strip) { drag = { kind: 'strip', id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: true }; cam.pan = stripUnmap(sx, stripGeom()); cam.py = 0; return; }
     const it = u.gal; if (!it) return;
+    if (e.pointerType === 'touch' && selOn()) { selFlash(); return; }
     if (it.kind === 'egg') { drag = { kind: 'egg', src: it, id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false, hold: setTimeout(startListen, 550) }; return; }
-    const fake = newLayer(it.kind === 'seed' ? 'perc' : it.type, .5, .3, it.kind === 'seed' ? seeds.get(it.id) : null);
+    const tl = it.kind === 'type' ? varLayer(it.type, it.var || 0) : null;
+    const fake = tl ? { ...newLayer(it.type, .5, tl.edge, tl.seed), pitch: tl.pitch } : newLayer('perc', .5, .3, seeds.get(it.id));
     drag = { kind: 'new', fake, src: it, id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false, overCanvas: false, wx: 0, wy: 0 };
     return;
   }
   const hit = pick(sx, sy);
+  if (e.pointerType === 'touch' && selOn()) {
+    if (hit.layer === sel.layer) sel.until = performance.now() + SEL_MS;
+    else if (hit.layer || hit.sec || hit.tail || hit.head) { e.preventDefault(); selFlash(); return; }   // iets anders aangeraakt: niets doen
+    else selClear = { id: e.pointerId, x: sx, y: sy };                                                 // lege ruimte: bij een tik loslaten
+  }
   if (e.button === 2) { if (hit.sec) duplicateSection(hit.sec); return; }
   if (e.button !== 0) return;
   e.preventDefault();
@@ -1727,6 +1781,7 @@ function onDown(e) {
     d.hold = setTimeout(() => { if (drag !== d || d.moved) return; d.done = true; const o = DIR().bpms; change(() => { T.bpm = o[(o.indexOf(T.bpm) + 1) % o.length]; }); restartIfPlaying(); blip((b, t) => INST.rim(b, t, .7)); }, 550);
     drag = d; return;
   }
+  if (hit.layer && e.pointerType === 'touch') sel = { layer: hit.layer, until: performance.now() + SEL_MS, t0: performance.now() };
   if (hit.layer && !locked(hit.sec)) drag = { ...base, kind: 'layer', mode: 'stretch', layer: hit.layer, sec: hit.sec, size0: hit.layer.size, edge0: hit.layer.edge };
   else if (hit.sec && locked(hit.sec)) drag = { ...base, kind: 'locked', sec: hit.sec };
   else if (hit.sec) {
@@ -1819,6 +1874,7 @@ function onMove(e) {
 function pushUndoOnce() { undoStack.push(JSON.stringify(T)); if (undoStack.length > 60) undoStack.shift(); redoStack.length = 0; ui.touched = true; }
 function onUp(e) {
   pointers.delete(e.pointerId); cornerUp();
+  if (selClear && selClear.id === e.pointerId) { const [ux, uy] = sxy(e); if (Math.hypot(ux - selClear.x, uy - selClear.y) < 12) sel = null; selClear = null; }
   if (!drag) return;
   if (drag.kind === 'pinch') { if (pointers.size < 2) drag = null; return; }
   if (drag.kind === 'pinchL') { if (pointers.size < 2) { const v = vis.layer(drag.layer); rings.push({ x: v.x, y: v.y, r: radius(drag.layer), t: performance.now() / 1000, c: colOf(drag.layer) }); drag = null; afterChange(); } return; }
@@ -1826,6 +1882,7 @@ function onUp(e) {
   clearTimeout(drag.hold);
   const d = drag; drag = null; cv.style.cursor = 'default';
   if (e.pointerType === 'touch') ptr.on = false;
+  if (sel && d.layer === sel.layer) sel.until = performance.now() + SEL_MS;
   if (d.kind === 'raw') { afterChange(); return; }
   if (d.kind === 'grow') { l2ring(d.layer); afterChange(); return; }
   if (d.kind === 'egg' || d.kind === 'strip' || d.done) return;
@@ -1833,8 +1890,12 @@ function onUp(e) {
   if (d.kind === 'ver') { if (!d.moved) loadVersion(d.v); return; }
   if (d.kind === 'locked' && d.moved) return;
   if (!d.moved) {
-    if (d.kind === 'new') { preview(d.fake); return; }
-    if (d.sec) { const i = T.sections.indexOf(d.sec), pp = play && playPos(ac.currentTime); if (play && pp && pp.i === i) stopPlay(); else { cam.pan = null; startPlay(i); } }
+    if (d.kind === 'new') {
+      if (d.src && d.src.kind === 'type') { d.src.var = ((d.src.var || 0) + 1) % 8; const tl = varLayer(d.src.type, d.src.var); vis.layer(tl).pulse = 1; preview(tl); }
+      else preview(d.fake);
+      return;
+    }
+    if (d.sec) { const i = T.sections.indexOf(d.sec), pp = play && playPos(ac.currentTime); if (!curCam.fits) { cam.pan = curCam.x; cam.py = curCam.y; } if (play && pp && pp.i === i) stopPlay(); else startPlay(i); }
     return;
   }
   if (d.kind === 'new') {
@@ -1843,8 +1904,8 @@ function onUp(e) {
     let added = null;
     change(() => {
       if (hit.sec && locked(hit.sec)) { nope(hit.sec); return; }
-      if (hit.sec) { added = addLayerTo(hit.sec, d.fake.type, d.fake.seed); const lv = vis.layer(added); if (isNaN(lv.x)) { lv.x = d.wx; lv.y = d.wy; } }
-      else { const s = newSection(8, []); added = addLayerTo(s, d.fake.type, d.fake.seed); const lv = vis.layer(added); lv.x = d.wx; lv.y = d.wy; T.sections.splice(insertIndex(d.wx), 0, s); vis.sec(s).x = d.wx; }
+      if (hit.sec) { added = addLayerTo(hit.sec, d.fake.type, d.fake.seed, d.fake); const lv = vis.layer(added); if (isNaN(lv.x)) { lv.x = d.wx; lv.y = d.wy; } }
+      else { const s = newSection(8, []); added = addLayerTo(s, d.fake.type, d.fake.seed, d.fake); const lv = vis.layer(added); lv.x = d.wx; lv.y = d.wy; T.sections.splice(insertIndex(d.wx), 0, s); vis.sec(s).x = d.wx; }
     });
     if (added) preview(added);
     return;
@@ -2042,6 +2103,6 @@ function outLevel() {
   if (!audio.meter) return 0; const a = new Float32Array(audio.meter.fftSize); audio.meter.getFloatTimeDomainData(a);
   let m = 0; for (const x of a) m = Math.max(m, Math.abs(x)); return m;
 }
-window.BOUWER = { open, close, feed, setDb, setDownloads, isOpen: () => isOpen, level: outLevel, _dbg: () => ({ T, cam, curCam, gal, rec, seedList, versions, saveVersion, loadVersion,
+window.BOUWER = { open, close, feed, setDb, setDownloads, isOpen: () => isOpen, level: outLevel, _dbg: () => ({ sel, T, cam, curCam, gal, rec, seedList, versions, saveVersion, loadVersion,
   pos: T.sections.map(s => s.layers.map(l => { const v = vis.layer(l); return [l.type, Math.round((v.x - curCam.x) * curCam.zoom + W / 2), Math.round((v.y - curCam.y) * curCam.zoom + H * curCam.cy)]; })) }) };
 })();
