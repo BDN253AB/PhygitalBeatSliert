@@ -1213,6 +1213,7 @@ function camFor(W, H, now, forExport) {
   if (pp && !fits && cam.pan !== null && !handPan) {          // tikken op een cel: beeld blijft staan tot het licht de rand bereikt
     if (Math.abs(phX(pp) - cam.pan) * zoom > W * .4) { cam.sx = cam.pan; cam.pan = null; cam.py = 0; }
   }
+  if (!pp && !fits && cam.pan === null && cam.sx !== null && isFinite(cam.sx)) x = clamp(cam.sx, lo, hi);   // stil: blijf waar je kijkt, niet naar het eind springen
   if (pp && !fits && cam.pan === null && cam.sx !== null && isFinite(cam.sx)) {   // meelopen met speling: niet steeds centreren
     const m = W * .28 / zoom, px = phX(pp); x = clamp(clamp(cam.sx, px - m, px + m), lo, hi);
   }
@@ -1467,7 +1468,15 @@ function drawUI(g, W, H, pt, now) {
       g.beginPath(); g.roundRect(a, sg.y - th / 2, Math.max(2, b - a - 1.5), th, th / 2); g.fillStyle = rgba(LK().rims[v.rim % 4], .55 + hv * .3 + v.glow * .3); g.fill(); });
     const va = stripMap(curCam.x - W / 2 / curCam.zoom, sg), vb = stripMap(curCam.x + W / 2 / curCam.zoom, sg);
     g.beginPath(); g.roundRect(va - 3, sg.y - 10, vb - va + 6, 20, 10); g.fillStyle = `rgba(255,255,255,${.06 + hv * .06})`; g.fill(); g.lineWidth = 1; g.strokeStyle = `rgba(255,255,255,${.35 + hv * .3})`; g.stroke();
-    const pp = playPos(now); if (pp) { const x = stripMap(phX(pp), sg); ball(g, x, sg.y, 3.5, [120, 200, 255]); }
+    let pp = playPos(now), paused = false;
+    if (!pp && pausedAt !== null) { const at = stepToSec(pausedAt); if (at) { pp = { i: at.i, f: (pausedAt - at.start) / secSteps(T.sections[at.i]) }; paused = true; } }
+    if (pp) {   // waar je bent: een lichtlijn door de balk (bij pauze knipperend)
+      const x = stripMap(phX(pp), sg), a = paused ? .45 + .45 * Math.sin(pt * 5) : 1, c = mixc(LK().glow, W3, .5);
+      g.save(); g.globalCompositeOperation = 'lighter';
+      const lg = g.createLinearGradient(0, sg.y - 16, 0, sg.y + 16); lg.addColorStop(0, rgba(c, 0)); lg.addColorStop(.5, rgba(c, a)); lg.addColorStop(1, rgba(c, 0));
+      g.fillStyle = lg; g.fillRect(x - 1.5, sg.y - 16, 3, 32); g.restore();
+      ball(g, x, sg.y, 4, [255, 255, 255]);
+    }
   }
   if (selOn()) {
     const l = sel.layer, v = vis.layer(l), x = (v.x - curCam.x) * curCam.zoom + W / 2, y = (v.y - curCam.y) * curCam.zoom + H * curCam.cy;
