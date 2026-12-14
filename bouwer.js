@@ -1229,14 +1229,14 @@ function updateGalaxy(dt, pt) {
 }
 // ---------- tussendoor bewaren: versies als kleine harsdruppels linksboven ----------
 let versions = [], verFx = -9;
-const emptyPos = () => [36, 40], fatPos = () => [78, 40], vialPos = () => [122, 40];
+const emptyPos = () => [36, 40], fatPos = () => [88, 42], vialPos = () => [142, 40];
 const ptr = { on: false, x: 0, y: 0 };
 function verInfo(v) {
   if (!v._i) { let t = null; try { t = sanitize(JSON.parse(v.t)); } catch (e) {} v._i = t ? { dir: t.dir, secs: t.sections.map(s => [s.bars, Math.min(1, s.layers.reduce((a, l) => a + l.size, 0) / 4)]) } : { dir: 'rollend', secs: [] }; }
   return v._i;
 }
 function verGeom() {
-  const out = []; let x = 154;
+  const out = []; let x = 172;
   for (const v of versions.slice(0, 14)) { const n = verInfo(v).secs.length, rx = 7 + Math.min(12, n * 1.2); x += rx; out.push({ v, x, y: 40, rx, ry: 7.5 }); x += rx + 8; }
   return out;
 }
@@ -1278,7 +1278,9 @@ function fatTrack() {
     S(8, [['textuur', .6, .3], ['akkoord', .4, .15], ['tik', .25, .2]]),
   ];
 }
+let fatSeen = (() => { try { return localStorage.getItem('bp-meteoor') === '1'; } catch (e) { return false; } })();
 function loadFat() {
+  fatSeen = true; try { localStorage.setItem('bp-meteoor', '1'); } catch (e) {}
   if (T.sections.length) saveVersion();
   stopPlay(true);
   change(() => { T.sections = fatTrack(); });
@@ -1318,15 +1320,21 @@ function drawUI(g, W, H, pt, now) {
   g.save();
   if (ptr.on) { const R = drag ? 120 : 80, gc = mixc(LK().glow, W3, .4), gr = g.createRadialGradient(ptr.x, ptr.y, 0, ptr.x, ptr.y, R);
     gr.addColorStop(0, rgba(gc, drag ? .24 : .1)); gr.addColorStop(1, rgba(gc, 0)); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(ptr.x, ptr.y, R, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over'; }
-  { // lege ring: opnieuw beginnen met een lege sliert
-    const [ex, ey] = emptyPos(), hv = hoverUI && hoverUI.empty ? 1 : 0, r = 12 * (1 + hv * .15);
-    g.beginPath(); g.arc(ex, ey, r, 0, TAU); g.lineWidth = 3; g.strokeStyle = `rgba(255,255,255,${.35 + hv * .4})`; g.stroke();
-    g.beginPath(); g.arc(ex, ey, r, Math.PI * 1.1, Math.PI * 1.45); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,.95)'; g.stroke();
-    g.beginPath(); g.arc(ex, ey, r * .55, 0, TAU); g.fillStyle = `rgba(0,0,0,${.35 + hv * .2})`; g.fill();
+  { // rond pijltje: opnieuw beginnen met een lege sliert
+    const [ex, ey] = emptyPos(), hv = hoverUI && hoverUI.empty ? 1 : 0, r = 11 * (1 + hv * .15), a0 = -Math.PI * .35 + hv * Math.sin(pt * 6) * .2, a1 = a0 + Math.PI * 1.65;
+    g.beginPath(); g.arc(ex, ey, r, a0, a1); g.lineWidth = 3.2; g.lineCap = 'round'; g.strokeStyle = `rgba(255,255,255,${.55 + hv * .4})`; g.stroke();
+    const hx = ex + Math.cos(a1) * r, hy = ey + Math.sin(a1) * r, tx = -Math.sin(a1), ty = Math.cos(a1);
+    g.beginPath(); g.moveTo(hx + tx * 6, hy + ty * 6); g.lineTo(hx - ty * 5 - tx * 1, hy + tx * 5 - ty * 1); g.lineTo(hx + ty * 5 - tx * 1, hy - tx * 5 - ty * 1); g.closePath();
+    g.fillStyle = `rgba(255,255,255,${.55 + hv * .4})`; g.fill();
   }
   { // meteoor: een vet gegenereerd nummer
     const [fx, fy] = fatPos(), hv = hoverUI && hoverUI.fat ? 1 : 0, beat = 60 / T.bpm, ph = ((now % beat) + beat) % beat / beat, pu = Math.pow(1 - ph, 4);
-    const r = 8.5 * (1 + hv * .18 + pu * .12), gc = mixc(LK().glow, [255, 170, 40], .55);
+    const r = 11 * (1 + hv * .18 + pu * .12), gc = mixc(LK().glow, [255, 170, 40], .55);
+    if (!fatSeen) {   // knipperende cirkel: hier begint het
+      const on = Math.sin(pt * 5) > 0;
+      g.beginPath(); g.arc(fx, fy, 24, 0, TAU); g.lineWidth = 2.5; g.strokeStyle = `rgba(255,255,255,${on ? .95 : .25})`; g.stroke();
+      for (let k = 0; k < 2; k++) { const e = ((pt * .8 + k * .5) % 1); g.beginPath(); g.arc(fx, fy, 24 + e * 26, 0, TAU); g.lineWidth = 2 * (1 - e); g.strokeStyle = rgba(mixc(gc, W3, .5), .7 * (1 - e)); g.stroke(); }
+    }
     g.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 7; i++) { const u = i / 7, tx = fx + 4 + u * 22, ty = fy + 4 + u * 13 + Math.sin(pt * 9 + i) * 1.5; const gr = g.createRadialGradient(tx, ty, 0, tx, ty, r * (1 - u * .8)); gr.addColorStop(0, rgba(gc, .5 * (1 - u))); gr.addColorStop(1, rgba(gc, 0)); g.fillStyle = gr; g.beginPath(); g.arc(tx, ty, r * (1 - u * .8), 0, TAU); g.fill(); }
     const gr = g.createRadialGradient(fx, fy, 0, fx, fy, r * 3.2); gr.addColorStop(0, rgba(gc, .45 + hv * .3)); gr.addColorStop(1, rgba(gc, 0)); g.fillStyle = gr; g.beginPath(); g.arc(fx, fy, r * 3.2, 0, TAU); g.fill();
@@ -1401,7 +1409,7 @@ function pickUI(sx, sy) {
   if (Math.hypot(sx - rx, sy - ry) < 26) return { rec: true };
   const [vx, vy] = vialPos(); if (Math.hypot(sx - vx, sy - vy) < 22) return { vial: true };
   const [ex, ey] = emptyPos(); if (Math.hypot(sx - ex, sy - ey) < 19) return { empty: true };
-  const [fx, fy] = fatPos(); if (Math.hypot(sx - fx, sy - fy) < 19) return { fat: true };
+  const [fx, fy] = fatPos(); if (Math.hypot(sx - fx, sy - fy) < 26) return { fat: true };
   for (const c of verGeom()) if (Math.abs(sx - c.x) < c.rx + 3 && Math.abs(sy - c.y) < c.ry + 5) return { ver: c.v };
   if (!curCam.fits && T.sections.length) { const sg = stripGeom(); if (Math.abs(sy - sg.y) < 14 && sx > sg.x0 - 10 && sx < sg.x0 + sg.w + 10) return { strip: true }; }
   for (let i = gal.length - 1; i >= 0; i--) { const it = gal[i]; if (Math.hypot(sx - it.x, sy - it.y) < it.r + 7) return { gal: it }; }
@@ -1433,8 +1441,8 @@ function build() {
       <li>De lens aan het begin van de buis: vanaf het begin spelen / stoppen. Tik op een cel: speel vanaf daar (nog eens: stop).</li>
       <li>Het kristal aan het eind: tikken = andere richting (rollend · zwoel · techno · house), de ruimte kleurt mee. Vasthouden = ander tempo (alleen gangbare bpm's).</li>
       <li>Het flesje linksboven: deze stand bewaren. Ernaast verschijnen druppels: tik er een om die versie terug te halen; vasthouden haalt de druppel weg.</li>
-      <li>Je begint met een lege sliert. De lege ring helemaal linksboven: opnieuw leeg beginnen. Je huidige nummer wordt eerst automatisch als druppel bewaard.</li>
-      <li><b>Het gloeiende meteoortje</b> ernaast: de bouwer maakt zelf een vet nummer in de huidige richting, met intro, opbouw, twee climaxen en drops, en speelt het meteen af. Elke tik een nieuwe variant; je eigen nummer gaat eerst als druppel opzij.</li>
+      <li>Je begint met een lege sliert. Het ronde pijltje helemaal linksboven: opnieuw leeg beginnen. Je huidige nummer wordt eerst automatisch als druppel bewaard.</li>
+      <li><b>Het gloeiende meteoortje</b> ernaast (met de knipperende cirkel zolang je hem nog niet geprobeerd hebt): de bouwer maakt zelf een vet nummer in de huidige richting, met intro, opbouw, twee climaxen en drops, en speelt het meteen af. Elke tik een nieuwe variant; je eigen nummer gaat eerst als druppel opzij.</li>
       <li>De discobal rechtsboven neemt het hele nummer op als video. Tik tijdens het opnemen: afbreken. Gloeit hij goud: tik om te bewaren.</li>
     </ul>
     <h4>Toetsen en muis (computer)</h4>
