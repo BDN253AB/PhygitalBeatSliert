@@ -695,7 +695,7 @@ function physics(dt, pt) {
     ls.forEach((l, i) => {
       const lv = vis.layer(l), h = homeOf(l);
       if (!(drag && drag.layer === l && drag.mode === 'stretch' && drag.moved)) {   // terugveren na uitrekken (wiebelt na)
-        lv.svx += (-lv.stx * 170 - lv.svx * 8) * dt; lv.svy += (-lv.sty * 170 - lv.svy * 8) * dt;
+        lv.svx += (-lv.stx * 60 - lv.svx * 5) * dt; lv.svy += (-lv.sty * 60 - lv.svy * 5) * dt;
         lv.stx += lv.svx * dt; lv.sty += lv.svy * dt;
       }
       if (isMoving(l)) { lv.x = drag.wx; lv.y = drag.wy; lv.vx = lv.vy = 0; return; }
@@ -1238,7 +1238,7 @@ function updateGalaxy(dt, pt) {
   gal = keys.map(k => k === 'egg' ? galItem(k, 'egg', {}) : k.startsWith('type:') ? galItem(k, 'type', { type: k.slice(5) }) : galItem(k, 'seed', { id: k.slice(5) }));
   spineSY = H * curCam.cy - curCam.y * curCam.zoom;
   galBand = Math.min(H * .34, Math.max(60, maxRy * curCam.zoom * 1.05 + 14));
-  const top = Math.max(0, spineSY - galBand - 16), bot = Math.max(0, H - 72 - (spineSY + galBand));
+  const top = Math.max(0, spineSY - galBand - 30 - SAFE.t), bot = Math.max(0, BOTY() - 92 - (spineSY + galBand));
   for (const it of gal) {
     const held = (hoverUI && hoverUI.gal === it) || (drag && drag.src === it);
     it.hov += ((held ? 1 : 0) - it.hov) * Math.min(1, dt * 10);
@@ -1254,15 +1254,16 @@ function updateGalaxy(dt, pt) {
 }
 // ---------- tussendoor bewaren: versies als kleine harsdruppels linksboven ----------
 let versions = [], verFx = -9;
-const emptyPos = () => [36, 40], fatPos = () => [88, 42], vialPos = () => [142, 40];
+const TOPY = () => 40 + SAFE.t, BOTY = () => H - SAFE.b;
+const emptyPos = () => [36 + SAFE.l, TOPY()], fatPos = () => [88 + SAFE.l, TOPY() + 2], vialPos = () => [142 + SAFE.l, TOPY()];
 const ptr = { on: false, x: 0, y: 0 };
 function verInfo(v) {
   if (!v._i) { let t = null; try { t = sanitize(JSON.parse(v.t)); } catch (e) {} v._i = t ? { dir: t.dir, secs: t.sections.map(s => [s.bars, Math.min(1, s.layers.reduce((a, l) => a + l.size, 0) / 4)]) } : { dir: 'rollend', secs: [] }; }
   return v._i;
 }
 function verGeom() {
-  const out = []; let x = 172;
-  for (const v of versions.slice(0, 14)) { const n = verInfo(v).secs.length, rx = 7 + Math.min(12, n * 1.2); x += rx; out.push({ v, x, y: 40, rx, ry: 7.5 }); x += rx + 8; }
+  const out = []; let x = 172 + SAFE.l;
+  for (const v of versions.slice(0, 14)) { const n = verInfo(v).secs.length, rx = 7 + Math.min(12, n * 1.2); if (x + rx * 2 > W - 70 - SAFE.r) break; x += rx; out.push({ v, x, y: TOPY(), rx, ry: 7.5 }); x += rx + 8; }
   return out;
 }
 function localVersions() { try { const a = JSON.parse(localStorage.getItem('bp-versies') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
@@ -1311,8 +1312,8 @@ function togglePause() {
   else { cam.pan = null; startPlay(0, null, pausedAt); }
 }
 function restartPlay() { if (rec.state === 'rec') return; pausedAt = null; cam.pan = null; startPlay(0); }
-const ppPos = () => [42, H - 36], rsPos = () => [92, H - 36];
-const rawGeom = () => ({ x: W - 26, y0: H * .36, y1: H * .64 });   // boven = rauw, onder = zoet
+const ppPos = () => [40 + SAFE.l, BOTY() - 40], rsPos = () => [88 + SAFE.l, BOTY() - 40];
+const rawGeom = () => ({ x: W - 26 - SAFE.r, y0: H * .36, y1: H * .64 });   // boven = rauw, onder = zoet
 function setRawFromY(sy) { const g = rawGeom(); T.raw = Math.round(clamp((g.y1 - sy) / (g.y1 - g.y0), 0, 1) * 100) / 100; applyRaw(); }
 function loadFat() {
   fatSeen = true; try { localStorage.setItem('bp-meteoor', '1'); } catch (e) {}
@@ -1335,6 +1336,7 @@ function toggleLock(sec) {
   blip((b, t) => { INST.hat(b, t, .5, .9, true, DIR()); INST.rim(b, t, .7); if (sec.lock) tone(b.music, t, 'triangle', 1800, 2400, .25, .12); });
   if (navigator.vibrate) try { navigator.vibrate(30); } catch (e) {}
 }
+function l2ring(l) { const v = vis.layer(l); rings.push({ x: v.x, y: v.y, r: radius(l), t: performance.now() / 1000, c: colOf(l) }); }
 function nope(sec) {
   if (!sec) return; vis.sec(sec).shk = 1;
   blip((b, t) => { INST.rim(b, t, .5); tone(b.drum, t, 'sine', 140, 70, .12, .45); });
@@ -1345,12 +1347,12 @@ function removeVersion(v) {
   versions = versions.filter(x => x !== v); try { localStorage.setItem('bp-versies', JSON.stringify(versions)); } catch (e) {}
 }
 // ---------- overzicht van het hele nummer onderaan, alleen als het buiten beeld loopt ----------
-function stripGeom() { const w = Math.min(W * .46, 520); return { x0: (W - w) / 2, w, y: H - 50 }; }
+function stripGeom() { const w = Math.min(W * .46, 520); return { x0: (W - w) / 2, w, y: BOTY() - 70 }; }
 const stripMap = (wx, sg) => sg.x0 + clamp((wx - headX()) / (tailX() - headX() || 1), 0, 1) * sg.w;
 const stripUnmap = (sx, sg) => headX() + clamp((sx - sg.x0) / sg.w, 0, 1) * (tailX() - headX());
 
 const rec = { state: 'idle', t0: 0, secs: 1, blob: null, name: '', cancel: null, bad: -9 };
-const recPos = () => [W - 40, 40];
+const recPos = () => [W - 40 - SAFE.r, TOPY()];
 function drawUI(g, W, H, pt, now) {
   g.save();
   if (ptr.on) { const R = drag ? 120 : 80, gc = mixc(LK().glow, W3, .4), gr = g.createRadialGradient(ptr.x, ptr.y, 0, ptr.x, ptr.y, R);
@@ -1461,7 +1463,7 @@ function drawUI(g, W, H, pt, now) {
     g.closePath(); const bg2 = g.createRadialGradient(rg.x - R * .3, y - R * .35, 0, rg.x, y, R * 1.3); bg2.addColorStop(0, rgba(mixc(col, W3, .7))); bg2.addColorStop(.5, rgba(col)); bg2.addColorStop(1, rgba(mixc(col, K3, .5))); g.fillStyle = bg2; g.fill();
   }
   for (const d of dirDots()) {   // stijlbolletjes
-    const st = STYLE[d.k], cur = d.k === T.dir, hv = hoverUI && hoverUI.dir && hoverUI.dir.k === d.k ? 1 : 0, r = (cur ? 10 : 7) * (1 + hv * .2);
+    const st = STYLE[d.k], cur = d.k === T.dir, hv = hoverUI && hoverUI.dir && hoverUI.dir.k === d.k ? 1 : 0, r = (cur ? 14 : 10.5) * (1 + hv * .2);
     const gr = g.createRadialGradient(d.x, d.y, 0, d.x, d.y, r * 2.4); gr.addColorStop(0, rgba(st.glow, cur ? .35 : .12 + hv * .2)); gr.addColorStop(1, rgba(st.glow, 0));
     g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(d.x, d.y, r * 2.4, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over';
     ball(g, d.x, d.y, r, mixc(st.bg[0], st.glow, .35));
@@ -1490,7 +1492,7 @@ function pickUI(sx, sy) {
   const [ex, ey] = emptyPos(); if (Math.hypot(sx - ex, sy - ey) < 19) return { empty: true };
   const [fx, fy] = fatPos(); if (Math.hypot(sx - fx, sy - fy) < 26) return { fat: true };
   { const [a, b] = ppPos(); if (Math.hypot(sx - a, sy - b) < 26) return { pp: true }; }
-  for (const d of dirDots()) if (Math.hypot(sx - d.x, sy - d.y) < 14) return { dir: d };
+  for (const d of dirDots()) if (Math.hypot(sx - d.x, sy - d.y) < 20) return { dir: d };
   { const rg = rawGeom(); if (Math.abs(sx - rg.x) < 22 && sy > rg.y0 - 18 && sy < rg.y1 + 18) return { raw: true }; }
   { const [a, b] = rsPos(); if (Math.hypot(sx - a, sy - b) < 20) return { rs: true }; }
   for (const c of verGeom()) if (Math.abs(sx - c.x) < c.rx + 3 && Math.abs(sy - c.y) < c.ry + 5) return { ver: c.v };
@@ -1510,7 +1512,8 @@ function build() {
       <li><b>Pak een vorm vast en rek hem uit.</b> Omhoog = groter en voller, omlaag = kleiner en zachter, naar rechts = harder en stekeliger, naar links = ronder. Laat los en hij veert terug.</li>
       <li><b>Weghalen:</b> trek een vorm hard door tot hij losscheurt en gooi hem ver boven of onder de sliert de ruimte in. Een lege cel verdwijnt vanzelf.</li>
       <li>Pak de rand van een cel en rek: langer of korter (2 · 4 · 8 · 16 maten). Pak het midden om cellen van plek te wisselen.</li>
-      <li><b>Op slot:</b> houd een cel even vast (stilhouden) tot hij een glazen schil met zilveren knopjes krijgt. Dan kan er niets meer aan veranderen; probeer je het toch, dan schudt hij nee. Nog eens vasthouden: weer los.</li>
+      <li><b>Een vorm vasthouden</b> (stilhouden): hij blaast op, groter en voller, tot je loslaat. Kleiner: omlaag slepen of met twee vingers knijpen.</li>
+      <li><b>Op slot:</b> houd de cel zelf even vast, op een lege plek naast de vormen, tot hij een glazen schil met zilveren knopjes krijgt. Dan kan er niets meer aan veranderen; probeer je het toch, dan schudt hij nee. Nog eens vasthouden: weer los.</li>
     </ul>
     <h4>De vormen</h4>
     <ul>
@@ -1539,8 +1542,8 @@ function build() {
     </ul>
     <h4>Op je telefoon</h4>
     <ul>
-      <li>Alles met één vinger: slepen, uitrekken, tikken. Twee vingers knijpen: zoomen. Eén vinger in de ruimte slepen: schuiven.</li>
-      <li>Vasthouden doet wat op de computer een toets doet: cel vasthouden = op slot, kristal vasthouden = tempo, druppel vasthouden = weghalen, eitje vasthouden = ritme tikken.</li>
+      <li>Alles met één vinger: slepen, uitrekken (omhoog = groter), tikken. <b>Twee vingers op een vorm spreiden of knijpen: die vorm groter of kleiner.</b> Twee vingers in de ruimte: zoomen. Eén vinger in de ruimte slepen: schuiven.</li>
+      <li>Vasthouden doet wat op de computer een toets doet: vorm vasthouden = opblazen, lege plek in een cel vasthouden = op slot, kristal vasthouden = tempo, druppel vasthouden = weghalen, eitje vasthouden = ritme tikken.</li>
       <li>Zet het geluid van je telefoon aan (stille modus uit), anders hoor je niets.</li>
       <li>Deze uitleg: tik 5× snel rechtsonder in de hoek en houd de laatste keer vast.</li>
     </ul>
@@ -1554,7 +1557,7 @@ function build() {
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
   cv.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch' && !drag) ptr.on = false; });
-  window.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); if (drag && (drag.id === e.pointerId || drag.kind === 'pinch')) { clearTimeout(drag.hold); drag = null; } cornerUp(); });
+  window.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); if (drag && (drag.id === e.pointerId || drag.kind === 'pinch' || drag.kind === 'pinchL')) { clearTimeout(drag.hold); if (drag.kind === 'pinchL') afterChange(); drag = null; } cornerUp(); });
   cv.addEventListener('wheel', onWheel, { passive: false });
   cv.addEventListener('dblclick', e => { const [sx, sy] = sxy(e); const h = pick(sx, sy); if (!pickUI(sx, sy) && !h.sec && !h.layer && !h.head && !h.tail) { cam.uz = 1; cam.pan = null; cam.py = 0; } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) lastPt = 0; });
@@ -1563,7 +1566,16 @@ function build() {
   window.addEventListener('keydown', onKey);
   new ResizeObserver(resize).observe(cv);
 }
+const SAFE = { t: 0, b: 0, l: 0, r: 0 };
+function readSafe() {   // notch, statusbalk en thuisbalk op telefoons: daar geen knopjes
+  let pr = document.getElementById('bwSafe');
+  if (!pr) { pr = document.createElement('div'); pr.id = 'bwSafe'; pr.style.cssText = 'position:fixed;inset:0;pointer-events:none;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.appendChild(pr); }
+  const cs = getComputedStyle(pr), touch = matchMedia('(pointer: coarse)').matches;
+  SAFE.t = (parseFloat(cs.paddingTop) || 0) + (touch ? 10 : 0); SAFE.b = (parseFloat(cs.paddingBottom) || 0) + (touch ? 18 : 0);
+  SAFE.l = parseFloat(cs.paddingLeft) || 0; SAFE.r = parseFloat(cs.paddingRight) || 0;
+}
 function resize() {
+  readSafe();
   dpr = Math.min(2, window.devicePixelRatio || 1);
   W = cv.clientWidth; H = cv.clientHeight;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
@@ -1580,7 +1592,7 @@ function cycleDir() {
   setDir(DIR_ORDER[(DIR_ORDER.indexOf(T.dir) + 1) % DIR_ORDER.length], (tailX() - curCam.x) * curCam.zoom + W / 2, H * curCam.cy - curCam.y * curCam.zoom);
 }
 // vier gekleurde bolletjes onderaan: direct van stijl wisselen
-const dirDots = () => DIR_ORDER.map((k, i) => ({ k, x: W / 2 + (i - 1.5) * 30, y: H - 22 }));
+const dirDots = () => DIR_ORDER.map((k, i) => ({ k, x: W / 2 + (i - 1.5) * 42, y: BOTY() - 34 }));
 function blip(fn) { if (!ac) return; const b = newPlayBus(); fn(b, ac.currentTime + .01); setTimeout(() => b.kill(), 1600); }
 
 // scherm ↔ wereld
@@ -1663,8 +1675,14 @@ function onDown(e) {
   audio();
   const [sx, sy] = sxy(e); pointers.set(e.pointerId, [sx, sy]);
   if (pointers.size === 2 && !listen.on && rec.state !== 'rec') {
+    const [a, b] = [...pointers.values()], d0 = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
+    if (drag && drag.layer && drag.mode === 'stretch' && !locked(drag.sec)) {   // knijpen op een element: alleen dat element groter / kleiner
+      const l = drag.layer, lv = vis.layer(l); l.edge = drag.edge0; lv.stx = lv.sty = 0;
+      if (!drag.moved) pushUndoOnce();
+      drag = { kind: 'pinchL', id: -1, layer: l, d0, size0: l.size, moved: true };
+      return;
+    }
     if (drag && drag.layer) { const l = drag.layer; if (drag.mode === 'stretch') { l.size = drag.size0; l.edge = drag.edge0; } }
-    const [a, b] = [...pointers.values()];
     drag = { kind: 'pinch', id: -1, d0: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, uz0: cam.uz, moved: true };
     return;
   }
@@ -1715,7 +1733,12 @@ function onDown(e) {
     const v = vis.sec(hit.sec), side = Math.sign(hit.p.x - v.x) || 1;
     drag = { ...base, kind: Math.abs(hit.p.x - v.x) > v.rx * .6 ? 'cellstretch' : 'section', sec: hit.sec, side, rx0: v.rx, bars0: hit.sec.bars };
   }
-  if (drag && drag.sec && drag.id === e.pointerId) {   // lang vasthouden op een cel: op slot / los
+  if (drag && drag.kind === 'layer' && drag.id === e.pointerId) {   // een vorm vasthouden: hij blaast op zolang je vasthoudt
+    const d = drag;
+    d.hold = setTimeout(() => { if (drag !== d || d.moved) return; d.done = true; d.kind = 'grow'; pushUndoOnce(); }, 380);
+    return;
+  }
+  if (drag && drag.sec && drag.id === e.pointerId) {   // de cel zelf vasthouden: op slot / los
     const d = drag;
     d.hold = setTimeout(() => { if (drag !== d || d.moved) return; d.done = true; d.kind = 'held'; toggleLock(d.sec); }, 650);
     return;
@@ -1726,6 +1749,14 @@ function onMove(e) {
   if (!isOpen) return;
   const [sx, sy] = sxy(e);
   if (pointers.has(e.pointerId)) pointers.set(e.pointerId, [sx, sy]);
+  if (drag && drag.kind === 'pinchL') {
+    if (pointers.size >= 2) {
+      const [a, b] = [...pointers.values()], k = Math.hypot(a[0] - b[0], a[1] - b[1]) / drag.d0, l = drag.layer;
+      const ns = clamp(Math.round((drag.size0 + Math.log2(k) * .7) * 100) / 100, .1, 1);
+      if (ns !== l.size) { l.size = ns; vis.layer(l).pulse = .4; const now = performance.now(); if (now - (drag.lastPrev || 0) > 170) { drag.lastPrev = now; preview(l); } }
+    }
+    return;
+  }
   if (drag && drag.kind === 'pinch') {
     if (pointers.size >= 2) { const [a, b] = [...pointers.values()]; cam.uz = clamp(drag.uz0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / drag.d0, .35, 3); if (cam.pan === null) { cam.pan = curCam.x; cam.py = curCam.y; } }
     return;
@@ -1740,7 +1771,7 @@ function onMove(e) {
   if (drag.id !== e.pointerId) return;
   if (drag.kind === 'raw') { setRawFromY(sy); return; }
   if (drag.kind === 'strip') { cam.pan = stripUnmap(sx, stripGeom()); cam.py = 0; return; }
-  if (drag.kind === 'held') return;
+  if (drag.kind === 'held' || drag.kind === 'grow') return;
   if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > (drag.touch ? 11 : 5)) {
     drag.moved = true; clearTimeout(drag.hold);
     if (drag.kind === 'layer' || drag.kind === 'section' || drag.kind === 'cellstretch') pushUndoOnce();
@@ -1757,7 +1788,7 @@ function onMove(e) {
     if (drag.mode !== 'stretch') return;
     const dx = p.x - drag.p0.x, dy = p.y - drag.p0.y, d = Math.hypot(dx, dy);
     const r0 = (8 + 44 * Math.pow(drag.size0, 1.35)) * TYPES[l.type].k;
-    if (d > r0 * 2.2 + 80 / curCam.zoom) {          // losgescheurd: nu verplaatsen
+    if (d > (r0 * 2.2 + 80 / curCam.zoom) * (drag.touch ? 1.7 : 1)) {          // losgescheurd: nu verplaatsen
       l.size = drag.size0; l.edge = drag.edge0; drag.mode = 'move';
       lv.stx = lv.sty = 0; lv.svx = lv.svy = 0;
       rings.push({ x: lv.x, y: lv.y, r: radius(l) * 1.3, t: performance.now() / 1000, c: colOf(l) });
@@ -1790,11 +1821,13 @@ function onUp(e) {
   pointers.delete(e.pointerId); cornerUp();
   if (!drag) return;
   if (drag.kind === 'pinch') { if (pointers.size < 2) drag = null; return; }
+  if (drag.kind === 'pinchL') { if (pointers.size < 2) { const v = vis.layer(drag.layer); rings.push({ x: v.x, y: v.y, r: radius(drag.layer), t: performance.now() / 1000, c: colOf(drag.layer) }); drag = null; afterChange(); } return; }
   if (drag.id !== e.pointerId) return;
   clearTimeout(drag.hold);
   const d = drag; drag = null; cv.style.cursor = 'default';
   if (e.pointerType === 'touch') ptr.on = false;
   if (d.kind === 'raw') { afterChange(); return; }
+  if (d.kind === 'grow') { l2ring(d.layer); afterChange(); return; }
   if (d.kind === 'egg' || d.kind === 'strip' || d.done) return;
   if (d.kind === 'tail') { if (!d.moved) cycleDir(); return; }
   if (d.kind === 'ver') { if (!d.moved) loadVersion(d.v); return; }
@@ -1900,6 +1933,11 @@ function frame() {
   for (const s of T.sections) for (const l of s.layers) vis.layer(l).tt += dt * (play ? 1 : .45);
   layout(); physics(dt, pt); consumePulses(now, pt);
   frameDt = dt; curCam = camFor(W, H, now, false); updateGalaxy(dt, pt);
+  if (drag && drag.kind === 'grow') {         // opblazen
+    const l = drag.layer, lv = vis.layer(l);
+    if (l.size < 1) { l.size = Math.min(1, l.size + dt * .4); lv.pulse = Math.max(lv.pulse, .35); const n = performance.now(); if (n - (drag.lastPrev || 0) > 240) { drag.lastPrev = n; preview(l); } }
+    else lv.pulse = .5 + .3 * Math.sin(pt * 20);
+  }
   draw(g2, W, H, curCam, now, pt, lowFx, dpr, true);
   if (rec.state === 'rec' && exportG) draw(exportG, 1280, 720, camFor(1280, 720, now, true), now, pt, false, 1, false);
   raf = requestAnimationFrame(frame);
