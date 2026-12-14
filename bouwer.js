@@ -1238,7 +1238,7 @@ const ui = { touched: false, playState() {}, syncTop() {}, hint() {}, status() {
 
 // ---------- sterrenstelsel: de vormen zweven in banen rond de sliert (geen plank) ----------
 let gal = [], galBand = 120, spineSY = 300, galRot = 0;
-const GAL_SIZE = { kick: 36, spanning: 33, klap: 29, bas: 25, akkoord: 22, perc: 19, textuur: 17, tik: 13 };   // knallers groot, tikjes klein
+const GAL_SIZE = { kick: 58, spanning: 52, klap: 46, bas: 42, akkoord: 38, perc: 34, textuur: 34, tik: 30 };   // knallers groot, tikjes klein
 const START_SIZE = { kick: .68, spanning: .7, klap: .62, bas: .58 };
 const galMap = new Map();
 const trayLayers = new Map();
@@ -1275,15 +1275,21 @@ function updateGalaxy(dt, pt) {
   for (const it of gal) {
     const held = (hoverUI && hoverUI.gal === it) || (drag && drag.src === it);
     it.hov += ((held ? 1 : 0) - it.hov) * Math.min(1, dt * 10);
-    it.ring = (it.slot % 3) / 2; it.depth = .72 + ((it.slot * 7) % 5) / 4 * .55;
+    it.ring = (it.slot % 3) / 2; it.depth = .85 + ((it.slot * 7) % 5) / 4 * .4;
     if (!held) { const tgt = galRot + it.slot / gal.length * TAU; let d = ((tgt - it.th) % TAU + TAU * 1.5) % TAU - Math.PI; it.th += d * Math.min(1, dt * 1.5); }
-    const base = it.kind === 'type' ? GAL_SIZE[it.type] : it.kind === 'egg' ? 13 : 11 + 11 * clamp((seedLook(it.id).scale - .5) / 1.2, 0, 1);
-    it.r = base * it.depth * (1 + it.hov * .3);
+    const base = it.kind === 'type' ? GAL_SIZE[it.type] : it.kind === 'egg' ? 13 : 30 + 16 * clamp((seedLook(it.id).scale - .5) / 1.2, 0, 1);
+    it.r = base * it.depth * clamp(Math.min(W, H * 1.3) / 800, .62, 1) * (1 + it.hov * .3);   // op een telefoon iets kleiner, maar niet miniem
     const Rx = W * (.26 + it.ring * .14), s = Math.sin(it.th), room = s < 0 ? top : bot;
     it.x = clamp(W / 2 + Math.cos(it.th) * Rx, it.r + 14 + SAFE.l, W - it.r - 56 - SAFE.r);
     const off = it.r * .8 + Math.abs(s) * Math.max(0, room - it.r * 1.8);
     it.y = spineSY + (s < 0 ? -1 : 1) * (galBand + off) + Math.sin(pt * .6 + it.wob) * 4;
   }
+  for (const it of gal) { it.x += it.ox || 0; }
+  for (let i = 0; i < gal.length; i++) for (let j = i + 1; j < gal.length; j++) {   // niet over elkaar: zachtjes uit elkaar duwen
+    const a = gal[i], b = gal[j], dx = b.x - a.x, d = Math.abs(dx) || 1, ov = a.r + b.r + 12 - Math.hypot(dx, b.y - a.y);
+    if (ov > 0) { const k = Math.min(ov, 30) * dt * 3 * Math.sign(dx || 1); a.ox = (a.ox || 0) - k; b.ox = (b.ox || 0) + k; }
+  }
+  for (const it of gal) { it.ox = clamp((it.ox || 0) * (1 - dt * .4), -W * .2, W * .2); }
   gal = [...gal].sort((a, b) => a.depth - b.depth);
 }
 // ---------- tussendoor bewaren: versies als kleine harsdruppels linksboven ----------
