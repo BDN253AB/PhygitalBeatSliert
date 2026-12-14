@@ -590,23 +590,24 @@ function save() {
      akkoorden = gestreepte glazen bol op de buis · textuur = rooster-plaat onder de hars
      ritmes uit de verzameling = losse vondsten (kralen, stippenbuis, spiegelpiramide, knoop, ring, lens) */
 const W3 = [255, 255, 255], K3 = [30, 14, 34];
-const C = { pink: [255, 46, 136], hot: [214, 20, 120], orange: [255, 108, 30], lime: [196, 236, 58], cyan: [38, 196, 226], cobalt: [34, 82, 204],
-  lemon: [255, 222, 48], lilac: [170, 116, 255], mint: [58, 208, 160], coral: [255, 108, 138], milk: [247, 243, 236], silver: [204, 209, 218], teal: [36, 168, 172] };
+const C = { pink: [255, 0, 150], hot: [255, 0, 80], orange: [255, 80, 0], lime: [120, 255, 0], cyan: [0, 235, 255], cobalt: [40, 40, 255],
+  lemon: [255, 238, 0], lilac: [150, 0, 255], mint: [0, 255, 140], coral: [255, 30, 60], milk: [255, 255, 255], silver: [215, 225, 255], teal: [0, 210, 200],
+  red: [255, 16, 40], uv: [110, 0, 255] };   // neon RGB, geen drukinkt
 const rgba = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
 const mixc = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-const STYLE = {
-  rollend: { spine: 'rib', rims: [C.pink, C.lemon, C.cyan, C.hot], bolt: C.lemon, glow: C.pink,
-    bg: [[150, 18, 104], [58, 6, 52], [10, 2, 14]], neb: [C.hot, C.cyan, C.lemon],
-    col: { kick: C.pink, bas: C.milk, tik: C.cyan, klap: C.hot, perc: C.pink, akkoord: C.orange, textuur: C.hot, spanning: C.lemon } },
-  zwoel: { spine: 'milk', rims: [C.coral, C.mint, C.orange, C.teal], bolt: C.orange, glow: C.orange,
-    bg: [[176, 70, 18], [70, 16, 10], [14, 4, 4]], neb: [C.coral, C.teal, C.orange],
-    col: { kick: C.coral, bas: C.milk, tik: C.mint, klap: C.coral, perc: C.coral, akkoord: C.orange, textuur: C.cobalt, spanning: C.mint } },
-  techno: { spine: 'clear', rims: [C.cobalt, C.cyan, C.lilac, C.silver], bolt: C.cyan, glow: C.cyan,
-    bg: [[22, 60, 190], [8, 16, 70], [2, 3, 14]], neb: [C.cyan, C.lilac, C.cobalt],
-    col: { kick: C.cobalt, bas: C.silver, tik: C.cyan, klap: C.lemon, perc: C.lilac, akkoord: C.cyan, textuur: C.lilac, spanning: C.cyan } },
-  house: { spine: 'dots', rims: [C.orange, C.lime, C.pink, C.lemon], bolt: C.lime, glow: C.lime,
-    bg: [[14, 132, 96], [6, 48, 44], [2, 12, 12]], neb: [C.lime, C.pink, C.lemon],
-    col: { kick: C.orange, bas: C.milk, tik: C.lemon, klap: C.pink, perc: C.mint, akkoord: C.pink, textuur: C.lime, spanning: C.pink } },
+const STYLE = {   // vier echt verschillende werelden, fel op donker
+  rollend: { spine: 'zigzag', rims: [C.uv, C.red, C.lilac, C.pink], bolt: C.red, glow: C.uv,
+    bg: [[74, 0, 170], [26, 0, 70], [4, 0, 12]], neb: [C.uv, C.red, C.pink],
+    col: { kick: C.red, bas: C.lilac, tik: C.pink, klap: C.red, perc: C.uv, akkoord: C.pink, textuur: C.lilac, spanning: C.red } },
+  zwoel: { spine: 'beads', rims: [C.lemon, C.red, C.orange, C.lemon], bolt: C.lemon, glow: C.red,
+    bg: [[150, 8, 0], [56, 2, 0], [8, 0, 0]], neb: [C.red, C.lemon, C.orange],
+    col: { kick: C.red, bas: C.lemon, tik: C.lemon, klap: C.orange, perc: C.red, akkoord: C.orange, textuur: C.lemon, spanning: C.red } },
+  techno: { spine: 'laser', rims: [C.lime, C.mint, C.lime, C.cyan], bolt: C.lime, glow: C.lime,
+    bg: [[0, 48, 14], [0, 16, 6], [0, 2, 1]], neb: [C.lime, C.mint, C.cyan],
+    col: { kick: C.lime, bas: C.mint, tik: C.cyan, klap: C.lime, perc: C.mint, akkoord: C.cyan, textuur: C.lime, spanning: C.lime } },
+  house: { spine: 'ribbon', rims: [C.pink, C.cyan, C.lemon, C.pink], bolt: C.cyan, glow: C.pink,
+    bg: [[0, 70, 120], [0, 22, 46], [0, 3, 8]], neb: [C.pink, C.cyan, C.lemon],
+    col: { kick: C.pink, bas: C.cyan, tik: C.lemon, klap: C.pink, perc: C.cyan, akkoord: C.pink, textuur: C.cyan, spanning: C.lemon } },
 };
 const LK = () => STYLE[T.dir];
 const SEED_FORMS = ['beads', 'dots', 'pyramid', 'knot', 'coil', 'lens', 'torus', 'shard', 'drop', 'stack', 'urchin'];
@@ -674,7 +675,7 @@ function layout() {
   layoutW = Math.max(x, 1);
 }
 const headX = () => -58, tailX = () => layoutW + 44;
-function spineY(x, t) { const k = LK().spine; return k === 'milk' ? 13 * Math.sin(x * .017 + t * .7) : k === 'clear' ? 2.5 * Math.sin(x * .03 + t) : 0; }
+function spineY(x, t) { const k = LK().spine; return k === 'beads' ? 16 * Math.sin(x * .014 + t * .7) : k === 'ribbon' ? 6 * Math.sin(x * .02 + t * .9) : 0; }
 function thAt(x) {
   let prev = null;
   for (const s of T.sections) {
@@ -1018,29 +1019,24 @@ function drawSpine(g, x0, x1, t, z) {
   if (pts.length < 2) return;
   const body = () => { g.beginPath(); pts.forEach(([x, y, h], i) => i ? g.lineTo(x, y - h) : g.moveTo(x, y - h)); for (let i = pts.length - 1; i >= 0; i--) { const [x, y, h] = pts[i]; g.lineTo(x, y + h); } g.closePath(); };
   const line = (off, col, lw) => { g.beginPath(); pts.forEach(([x, y, h], i) => i ? g.lineTo(x, y + h * off) : g.moveTo(x, y + h * off)); g.strokeStyle = col; g.lineWidth = lw; g.stroke(); };
-  g.save(); g.translate(6, 14); body(); g.fillStyle = 'rgba(0,0,0,.28)'; g.fill(); g.restore();
-  if (k === 'rib') {
-    body(); g.fillStyle = 'rgb(241,237,229)'; g.fill();
-    g.lineWidth = 1.5 / z; g.strokeStyle = 'rgba(110,100,95,.3)';
-    for (const [x, y, h] of pts) { g.beginPath(); g.moveTo(x - 1, y - h); g.quadraticCurveTo(x + 2.5, y, x - 1, y + h); g.stroke(); }
-    line(-.5, 'rgba(255,255,255,.95)', 2.5 / z); line(.62, 'rgba(90,70,70,.16)', 3 / z);
-  } else if (k === 'milk') {
-    body(); g.fillStyle = 'rgba(253,250,246,.9)'; g.fill();
-    line(-.1, rgba(C.coral, .45), 1.6 / z); line(.25, rgba(C.orange, .35), 1.4 / z); line(.48, rgba(C.mint, .35), 1.2 / z);
-    line(-.55, 'rgba(255,255,255,.95)', 2.4 / z); body(); g.strokeStyle = 'rgba(200,180,170,.35)'; g.lineWidth = 1 / z; g.stroke();
-  } else if (k === 'clear') {
-    body(); g.fillStyle = 'rgba(215,232,246,.42)'; g.fill(); g.strokeStyle = 'rgba(110,140,175,.45)'; g.lineWidth = 1.2 / z; g.stroke();
-    g.lineWidth = 2.2 / z; g.strokeStyle = 'rgba(255,255,255,.95)';
-    for (let i = 0; i < pts.length; i += 2) { const [x, y, h] = pts[i]; g.beginPath(); g.moveTo(x - h * .5, y - h); g.lineTo(x + h * .5, y + h); g.stroke(); }
-    line(-.55, 'rgba(255,255,255,.9)', 2 / z);
-  } else {
-    body(); g.fillStyle = 'rgba(255,243,248,.72)'; g.fill(); g.strokeStyle = rgba(C.pink, .35); g.lineWidth = 1.2 / z; g.stroke();
-    g.fillStyle = rgba(C.pink, .85);
-    for (let i = 0; i < pts.length; i += 2) { const [x, y, h] = pts[i]; g.beginPath(); g.arc(x, y + h * ((i / 2) % 2 ? .45 : -.45), h * .17, 0, TAU); g.fill(); }
-    line(-.6, 'rgba(255,255,255,.9)', 2 / z);
+  const L = LK(), glowLine = (path, col, lw, blur) => { g.save(); g.lineCap = 'round'; g.lineJoin = 'round'; g.shadowColor = rgba(col); g.shadowBlur = blur; path(); g.strokeStyle = rgba(col); g.lineWidth = lw; g.stroke(); g.restore(); };
+  if (k === 'zigzag') {          // rollend: scherpe UV-bliksem met een rode kern
+    const zz = (amp) => { g.beginPath(); pts.forEach(([x, y, h], i) => { const yy = y + (i % 4 < 2 ? -1 : 1) * h * amp; i ? g.lineTo(x, yy) : g.moveTo(x, yy); }); };
+    glowLine(() => zz(1.1), C.uv, 7 / z, 24); glowLine(() => zz(1.1), C.red, 2.6 / z, 8); glowLine(() => zz(1.1), [255, 210, 230], 1 / z, 0);
+  } else if (k === 'beads') {    // zwoel: een golvend snoer van gele en rode parels
+    for (let i = 0; i < pts.length; i += 3) { const [x, y, h] = pts[i], c = (i / 3) % 2 ? C.red : C.lemon, r = h * ((i / 3) % 3 === 0 ? 1.05 : .7);
+      const gr = g.createRadialGradient(x - r * .35, y - r * .4, 0, x, y, r); gr.addColorStop(0, rgba(mixc(c, W3, .6))); gr.addColorStop(.45, rgba(c)); gr.addColorStop(1, rgba(mixc(c, K3, .55)));
+      g.save(); g.shadowColor = rgba(c); g.shadowBlur = 14; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = gr; g.fill(); g.restore(); }
+  } else if (k === 'laser') {    // techno: een dunne fluorgroene laser met scanstreepjes
+    const ln = () => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); };
+    glowLine(ln, C.lime, 9 / z, 30); glowLine(ln, C.lime, 3 / z, 10); glowLine(ln, [235, 255, 220], 1.2 / z, 0);
+    g.save(); g.setLineDash([3 / z, 22 / z]); g.lineDashOffset = -t * 80; ln(); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 5 / z; g.stroke(); g.restore();
+  } else {                       // house: een gedraaid lint, roze en cyaan
+    for (let i = 0; i < pts.length - 1; i++) { const [x, y, h] = pts[i], [x2, y2, h2] = pts[i + 1], tw = Math.sin(x * .03 + t * 1.2), tw2 = Math.sin(x2 * .03 + t * 1.2);
+      g.beginPath(); g.moveTo(x, y - h * tw * .9); g.lineTo(x2, y2 - h2 * tw2 * .9); g.lineTo(x2, y2 + h2 * tw2 * .9); g.lineTo(x, y + h * tw * .9); g.closePath();
+      g.fillStyle = rgba(tw > 0 ? C.pink : C.cyan, .55 + Math.abs(tw) * .45); g.fill(); }
+    glowLine(() => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); }, [255, 255, 255], 1 / z, 6);
   }
-  const sh = g.createLinearGradient(0, -16, 0, 16); sh.addColorStop(0, 'rgba(255,255,255,.12)'); sh.addColorStop(.45, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.42)');
-  body(); g.fillStyle = sh; g.fill();
 }
 function drawHead(g, x, y, now, z) {
   const r = 32;
@@ -1199,7 +1195,7 @@ function draw(g, W, H, cam, now, pt, lowFx, sc, withUI) {
   const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .3, W / 2, H / 2, Math.hypot(W, H) * .62);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.6)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
   { const r = rawOf(); if (r < .45) { g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,150,190,${(.45 - r) * .22})`; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; } }
-  if (!lowFx) { g.globalCompositeOperation = 'overlay'; g.globalAlpha = .2 + rawOf() * .55; g.fillStyle = grain(g); g.fillRect(0, 0, W, H); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+  if (!lowFx) { g.globalCompositeOperation = 'overlay'; g.globalAlpha = .08 + rawOf() * .4; g.fillStyle = grain(g); g.fillRect(0, 0, W, H); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
   if (withUI) drawUI(g, W, H, pt, now);
 }
 
