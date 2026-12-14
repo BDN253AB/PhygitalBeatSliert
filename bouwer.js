@@ -602,9 +602,9 @@ const STYLE = {   // vier echt verschillende werelden, fel op donker
   zwoel: { spine: 'beads', rims: [C.lemon, C.red, C.orange, C.lemon], bolt: C.lemon, glow: C.red,
     bg: [[150, 8, 0], [56, 2, 0], [8, 0, 0]], neb: [C.red, C.lemon, C.orange],
     col: { kick: C.red, bas: C.lemon, tik: C.lemon, klap: C.orange, perc: C.red, akkoord: C.orange, textuur: C.lemon, spanning: C.red } },
-  techno: { spine: 'laser', rims: [C.lime, C.mint, C.lime, C.cyan], bolt: C.lime, glow: C.lime,
-    bg: [[0, 48, 14], [0, 16, 6], [0, 2, 1]], neb: [C.lime, C.mint, C.cyan],
-    col: { kick: C.lime, bas: C.mint, tik: C.cyan, klap: C.lime, perc: C.mint, akkoord: C.cyan, textuur: C.lime, spanning: C.lime } },
+  techno: { spine: 'laser', rims: [C.lime, C.pink, C.mint, C.pink], bolt: C.pink, glow: C.lime,
+    bg: [[0, 48, 14], [0, 16, 6], [0, 2, 1]], neb: [C.lime, C.pink, C.mint],
+    col: { kick: C.pink, bas: C.lime, tik: C.lime, klap: C.hot, perc: C.mint, akkoord: C.pink, textuur: C.lime, spanning: C.pink } },   // fluorgroen met knalroze als tegenhanger
   house: { spine: 'ribbon', rims: [C.pink, C.cyan, C.lemon, C.pink], bolt: C.cyan, glow: C.pink,
     bg: [[0, 70, 120], [0, 22, 46], [0, 3, 8]], neb: [C.pink, C.cyan, C.lemon],
     col: { kick: C.pink, bas: C.cyan, tik: C.lemon, klap: C.pink, perc: C.cyan, akkoord: C.pink, textuur: C.cyan, spanning: C.lemon } },
@@ -1038,15 +1038,48 @@ function drawSpine(g, x0, x1, t, z) {
     glowLine(() => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); }, [255, 255, 255], 1 / z, 6);
   }
 }
-function drawHead(g, x, y, now, z) {
-  const r = 32;
-  shadow(g, x + 7, y + 16, r * 1.1, r * .5, .16);
-  g.beginPath(); g.ellipse(x, y, r * .55, r, 0, 0, TAU); g.fillStyle = 'rgba(255,255,255,.6)'; g.fill();
-  g.strokeStyle = rgba(C.pink, .5); g.lineWidth = 1.4 / z; g.stroke();
-  g.save(); g.setLineDash([3, 3]); g.beginPath(); g.ellipse(x, y, r * .4, r * .76, 0, 0, TAU); g.strokeStyle = rgba(C.coral, .9); g.lineWidth = 2.4 / z; g.stroke(); g.restore();
-  const beat = 60 / T.bpm, ph = ((now % beat) + beat) % beat / beat, pul = Math.pow(1 - ph, 3) * (play ? 1 : .3);
-  ball(g, x, y, r * (.3 + pul * .12), play ? C.lime : mixc(C.lime, C.milk, .4));
-  spec(g, x - r * .2, y - r * .55, r * .08, r * .18, .2, .85);
+function drawHead(g, x, y, now, z) {   // kopje: een totem-beeldje (melkbol, roze schijf, blok, bontkraag, glimbol, gele zigzag-sprieten)
+  const r = 50, beat = 60 / T.bpm, ph = ((now % beat) + beat) % beat / beat, pul = Math.pow(1 - ph, 3) * (play ? 1 : .25), gl = LK().glow;
+  const DARK = [58, 26, 26], PINK = [255, 40, 110], COP = [196, 104, 62], YEL = [255, 236, 0];
+  shadow(g, x + 7, y + r * 1.05, r * 1.3, r * .35, .2);
+  // koperen kantwerk-schijf eronder
+  g.save(); g.strokeStyle = rgba(COP, .85); g.lineWidth = 1.3 / z;
+  for (const k of [1, .72, .45]) { g.beginPath(); g.ellipse(x, y + r * .95, r * 1.35 * k, r * .3 * k, 0, 0, TAU); g.stroke(); }
+  for (let i = 0; i < 18; i++) { const q = i / 18 * TAU, q2 = q + TAU / 36; g.beginPath(); g.moveTo(x + Math.cos(q) * r * .6, y + r * .95 + Math.sin(q) * r * .13); g.lineTo(x + Math.cos(q2) * r * 1.35, y + r * .95 + Math.sin(q2) * r * .3); g.stroke(); }
+  g.restore();
+  // melkachtige bol die op de tel oplicht
+  const bg = g.createRadialGradient(x - r * .3, y - r * .1, 0, x, y + r * .2, r * .95);
+  bg.addColorStop(0, 'rgba(255,255,255,.98)'); bg.addColorStop(.6, rgba(mixc([240, 236, 230], gl, pul * .35), .9)); bg.addColorStop(1, rgba(mixc([200, 196, 205], gl, pul * .5), .75));
+  g.save(); g.shadowColor = rgba(gl, .9); g.shadowBlur = 10 + pul * 30; g.beginPath(); g.arc(x, y + r * .2, r * .88, 0, TAU); g.fillStyle = bg; g.fill(); g.restore();
+  // roze schijf
+  const dy = y - r * .62, pg = g.createLinearGradient(0, dy - r * .2, 0, dy + r * .2); pg.addColorStop(0, rgba(mixc(PINK, W3, .35))); pg.addColorStop(1, rgba(mixc(PINK, K3, .25)));
+  g.beginPath(); g.ellipse(x, dy + r * .06, r * 1.08, r * .18, 0, 0, TAU); g.fillStyle = rgba(mixc(PINK, K3, .35)); g.fill();
+  g.beginPath(); g.ellipse(x, dy, r * 1.08, r * .16, 0, 0, TAU); g.fillStyle = pg; g.fill();
+  // stokje en blok
+  const dg = (x0, y0, w, h) => { const lg = g.createLinearGradient(x0, 0, x0 + w, 0); lg.addColorStop(0, rgba(mixc(DARK, W3, .18))); lg.addColorStop(1, rgba(mixc(DARK, K3, .4))); return lg; };
+  g.fillStyle = dg(x - r * .1, 0, r * .2); g.fillRect(x - r * .1, y - r * 1.05, r * .2, r * .45);
+  g.beginPath(); g.roundRect(x - r * .3, y - r * 1.42, r * .6, r * .42, r * .08); g.fillStyle = dg(x - r * .3, 0, r * .6); g.fill();
+  // roze bontkraag
+  g.save(); g.lineCap = 'round';
+  for (let i = 0; i < 34; i++) { const q = Math.PI * (.05 + .9 * i / 33), w = Math.sin(now * 3 + i * 1.7) * .12, L = r * (.28 + ((i * 13) % 7) / 7 * .16) * (1 + pul * .25);
+    const sx = x + Math.cos(q + Math.PI) * r * .18, sy = y - r * 1.5;
+    g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + Math.cos(q + Math.PI + w) * L * 1.6, sy + Math.abs(Math.sin(q + w)) * L * .55);
+    g.strokeStyle = rgba(i % 3 ? PINK : [255, 210, 225], .85); g.lineWidth = 1.4 / z; g.stroke(); }
+  g.restore();
+  // glimmende donkere bol met open kopje
+  const cy = y - r * 1.92, R = r * .44, sg = g.createRadialGradient(x - R * .35, cy - R * .4, 0, x, cy, R);
+  sg.addColorStop(0, rgba(mixc(DARK, W3, .3))); sg.addColorStop(.5, rgba(DARK)); sg.addColorStop(1, rgba(mixc(DARK, K3, .6)));
+  g.beginPath(); g.arc(x, cy, R, 0, TAU); g.fillStyle = sg; g.fill();
+  g.beginPath(); g.ellipse(x + R * .1, cy - R * .62, R * .62, R * .2, -.15, 0, TAU); g.fillStyle = rgba(mixc(DARK, K3, .7)); g.fill();
+  spec(g, x - R * .4, cy - R * .2, R * .14, R * .3, .4, .9);
+  // drie gele zigzag-sprieten, die op de tel oplichten
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round'; g.shadowColor = rgba(YEL); g.shadowBlur = 4 + pul * 18;
+  for (const [ang, amp] of [[-.42, 1], [.02, .25], [.4, 1]]) {
+    const L = r * 2.3 * (1 + pul * .08), n = 14, ux = Math.sin(ang), uy = -Math.cos(ang), nx = -uy, ny = ux, bx = x + ux * R * .7, by = cy + uy * R * .7;
+    g.beginPath(); g.moveTo(bx, by);
+    for (let i = 1; i <= n; i++) { const d = L * i / n, o = (i % 2 ? 1 : -1) * r * .07 * amp; g.lineTo(bx + ux * d + nx * o, by + uy * d + ny * o); }
+    g.strokeStyle = rgba(YEL); g.lineWidth = 2.6 / z; g.stroke(); }
+  g.restore();
 }
 function drawTail(g, x, y, t, z) {
   const bi = Math.max(0, DIR().bpms.indexOf(T.bpm)), n = 4 + bi, r = 40, c = LK().rims[0];
@@ -1682,7 +1715,7 @@ function hitL(l, s, p) {
 const PICK_ORDER = [l => l.type !== 'bas' && l.type !== 'textuur', l => l.type === 'bas', l => l.type === 'textuur'];
 function pick(sx, sy, skip) {
   const p = toWorld(sx, sy);
-  if (Math.hypot(p.x - headX(), p.y - spineY(headX(), lastPt)) < 34) return { head: true, p };
+  { const hx = headX(), hy = spineY(hx, lastPt); if (Math.abs(p.x - hx) < 55 && p.y < hy + 60 && p.y > hy - 200) return { head: true, p }; }
   if (p.x > tailX() - 10 && p.x < tailX() + 62 && Math.abs(p.y) < 46) return { tail: true, p };
   for (const f of PICK_ORDER) for (let i = T.sections.length - 1; i >= 0; i--) {
     const s = T.sections[i];
