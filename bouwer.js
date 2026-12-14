@@ -1,0 +1,1906 @@
+/* =====================================================================
+   Beats & Patronen — NUMMER-BOUWER
+   Een nummer is een ketting van cellen (secties) die aan elkaar plakken;
+   links → rechts is de tijd. In elke cel kleven elementen (lagen):
+     grootte  = intensiteit (dichter patroon, luider)
+     vorm     = karakter (rond = zacht, stekelig = hard/vervormd)
+     breedte van de cel = lengte in maten
+   Richting (stijl) en tempo gelden voor het hele nummer; alleen gangbare bpm's.
+   Alles is gesynthetiseerd (Web Audio): er wordt geen audio van een origineel gebruikt.
+
+   Opbouw van dit bestand
+   1. hulpjes          5. sequencer (afspelen)
+   2. richtingen       6. ketting: model, opslag, ongedaan maken
+   3. elementen        7. beeld (canvas) — ook gebruikt voor de video-export
+   4. klanken          8. bediening (muis/touch), export, koppeling met de database
+   ===================================================================== */
+(() => {
+'use strict';
+
+/* ================= 1. hulpjes ================= */
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const TAU = Math.PI * 2;
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+let uidN = 0;
+const nid = p => p + Date.now().toString(36) + (uidN++).toString(36);
+function rngFrom(str) {
+  let h = 2166136261 >>> 0;
+  for (const ch of String(str)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  let s = h >>> 0;
+  return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const median = a => { const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : 0; };
+
+/* ================= 2. richtingen =================
+   Per richting: tempo's (alleen gangbare), toonsoort, akkoordgang per maat,
+   en per element drie patronen (16 zestienden) voor klein / middel / groot.
+   Tekens: x = slag, X = accent, o = spookslag, O = open hat,
+   bas: n = toon erboven, b = toon eronder · perc: r rim, m metaal, c/h conga laag/hoog, k shaker
+   akkoord: p = vlak (hele maat), s = stab · textuur: loopt de hele cel door            */
+const DIRS = {
+  rollend: {
+    name: 'Rollend · donker', from: 'naar je 161-opname: rollende 16e-bas op de tussentellen, halftime, alles laag en dicht',
+    bpms: [160, 170, 174], bpm: 160, root: 31, prog: [0, 0, -2, -4], swing: 0, hue: 345,
+    kick: { f0: 150, f1: 42, sw: .06, dec: .42 }, bass: 'roll', snare: 'snare', hatF: 6800, hatG: .6, perc: 'r', pad: 'dark', tex: 'rumble',
+    pat: {
+      kick: ['x...............', 'x.........x.....', 'x.....x...x..x..'],
+      klap: ['........x.......', '........x.....o.', '....o...x..o..x.'],
+      tik: ['x...x...x...x...', 'x.x.x.x.x.x.x.x.', 'x.xox.xOx.xox.xo'],
+      bas: ['x.......x.......', 'xX.X.X.XxX.X.X.X', 'xXoXoXoXxXoXbXnX'],
+      perc: ['......r.......r.', '..r...r...r..r..', 'r.rr..r.m.r..rr.'],
+      akkoord: ['p...............', 'p...............', 'p.......s.....s.'],
+    },
+  },
+  zwoel: {
+    name: 'Zwoel · schuivend', from: 'naar je 103-opname: lage A-pedaal met chromatische buren, geswingde tikken bovenin',
+    bpms: [90, 95, 100], bpm: 100, root: 33, prog: [0, 0, 1, -1], swing: .55, hue: 28,
+    kick: { f0: 120, f1: 45, sw: .07, dec: .5 }, bass: '808', snare: 'dembow', hatF: 8800, hatG: 1, perc: 'h', pad: 'warm', tex: 'vinyl',
+    pat: {
+      kick: ['x.......x.......', 'x...x...x...x...', 'x...x..xx...x...'],
+      klap: ['....x.......x...', '...x..x....x..x.', '...x..x.x..x..xx'],
+      tik: ['x.x.x.x.x.x.x.x.', 'xxx.xxx.xxx.xxO.', 'xxxxxxxxxxxxxxxO'],
+      bas: ['x...............', 'x......nx.......', 'x..x..b.x..x..n.'],
+      perc: ['......h.......h.', 'c..h..c.h.c..h..', 'chhcchchchhcchch'],
+      akkoord: ['p...............', '...s..s....s..s.', 's..s..s.s..s..s.'],
+    },
+  },
+  techno: {
+    name: 'Techno', from: 'rechte vier-op-de-vloer, rommelende bas, metalen percussie',
+    bpms: [125, 128, 130, 135, 140], bpm: 130, root: 29, prog: [0, 0, 0, 0], swing: 0, hue: 200,
+    kick: { f0: 130, f1: 40, sw: .1, dec: .55 }, bass: 'rumble', snare: 'clap', hatF: 7600, hatG: .9, perc: 'm', pad: 'stab', tex: 'noise',
+    pat: {
+      kick: ['x...x...x...x...', 'x...x...x...x...', 'x...x...x...x.x.'],
+      klap: ['....x.......x...', '....x.......x...', '....x..o....x..o'],
+      tik: ['..x...x...x...x.', 'o.x.o.x.o.x.o.xo', 'xoxoxoxoxoxoxoxo'],
+      bas: ['..x...x...x...x.', '.xx..xx..xx..xx.', '.xxx.xxx.xxx.xxX'],
+      perc: ['......m.......m.', '..m...m.m...m...', 'm.mm.m.mm.m.m.mm'],
+      akkoord: ['p...............', '......s.......s.', 's..s..s...s..s..'],
+    },
+  },
+  house: {
+    name: 'House', from: 'vier-op-de-vloer met offbeat-bas, klappen op 2 en 4, akkoord-stabs',
+    bpms: [120, 122, 124, 126], bpm: 124, root: 38, prog: [0, -2, -4, -5], swing: .25, hue: 150,
+    kick: { f0: 110, f1: 48, sw: .07, dec: .45 }, bass: 'pluck', snare: 'clap', hatF: 8200, hatG: 1, perc: 'k', pad: 'stab', tex: 'air',
+    pat: {
+      kick: ['x...x...x...x...', 'x...x...x...x...', 'x...x...x...x..o'],
+      klap: ['....x.......x...', '....x.......x...', '....x.......x..o'],
+      tik: ['..x...x...x...x.', '..O...O...O...O.', 'x.Ox.xOxx.Ox.xOx'],
+      bas: ['..x...x...x...x.', '..x..xx...x..xX.', 'x.x.xX.xx.x.xXnx'],
+      perc: ['k.k.k.k.k.k.k.k.', 'kkkkkkkkkkkkkkkk', 'kkhkkkhkkkhkkkhk'],
+      akkoord: ['p...............', '...s..s...s.....', 's..s..s.s..s..s.'],
+    },
+  },
+};
+const DIR_ORDER = ['rollend', 'zwoel', 'techno', 'house'];
+// akkoorden: bewust niet zoet — clusters, kwarten en halve tonen
+DIRS.rollend.chord = [0, 1, 7, 12]; DIRS.zwoel.chord = [0, 3, 6, 13]; DIRS.techno.chord = [0, 7, 13]; DIRS.house.chord = [0, 5, 10, 15];
+
+/* ================= 3. elementen ================= */
+const TYPES = {
+  kick:    { name: 'Hart · kick',       hue: 6,   sat: 78, lit: 44, k: 1.15, gain: 1 },
+  bas:     { name: 'Bas',               hue: 282, sat: 62, lit: 36, k: 1.1,  gain: .78 },
+  tik:     { name: 'Tikken · hats',     hue: 52,  sat: 85, lit: 62, k: .72,  gain: .34 },
+  klap:    { name: 'Klap · snare',      hue: 330, sat: 80, lit: 56, k: .9,   gain: .62 },
+  perc:    { name: 'Percussie',         hue: 165, sat: 66, lit: 50, k: .85,  gain: .5 },
+  akkoord: { name: 'Akkoorden · sfeer', hue: 205, sat: 70, lit: 58, k: 1.2,  gain: .24 },
+  textuur: { name: 'Textuur · ruis',    hue: 34,  sat: 30, lit: 52, k: 1.05, gain: .3 },
+  spanning: { name: 'Spanning · climax', hue: 50, sat: 90, lit: 60, k: 1.05, gain: .7 },
+};
+const TYPE_ORDER = ['kick', 'bas', 'tik', 'klap', 'perc', 'akkoord', 'textuur', 'spanning'];
+const level = size => size < .38 ? 0 : size < .7 ? 1 : 2;
+
+/* Ritme-zaden uit de verzameling: een patroon (fases 0..1 + bpm) wordt een
+   tweemaats ritme op het 16e-raster van het nummer. Het origineel blijft
+   losgekoppeld: alleen de structuur gaat mee, niet het tempo of de klank.
+   Dezelfde ingang (fases + bpm + soort bron) werkt straks ook voor een mp3-analyse. */
+function seedFromPattern(phases, bpm, kind, spanOverride) {
+  const ph = (Array.isArray(phases) ? phases : []).map(Number).filter(isFinite).map(x => clamp(x, 0, 1)).sort((a, b) => a - b);
+  bpm = Number(bpm) || 120;
+  if (ph.length < 2) return { steps: [0, 8, 16, 24], span: 4 };
+  let k = 1;
+  if (kind !== 'tap') {          // geanalyseerd: kies de onderverdeling waarbij de slagen ~0,25 s uit elkaar liggen
+    let err = 1e9;
+    for (const c of [1, 2, 3, 4]) { const e = Math.abs(Math.log(60 / bpm / c / .25)); if (e < err) { err = e; k = c; } }
+  }
+  const gaps = []; for (let i = 1; i < ph.length; i++) { const g = ph[i] - ph[i - 1]; if (g > 1e-4) gaps.push(g); }
+  const span = spanOverride || 1 / (k * (median(gaps) || .25));     // lengte in tellen
+  const set = new Set();
+  for (const p of ph) { const st = Math.round(p * span * 4); if (st < 32) set.add(st); }
+  return { steps: [...set].sort((a, b) => a - b), span };
+}
+
+/* ================= 4. klanken ================= */
+let ac = null, out = null, drumBus, musicBus, duckG, revIn, dlyIn, playBus = null, noiseBuf = null, recDest = null;
+const curveCache = new Map();
+function curve(d) {
+  const key = Math.round(d * 10); if (curveCache.has(key)) return curveCache.get(key);
+  const n = 1024, c = new Float32Array(n), norm = Math.tanh(d);
+  for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(x * d) / norm; }
+  curveCache.set(key, c); return c;
+}
+function audio() {
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return ac; }
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  // eindmix: lijm-compressor → begrenzer → zachte verzadiging
+  const glue = ac.createDynamicsCompressor();
+  glue.threshold.value = -18; glue.ratio.value = 3; glue.attack.value = .012; glue.release.value = .22;
+  const lim = ac.createDynamicsCompressor();
+  lim.threshold.value = -4; lim.ratio.value = 20; lim.attack.value = .002; lim.release.value = .08;
+  const clip = ac.createWaveShaper(); clip.curve = curve(1.3); clip.oversample = '2x';
+  const trim = ac.createGain(); trim.gain.value = .6;
+  out = ac.createGain();
+  glue.connect(lim); lim.connect(trim); trim.connect(clip); clip.connect(out); out.connect(ac.destination);
+  audio.meter = ac.createAnalyser(); audio.meter.fftSize = 2048; out.connect(audio.meter);   // uitgangsniveau (ook handig om te testen)
+  const ten = ac.createBiquadFilter(); ten.type = 'highpass'; ten.frequency.value = 10; ten.Q.value = .9; ten.connect(glue); audio.ten = ten;   // spanningsfilter voor de climax
+  drumBus = ac.createGain(); drumBus.connect(ten);
+  duckG = ac.createGain(); musicBus = ac.createGain(); musicBus.connect(duckG); duckG.connect(ten);   // muziek pompt mee op de kick
+  // galm: zelfgemaakte impulsrespons
+  const conv = ac.createConvolver(), len = ac.sampleRate * 2.6, ir = ac.createBuffer(2, len, ac.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+  conv.buffer = ir; revIn = ac.createGain(); const revOut = ac.createGain(); revOut.gain.value = .32;
+  const revHp = ac.createBiquadFilter(); revHp.type = 'highpass'; revHp.frequency.value = 220;
+  const revLp = ac.createBiquadFilter(); revLp.type = 'lowpass'; revLp.frequency.value = 3000;
+  revIn.connect(revHp); revHp.connect(conv); conv.connect(revLp); revLp.connect(revOut); revOut.connect(glue);
+  // echo (gestippelde achtste)
+  dlyIn = ac.createGain(); const dl = ac.createDelay(2), fb = ac.createGain(), lp = ac.createBiquadFilter(), dOut = ac.createGain();
+  fb.gain.value = .38; lp.type = 'lowpass'; lp.frequency.value = 3200; dOut.gain.value = .3; dl.delayTime.value = .3;
+  dlyIn.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(dOut); dOut.connect(glue);
+  audio.dl = dl;
+  noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+  const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  setInterval(tick, 25);
+  return ac;
+}
+// per afspeelbeurt een eigen poort, zodat stoppen meteen stil is (ook wat al ingepland stond)
+function newPlayBus() {
+  const parts = [drumBus, musicBus, revIn, dlyIn].map(dest => { const g = ac.createGain(); g.connect(dest); return g; });
+  const [drum, music, rev, dly] = parts;
+  return { drum, music, rev, dly, kill() {
+    const t = ac.currentTime;
+    parts.forEach(p => { p.gain.cancelScheduledValues(t); p.gain.setTargetAtTime(0, t, .012); });
+    setTimeout(() => parts.forEach(p => { try { p.disconnect(); } catch (x) {} }), 600);
+  } };
+}
+function noiseHit(dest, t, v, type, f, dur, q = 1) {
+  const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = noiseBuf; fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+  s.connect(fl); fl.connect(g); g.connect(dest); s.start(t, Math.random() * 1.5); s.stop(t + dur + .03);
+  return g;
+}
+function tone(dest, t, type, f0, f1, dur, v) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+  o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + .02);
+}
+function duck(t, depth, rel) {
+  duckG.gain.setValueAtTime(1 - depth, t);
+  duckG.gain.setTargetAtTime(1, t + .012, rel);
+}
+
+/* Instrumenten. v = luidheid, c = karakter (0 zacht … 1 hard), p = toonhoogte in halve tonen */
+const INST = {
+  kick(B, t, v, c, p, D) {
+    const k = D.kick, o = ac.createOscillator(), sh = ac.createWaveShaper(), g = ac.createGain(), f = Math.pow(2, p / 12);
+    o.frequency.setValueAtTime(k.f0 * f * (1 + c * .7), t); o.frequency.exponentialRampToValueAtTime(k.f1 * f, t + k.sw);
+    sh.curve = curve(1 + c * 7);
+    g.gain.setValueAtTime(v, t); g.gain.setValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.0008, t + k.dec * (1 - c * .3));
+    o.connect(sh); sh.connect(g); g.connect(B.drum); o.start(t); o.stop(t + k.dec + .05);
+    noiseHit(B.drum, t, (.12 + c * .3) * v, 'highpass', 2600 + c * 2500, .012, .7);
+    duck(t, .55 * Math.min(1, v + .2), 60 / bpm() * .28);
+  },
+  snare(B, t, v, c) {
+    noiseHit(B.drum, t, .55 * v, 'bandpass', 1700 + c * 900, .16 + c * .06, .9);
+    tone(B.drum, t, 'triangle', 200, 150, .1, .38 * v);
+    noiseHit(B.rev, t, .3 * v, 'bandpass', 1800, .2, .8);
+  },
+  clap(B, t, v, c) {
+    for (let i = 0; i < 3; i++) noiseHit(B.drum, t + i * .011, .42 * v, 'bandpass', 1150 + c * 600, .08 + (i === 2 ? .1 : 0), 1.3);
+    noiseHit(B.rev, t, .35 * v, 'bandpass', 1300, .25, .9);
+  },
+  dembow(B, t, v, c) {
+    noiseHit(B.drum, t, .45 * v, 'bandpass', 2300 + c * 800, .09, 1.1);
+    tone(B.drum, t, 'triangle', 330, 240, .06, .3 * v);
+    noiseHit(B.rev, t, .2 * v, 'bandpass', 2000, .15, .9);
+  },
+  rim(B, t, v) { noiseHit(B.drum, t, .3 * v, 'bandpass', 1900, .035, 7); tone(B.drum, t, 'triangle', 820, 600, .03, .14 * v); },
+  hat(B, t, v, c, open, D) {
+    const f = D.hatF * (1 + c * .25), d = open ? .22 : .028 + (1 - c) * .02;
+    noiseHit(B.drum, t, v * D.hatG, 'highpass', f, d, .8);
+    if (c > .45) {   // harder: metalen ring
+      const hp = ac.createBiquadFilter(), g = ac.createGain(); hp.type = 'highpass'; hp.frequency.value = 6500;
+      for (const hz of [317, 543, 811]) { const o = ac.createOscillator(); o.type = 'square'; o.frequency.value = hz * (1 + Math.random() * .02); o.connect(hp); o.start(t); o.stop(t + d + .02); }
+      g.gain.setValueAtTime(v * .35 * c * D.hatG, t); g.gain.exponentialRampToValueAtTime(.0008, t + d); hp.connect(g); g.connect(B.drum);
+    }
+    if (open) noiseHit(B.dly, t, .12 * v, 'highpass', 6000, .1);
+  },
+  perc(B, t, v, c, p, ch) {
+    const f = Math.pow(2, p / 12);
+    if (ch === 'r') INST.rim(B, t, v);
+    else if (ch === 'm') {
+      const o = ac.createOscillator(), m = ac.createOscillator(), mg = ac.createGain(), g = ac.createGain();
+      o.type = 'square'; o.frequency.value = 180 * f; m.type = 'square'; m.frequency.value = 620 * f; mg.gain.value = 500 + c * 900;
+      m.connect(mg); mg.connect(o.frequency);
+      g.gain.setValueAtTime(.16 * v, t); g.gain.exponentialRampToValueAtTime(.0008, t + .14);
+      const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 400;
+      o.connect(hp); hp.connect(g); g.connect(B.drum); g.connect(B.dly); o.start(t); m.start(t); o.stop(t + .16); m.stop(t + .16);
+    } else if (ch === 'c' || ch === 'h') {
+      const hz = (ch === 'c' ? 210 : 330) * f;
+      tone(B.drum, t, 'sine', hz * 1.25, hz, ch === 'c' ? .24 : .15, .5 * v);
+      noiseHit(B.drum, t, .07 * v, 'bandpass', 2600, .015, 2);
+      if (c > .5) noiseHit(B.rev, t, .1 * v, 'bandpass', hz * 3, .1, 3);
+    } else { noiseHit(B.drum, t, .16 * v, 'bandpass', 6000, .05 + c * .03, 1.5); }
+  },
+  bass(B, t, midi, v, c, D, sd, accent, prevHz) {
+    const hz = mtof(midi), style = D.bass;
+    const g = ac.createGain(), sh = ac.createWaveShaper(), lp = ac.createBiquadFilter();
+    lp.type = 'lowpass'; sh.curve = curve(2.2 + c * 6);
+    sh.connect(lp); lp.connect(g); g.connect(B.music);
+    let dur, oscs = [];
+    if (style === 'roll') {                 // rollende 16e: sub + vierkant, kort en strak
+      dur = sd * .92;
+      const o1 = ac.createOscillator(), o2 = ac.createOscillator(); o1.type = 'sine'; o2.type = 'square';
+      o1.frequency.value = hz; o2.frequency.value = hz; const g2 = ac.createGain(); g2.gain.value = .25 + c * .3;
+      o1.connect(sh); o2.connect(g2); g2.connect(sh); oscs = [o1, o2];
+      lp.frequency.setValueAtTime(260 + c * 900 + (accent ? 500 : 0), t); lp.frequency.exponentialRampToValueAtTime(140, t + dur);
+    } else if (style === '808') {           // 808 met glijders naar de buurtoon
+      dur = sd * 3.2;
+      const o = ac.createOscillator(); o.type = 'sine';
+      if (prevHz && prevHz !== hz) { o.frequency.setValueAtTime(prevHz, t); o.frequency.exponentialRampToValueAtTime(hz, t + .08); }
+      else { o.frequency.setValueAtTime(hz * 1.8, t); o.frequency.exponentialRampToValueAtTime(hz, t + .04); }
+      o.connect(sh); oscs = [o]; lp.frequency.value = 900 + c * 2500;
+    } else if (style === 'rumble') {        // rommelende techno-bas
+      dur = sd * 1.6;
+      const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz;
+      const s = ac.createOscillator(); s.type = 'sine'; s.frequency.value = hz; const sg = ac.createGain(); sg.gain.value = .7;
+      o.connect(sh); s.connect(sg); sg.connect(g); oscs = [o, s]; lp.Q.value = 4;
+      lp.frequency.setValueAtTime(220 + c * 900, t); lp.frequency.exponentialRampToValueAtTime(90, t + dur);
+    } else {                                // pluck (house)
+      dur = sd * 1.8;
+      for (const [ty, det] of [['sawtooth', -9], ['square', 9]]) { const o = ac.createOscillator(); o.type = ty; o.frequency.value = hz * 2; o.detune.value = det; o.connect(sh); oscs.push(o); }
+      lp.Q.value = 6; lp.frequency.setValueAtTime(600 + c * 2400 + (accent ? 800 : 0), t); lp.frequency.exponentialRampToValueAtTime(160, t + dur * .7);
+    }
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .006); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+    oscs.forEach(o => { o.start(t); o.stop(t + dur + .03); });
+    return hz;
+  },
+  chord(B, t, notes, dur, v, c, kind) {       // donker, wiebelend (tape), met adem en ruis — niet zoet
+    const f = ac.createBiquadFilter(), g = ac.createGain(), sh = ac.createWaveShaper();
+    sh.curve = curve(1.6 + c * 5); f.type = 'lowpass';
+    const stab = kind === 'stab';
+    if (stab) {
+      f.Q.value = 7; f.frequency.setValueAtTime(500 + c * 2600, t); f.frequency.exponentialRampToValueAtTime(140 + c * 300, t + dur * .7);
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .004); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+    } else {
+      f.Q.value = 2.5; f.frequency.setValueAtTime(200 + c * 800, t); f.frequency.linearRampToValueAtTime((kind === 'dark' ? 320 : 520) + c * 1500, t + dur * .6); f.frequency.linearRampToValueAtTime(180 + c * 600, t + dur);
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .6); g.gain.setValueAtTime(v, t + Math.max(.7, dur - .1)); g.gain.exponentialRampToValueAtTime(.0008, t + dur + .6);
+    }
+    const wow = ac.createOscillator(), wg = ac.createGain(); wow.frequency.value = .25 + Math.random() * .5; wg.gain.value = stab ? 6 : 16; wow.connect(wg); wow.start(t); wow.stop(t + dur + .7);
+    for (const n of notes) for (const det of [-17, 0, 13]) {
+      const o = ac.createOscillator(); o.type = det === 0 ? 'square' : 'sawtooth';
+      o.frequency.value = mtof(n); o.detune.value = det + (Math.random() - .5) * 8; wg.connect(o.detune); o.connect(f); o.start(t); o.stop(t + dur + .7);
+    }
+    if (stab) {     // metalen glans (FM)
+      const m = ac.createOscillator(), mg = ac.createGain(), o = ac.createOscillator(), og = ac.createGain(), hz = mtof(notes[0] + 24);
+      o.frequency.value = hz; m.frequency.value = hz * 1.414; mg.gain.value = 300 + c * 900; m.connect(mg); mg.connect(o.frequency);
+      og.gain.setValueAtTime(v * .22, t); og.gain.exponentialRampToValueAtTime(.0008, t + dur * .8);
+      o.connect(og); og.connect(B.music); og.connect(B.dly); o.start(t); m.start(t); o.stop(t + dur); m.stop(t + dur);
+    } else noiseHit(B.music, t, v * .14, 'bandpass', 700 + c * 1500, dur, 5);   // adem
+    f.connect(sh); sh.connect(g); g.connect(B.music);
+    const rs = ac.createGain(); rs.gain.value = stab ? .5 : .9; g.connect(rs); rs.connect(B.rev);
+    if (stab) g.connect(B.dly);
+  },
+  // textuur: een bed dat de hele cel doorloopt, met aan het eind een opbouw naar de volgende cel
+  bed(B, t, dur, v, c, D, riser) {
+    const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = noiseBuf; s.loop = true;
+    const kind = D.tex;
+    if (kind === 'rumble') { fl.type = 'lowpass'; fl.frequency.value = 150 + c * 250; fl.Q.value = 3; v *= 1.6; }
+    else if (kind === 'vinyl') { fl.type = 'highpass'; fl.frequency.value = 2500; v *= .35; }
+    else if (kind === 'noise') { fl.type = 'bandpass'; fl.frequency.value = 900 + c * 2000; fl.Q.value = 1.5; v *= .55; }
+    else { fl.type = 'highpass'; fl.frequency.value = 5500; v *= .45; }
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .8);
+    g.gain.setValueAtTime(v, t + Math.max(.9, dur - .3)); g.gain.exponentialRampToValueAtTime(.0008, t + dur + .2);
+    s.connect(fl); fl.connect(g); g.connect(B.music); s.start(t, Math.random()); s.stop(t + dur + .3);
+    {   // obscure drone: een resonerende kam op de grondtoon
+      const src = ac.createBufferSource(), lp2 = ac.createBiquadFilter(), inG = ac.createGain(), dl = ac.createDelay(.1), fb = ac.createGain(), dg = ac.createGain();
+      src.buffer = noiseBuf; src.loop = true; lp2.type = 'lowpass'; lp2.frequency.value = 1400; inG.gain.value = .06;
+      dl.delayTime.value = 1 / mtof(D.root + 24); fb.gain.value = .92;
+      src.connect(lp2); lp2.connect(inG); inG.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(dg);
+      const dv = v * (.35 + c * .5);
+      dg.gain.setValueAtTime(.0001, t); dg.gain.exponentialRampToValueAtTime(dv, t + 1.5); dg.gain.setValueAtTime(dv, t + Math.max(1.6, dur - .3)); dg.gain.exponentialRampToValueAtTime(.0008, t + dur + .3);
+      dg.connect(B.music); dg.connect(B.rev); src.start(t, Math.random()); src.stop(t + dur + .4);
+    }
+    if (riser && dur > 3) {
+      const rd = Math.min(dur * .5, 60 / bpm() * 8), rt = t + dur - rd;
+      const r = ac.createBufferSource(), rf = ac.createBiquadFilter(), rg = ac.createGain();
+      r.buffer = noiseBuf; r.loop = true; rf.type = 'bandpass'; rf.Q.value = 2.5;
+      rf.frequency.setValueAtTime(300, rt); rf.frequency.exponentialRampToValueAtTime(7000, t + dur);
+      rg.gain.setValueAtTime(.0001, rt); rg.gain.exponentialRampToValueAtTime(.22 * (.5 + c), t + dur - .01); rg.gain.setValueAtTime(0, t + dur);
+      r.connect(rf); rf.connect(rg); rg.connect(B.music); rg.connect(B.rev); r.start(rt); r.stop(t + dur + .02);
+    }
+  },
+  crackle(B, t, sd, v) { for (let i = 0; i < 2; i++) if (Math.random() < .55) noiseHit(B.music, t + Math.random() * sd, (.02 + Math.random() * .04) * v * 3, 'highpass', 2500 + Math.random() * 4000, .004, .7); },
+  drop(B, t, v) {               // de klap na een climax: diepe val + crash
+    const o = ac.createOscillator(), g = ac.createGain(), sh = ac.createWaveShaper(); sh.curve = curve(3);
+    o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(27, t + 1.3);
+    g.gain.setValueAtTime(.95 * (.5 + v * .5), t); g.gain.exponentialRampToValueAtTime(.0008, t + 1.9);
+    o.connect(sh); sh.connect(g); g.connect(B.drum); o.start(t); o.stop(t + 2);
+    noiseHit(B.drum, t, .5 * (.5 + v * .5), 'highpass', 3200, 1.9, .5); noiseHit(B.rev, t, .7, 'bandpass', 1100, 2.6, .6);
+    duck(t, .85, .45);
+  },
+  impact(B, t, v) {
+    noiseHit(B.drum, t, .4 * v, 'highpass', 2500, 1.3, .6);
+    noiseHit(B.rev, t, .5 * v, 'highpass', 1800, 1.6, .6);
+  },
+};
+
+/* ================= 5. sequencer ================= */
+let T = null;                 // het nummer
+const bpm = () => T.bpm;
+const DIR = () => DIRS[T.dir];
+const stepDur = () => 60 / T.bpm / 4;
+const LOOK = .14;
+let play = null, flashAt = -9;              // { bus, startStep, endStep, step, nextT, t0, prevHz:{} }
+
+function secSteps(s) { return s.bars * 16; }
+function totalSteps() { return T.sections.reduce((a, s) => a + secSteps(s), 0); }
+function stepToSec(abs) {
+  let acc = 0;
+  for (let i = 0; i < T.sections.length; i++) { const n = secSteps(T.sections[i]); if (abs < acc + n) return { i, local: abs - acc, start: acc }; acc += n; }
+  return null;
+}
+function startPlay(fromSec = 0, onEnd = null) {
+  audio(); stopPlay(true);
+  if (!T.sections.length) return;
+  let start = 0; for (let i = 0; i < fromSec; i++) start += secSteps(T.sections[i]);
+  const t0 = ac.currentTime + .08;
+  play = { bus: newPlayBus(), startStep: start, endStep: totalSteps(), step: start, nextT: t0, t0, prevHz: {}, onEnd, started: new Set() };
+  audio.dl.delayTime.setValueAtTime(stepDur() * 3, ac.currentTime);
+  ui.playState(true);
+}
+function stopPlay(silent) {
+  if (!play) return;
+  play.bus.kill(); const cb = play.onEnd; play = null;
+  if (audio.ten) { audio.ten.frequency.cancelScheduledValues(ac.currentTime); audio.ten.frequency.setTargetAtTime(10, ac.currentTime, .04); }
+  if (!silent) ui.playState(false);
+  if (cb && !silent) cb(false);
+}
+function tick() {
+  if (!play) return;
+  const sd = stepDur();
+  while (play.nextT < ac.currentTime + LOOK) {
+    if (play.step >= play.endStep) {           // einde van het nummer
+      const p = play, endAt = p.nextT;
+      play = null;
+      setTimeout(() => { p.bus.kill(); if (!play) ui.playState(false); if (p.onEnd) p.onEnd(true); }, Math.max(0, (endAt - ac.currentTime) * 1000) + 1800);
+      return;
+    }
+    scheduleStep(play.step, play.nextT, sd);
+    play.step++; play.nextT += sd;
+  }
+}
+function scheduleStep(abs, t, sd) {
+  const at = stepToSec(abs); if (!at) return;
+  const D = DIR(), sec = T.sections[at.i], next = T.sections[at.i + 1] || null;
+  const s = at.local % 16, bar = (at.local / 16) | 0, lastBar = bar === sec.bars - 1;
+  const barAbs = ((abs) / 16) | 0;
+  const sw = s % 2 ? sd * D.swing * .45 : 0, tt = t + sw;
+  const root = D.root + D.prog[barAbs % D.prog.length];
+  const B = play.bus;
+  // overgang: klap/inslag aan het begin van een nieuwe cel (niet bij de eerste)
+  if (at.local === 0 && at.i > 0 && (sec.layers.some(l => l.type === 'kick') || has(T.sections[at.i - 1], 'textuur'))) INST.impact(B, t, .8);
+  // na een climax: de val
+  if (at.local === 0 && at.i > 0 && has(T.sections[at.i - 1], 'spanning')) { INST.drop(B, t, T.sections[at.i - 1].layers.find(l => l.type === 'spanning').size); flashAt = t; }
+  // textuur-bed: start aan het begin van de cel, of meteen als je midden in de cel begint te spelen
+  for (const L of sec.layers) {
+    const c = L.edge, v = (.35 + .65 * L.size) * TYPES[L.type].gain, p = L.pitch || 0, lv = level(L.size);
+    const pat = D.pat[L.type], ch = pat ? pat[lv][s] : '.';
+    const hit = (time, vel) => { pulse(L, time, vel); };
+    switch (L.type) {
+      case 'kick':
+        if (lastBar && next && s >= 14) break;               // de kick valt even weg voor de volgende cel
+        if (has(sec, 'spanning') && at.local >= secSteps(sec) * .75) break;   // stilte voor de climax
+        if (ch !== '.') { INST.kick(B, tt, v * (ch === 'o' ? .55 : 1), c, p, D); hit(tt, 1); }
+        break;
+      case 'klap':
+        if (lastBar && next && L.size > .45 && s >= 8) {     // roffel naar de volgende cel
+          if (s % 2 === 0 || s >= 12) { INST[D.snare](B, tt, v * (.35 + (s - 8) / 8 * .7), c); hit(tt, .7); }
+          break;
+        }
+        if (ch === 'x') { INST[D.snare](B, tt, v, c); hit(tt, 1); }
+        else if (ch === 'o') { INST[D.snare](B, tt, v * .35, c); hit(tt, .35); }
+        break;
+      case 'tik':
+        if (ch !== '.') { INST.hat(B, tt, v * (ch === 'o' ? .45 : ch === 'X' ? 1.2 : .8) * (.85 + Math.random() * .25), c, ch === 'O', D); hit(tt, ch === 'o' ? .3 : .6); }
+        break;
+      case 'bas':
+        if (ch !== '.') {
+          const n = root + (ch === 'X' && D.bass === 'roll' ? 12 : ch === 'n' ? 1 : ch === 'b' ? -1 : 0) + p;
+          const vel = v * (ch === 'o' ? .5 : ch === 'X' ? 1.05 : .9);
+          play.prevHz[L.id] = INST.bass(B, tt, n, vel, c, D, sd, ch === 'X', D.bass === '808' && lv > 0 ? play.prevHz[L.id] : 0);
+          hit(tt, ch === 'o' ? .4 : .9);
+        }
+        break;
+      case 'perc':
+        if (L.seed && L.seed.steps) {                        // ritme uit de verzameling
+          const idx = (bar % 2) * 16 + s, keep = .35 + .65 * L.size;
+          const i = L.seed.steps.indexOf(idx);
+          if (i >= 0 && Math.floor((i + 1) * keep) > Math.floor(i * keep)) {
+            const pc = D.perc === 'h' ? (i % 3 ? 'h' : 'c') : D.perc;
+            INST.perc(B, tt, v * (i === 0 ? 1 : .8), c, p, pc); hit(tt, .8);
+          }
+        } else if (ch !== '.') { INST.perc(B, tt, v, c, p, ch); hit(tt, .7); }
+        break;
+      case 'akkoord': {
+        const notes = D.chord.map(x => root + 24 + x + p);
+        if (ch === 'p' && s === 0) { INST.chord(B, tt, notes, sd * 16, v * .55, c, D.pad === 'stab' ? 'pad' : D.pad); hit(tt, .5); }
+        else if (ch === 's') { INST.chord(B, tt, notes.map(x => x + 12), sd * 1.6, v * .5, c, 'stab'); hit(tt, .8); }
+        break;
+      }
+      case 'spanning': {                                     // climax-opbouw over de hele cel
+        const n = secSteps(sec), u = at.local / n;
+        if (at.local === 0 || abs === play.startStep) {
+          const T1 = t + (n - at.local) * sd, top = 300 + L.size * 1500 + c * 800;
+          const f = audio.ten.frequency; f.cancelScheduledValues(t); f.setValueAtTime(Math.max(10, f.value), t); f.exponentialRampToValueAtTime(top, T1 - .02); f.setValueAtTime(10, T1);
+          const r = ac.createBufferSource(), rf = ac.createBiquadFilter(), rg = ac.createGain(), sh = ac.createWaveShaper(); sh.curve = curve(2 + c * 6);
+          r.buffer = noiseBuf; r.loop = true; rf.type = 'bandpass'; rf.Q.value = 3 + c * 6; rf.frequency.setValueAtTime(200, t); rf.frequency.exponentialRampToValueAtTime(9000, T1);
+          rg.gain.setValueAtTime(.0001, t); rg.gain.exponentialRampToValueAtTime(.4 * v, T1 - .01); rg.gain.setValueAtTime(0, T1);
+          r.connect(rf); rf.connect(sh); sh.connect(rg); rg.connect(B.music); rg.connect(B.rev); r.start(t); r.stop(T1 + .02);
+          const o = ac.createOscillator(), of = ac.createBiquadFilter(), og = ac.createGain(); o.type = 'sawtooth';
+          o.frequency.setValueAtTime(mtof(D.root + 12), t); o.frequency.exponentialRampToValueAtTime(mtof(D.root + 36 + Math.round(L.size * 12)), T1);
+          of.type = 'lowpass'; of.frequency.setValueAtTime(300, t); of.frequency.exponentialRampToValueAtTime(5000, T1);
+          og.gain.setValueAtTime(.0001, t); og.gain.exponentialRampToValueAtTime(.13 * v, T1 - .01); og.gain.setValueAtTime(0, T1);
+          o.connect(of); of.connect(og); og.connect(B.music); og.connect(B.dly); o.start(t); o.stop(T1 + .02);
+        }
+        if (u >= .5) { const k = u < .75 ? 4 : u < .9 ? 2 : 1; if (s % k === 0) { INST[D.snare](B, tt, v * (.2 + u * .8), c); hit(tt, .4 + u * .5); } }
+        else if (s % 8 === 0) hit(tt, .3);
+        break;
+      }
+      case 'textuur': {
+        const key = L.id + ':' + at.i;
+        if (!play.started.has(key) && (at.local === 0 || abs === play.startStep)) {
+          play.started.add(key);
+          const restSteps = secSteps(sec) - at.local;
+          INST.bed(B, t, restSteps * sd, v, c, D, !!next);
+          hit(t, .6);
+        }
+        if (D.tex === 'vinyl') INST.crackle(B, t, sd, v);
+        if (s === 0) hit(t, .35);
+        break;
+      }
+    }
+  }
+}
+const has = (sec, type) => sec.layers.some(l => l.type === type);
+function pulse(L, t, v) { const q = vis.layer(L).pq; if (q.length < 24) q.push([t, v]); }
+function playPos(now) {     // waar de afspeelkop nu is: [cel-index, fractie]
+  const p = play; if (!p) return null;
+  const st = p.startStep + (now - p.t0) / stepDur();
+  if (st < p.startStep) return null;
+  const at = stepToSec(Math.floor(st)); if (!at) return null;
+  return { i: at.i, f: (st - at.start) / secSteps(T.sections[at.i]) };
+}
+
+/* ================= 6. ketting: model, opslag, ongedaan maken ================= */
+function newLayer(type, size = .5, edge = .3, seed = null) { return { id: nid('l'), type, size, edge, pitch: 0, seed }; }
+function newSection(bars = 8, layers = []) { return { id: nid('s'), bars, layers }; }
+function starter() {
+  const S = (bars, ls) => newSection(bars, ls.map(([t, s, e]) => newLayer(t, s, e)));
+  return {
+    v: 1, dir: 'rollend', bpm: 160,
+    sections: [
+      S(8, [['textuur', .5, .3], ['akkoord', .45, .2], ['tik', .3, .2]]),
+      S(8, [['kick', .55, .3], ['bas', .5, .3], ['tik', .5, .3], ['akkoord', .4, .2]]),
+      S(16, [['kick', .75, .4], ['bas', .8, .45], ['tik', .7, .35], ['klap', .6, .4], ['perc', .5, .3]]),
+      S(8, [['akkoord', .6, .2], ['textuur', .6, .3], ['bas', .3, .2], ['spanning', .75, .5]]),
+      S(16, [['kick', .85, .55], ['bas', .9, .6], ['tik', .8, .5], ['klap', .75, .5], ['perc', .65, .4], ['akkoord', .4, .3]]),
+    ],
+  };
+}
+function sanitize(d) {
+  if (!d || !Array.isArray(d.sections)) return null;
+  const dir = DIRS[d.dir] ? d.dir : 'rollend';
+  const t = { v: 1, dir, bpm: DIRS[dir].bpms.includes(d.bpm) ? d.bpm : DIRS[dir].bpm, sections: [] };
+  for (const s of d.sections.slice(0, 64)) {
+    if (!s || !Array.isArray(s.layers)) continue;
+    const bars = [2, 4, 8, 16].includes(s.bars) ? s.bars : 8;
+    const layers = s.layers.filter(l => l && TYPES[l.type]).slice(0, 12).map(l => ({
+      id: String(l.id || nid('l')), type: l.type, size: clamp(+l.size || .5, .1, 1), edge: clamp(+l.edge || 0, 0, 1),
+      pitch: clamp(Math.round(+l.pitch || 0), -12, 12),
+      seed: l.seed && Array.isArray(l.seed.steps) ? { steps: l.seed.steps.map(Number).filter(n => n >= 0 && n < 32), from: String(l.seed.from || '') } : null,
+    }));
+    t.sections.push({ id: String(s.id || nid('s')), bars, layers, lock: !!s.lock });
+  }
+  return t;
+}
+const undoStack = [], redoStack = [];
+function change(fn) {
+  undoStack.push(JSON.stringify(T)); if (undoStack.length > 60) undoStack.shift(); redoStack.length = 0;
+  ui.touched = true; fn(); afterChange();
+}
+function undo() { if (!undoStack.length) return; redoStack.push(JSON.stringify(T)); T = JSON.parse(undoStack.pop()); afterChange(); ui.syncTop(); }
+function redo() { if (!redoStack.length) return; undoStack.push(JSON.stringify(T)); T = JSON.parse(redoStack.pop()); afterChange(); ui.syncTop(); }
+let saveTimer = null;
+function afterChange() {
+  if (play) play.endStep = totalSteps();
+  clearTimeout(saveTimer); saveTimer = setTimeout(save, 1200);
+}
+// opslag: in Claude de database van deze pagina, daarbuiten (GitHub, lokaal) de browser zelf
+let db = null, loaded = false;
+function save() {
+  const data = { ...JSON.parse(JSON.stringify(T)), updatedAt: Date.now() };
+  if (db) { if (loaded) db.doc('nummers/werk').set(data).catch(() => {}); return; }
+  try { localStorage.setItem('bp-nummer', JSON.stringify(data)); } catch (e) {}
+}
+
+/* ================= 7. beeld: phygital objecten =================
+   Licht, melkachtig studio-oppervlak. Het nummer is een ruggengraat (buis) die door
+   doorschijnende hars-cellen loopt; de lagen zijn objecten die eraan vast zitten:
+     kick = tandwielringen om de buis · bas = geribbelde slang die eromheen lust
+     tikken = draadbol / discobal · klap = stekelster met bliksems · percussie = koraal
+     akkoorden = gestreepte glazen bol op de buis · textuur = rooster-plaat onder de hars
+     ritmes uit de verzameling = losse vondsten (kralen, stippenbuis, spiegelpiramide, knoop, ring, lens) */
+const W3 = [255, 255, 255], K3 = [30, 14, 34];
+const C = { pink: [255, 46, 136], hot: [214, 20, 120], orange: [255, 108, 30], lime: [196, 236, 58], cyan: [38, 196, 226], cobalt: [34, 82, 204],
+  lemon: [255, 222, 48], lilac: [170, 116, 255], mint: [58, 208, 160], coral: [255, 108, 138], milk: [247, 243, 236], silver: [204, 209, 218], teal: [36, 168, 172] };
+const rgba = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const mixc = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const STYLE = {
+  rollend: { spine: 'rib', rims: [C.pink, C.lemon, C.cyan, C.hot], bolt: C.lemon, glow: C.pink,
+    bg: [[150, 18, 104], [58, 6, 52], [10, 2, 14]], neb: [C.hot, C.cyan, C.lemon],
+    col: { kick: C.pink, bas: C.milk, tik: C.cyan, klap: C.hot, perc: C.pink, akkoord: C.orange, textuur: C.hot, spanning: C.lemon } },
+  zwoel: { spine: 'milk', rims: [C.coral, C.mint, C.orange, C.teal], bolt: C.orange, glow: C.orange,
+    bg: [[176, 70, 18], [70, 16, 10], [14, 4, 4]], neb: [C.coral, C.teal, C.orange],
+    col: { kick: C.coral, bas: C.milk, tik: C.mint, klap: C.coral, perc: C.coral, akkoord: C.orange, textuur: C.cobalt, spanning: C.mint } },
+  techno: { spine: 'clear', rims: [C.cobalt, C.cyan, C.lilac, C.silver], bolt: C.cyan, glow: C.cyan,
+    bg: [[22, 60, 190], [8, 16, 70], [2, 3, 14]], neb: [C.cyan, C.lilac, C.cobalt],
+    col: { kick: C.cobalt, bas: C.silver, tik: C.cyan, klap: C.lemon, perc: C.lilac, akkoord: C.cyan, textuur: C.lilac, spanning: C.cyan } },
+  house: { spine: 'dots', rims: [C.orange, C.lime, C.pink, C.lemon], bolt: C.lime, glow: C.lime,
+    bg: [[14, 132, 96], [6, 48, 44], [2, 12, 12]], neb: [C.lime, C.pink, C.lemon],
+    col: { kick: C.orange, bas: C.milk, tik: C.lemon, klap: C.pink, perc: C.mint, akkoord: C.pink, textuur: C.lime, spanning: C.pink } },
+};
+const LK = () => STYLE[T.dir];
+const SEED_FORMS = ['beads', 'dots', 'pyramid', 'knot', 'coil', 'lens', 'torus', 'shard', 'drop', 'stack', 'urchin'];
+const SEED_COLS = [C.pink, C.orange, C.lime, C.cyan, C.cobalt, C.lemon, C.lilac, C.mint, C.coral, C.hot];
+const seedLooks = new Map();
+function seedLook(id) {
+  let s = seedLooks.get(id);
+  if (!s) {
+    const r = rngFrom('look' + id), pick = a => a[Math.floor(r() * a.length)];
+    s = { form: pick(SEED_FORMS), a: pick(SEED_COLS), b: pick(SEED_COLS), jit: r(), scale: .5 + r() * 1.2, n: 3 + Math.floor(r() * 5), depth: .6 + r() * .6, orb: r() };
+    seedLooks.set(id, s);
+  }
+  return s;
+}
+const vis = {
+  L: new Map(), S: new Map(),
+  layer(l) {
+    let v = this.L.get(l.id);
+    if (!v) {
+      const r = rngFrom(l.id);
+      v = { x: NaN, y: 0, vx: 0, vy: 0, pulse: 0, spawn: 0, pq: [], tt: r() * 50,
+            ph: [0, 1, 2, 3].map(() => r() * TAU), w: [0, 1, 2].map(() => .4 + r() * .9), cj: (r() - .5) * .3,
+            sp: Array.from({ length: 24 }, () => .75 + r() * .5), tile: Array.from({ length: 64 }, () => r()),
+            stx: 0, sty: 0, svx: 0, svy: 0 };
+      this.L.set(l.id, v);
+    }
+    return v;
+  },
+  sec(s) {
+    let v = this.S.get(s.id);
+    if (!v) { const r = rngFrom(s.id); v = { x: NaN, rx: 80, ry: 70, glow: 0, tt: r() * 40, a: [0, 1, 2].map(() => .02 + r() * .03), ph: [0, 1, 2, 3].map(() => r() * TAU), w: [0, 1, 2].map(() => .2 + r() * .4), rim: Math.floor(r() * 4), ovr: 0, energy: 0 }; this.S.set(s.id, v); }
+    return v;
+  },
+};
+const radius = l => (8 + 44 * Math.pow(l.size, 1.35)) * TYPES[l.type].k * (l.seed && l.seed.from ? seedLook(l.seed.from).scale : 1);
+function colOf(l) {
+  const lv = vis.layer(l); let c = LK().col[l.type];
+  c = mixc(c, lv.cj < 0 ? K3 : W3, Math.abs(lv.cj));
+  if (l.pitch) c = mixc(c, l.pitch > 0 ? W3 : K3, Math.min(.4, Math.abs(l.pitch) * .03));
+  return c;
+}
+
+const BAR_W = 24;
+let layoutW = 0, maxRy = 60;
+function layout() {
+  let x = 0; maxRy = 60;
+  for (const s of T.sections) {
+    const v = vis.sec(s);
+    const area = s.layers.reduce((a, l) => a + Math.pow(radius(l) * 1.15, 2), 0);
+    const need = Math.sqrt(area) * 1.25 + 18;
+    v.trx = Math.max(s.bars * BAR_W / 2 + 28, need * 1.05);
+    v.try = Math.max(62, need * .95);
+    v.tx = x + v.trx; x += v.trx * 2 - 8;
+    maxRy = Math.max(maxRy, v.try);
+    v.energy = Math.min(1, s.layers.reduce((a, l) => a + l.size, 0) / 4);
+  }
+  layoutW = Math.max(x, 1);
+}
+const headX = () => -58, tailX = () => layoutW + 44;
+function spineY(x, t) { const k = LK().spine; return k === 'milk' ? 13 * Math.sin(x * .017 + t * .7) : k === 'clear' ? 2.5 * Math.sin(x * .03 + t) : 0; }
+function thAt(x) {
+  let prev = null;
+  for (const s of T.sections) {
+    const v = vis.sec(s); if (isNaN(v.x)) continue;
+    const th = 7 + v.energy * 8;
+    if (x < v.x) { if (!prev) return th; const u = clamp((x - prev[0]) / (v.x - prev[0] || 1), 0, 1); return lerp(prev[1], th, u * u * (3 - 2 * u)); }
+    prev = [v.x, th];
+  }
+  return prev ? prev[1] : 7;
+}
+// thuisplek per soort in de cel: [x t.o.v. breedte, y t.o.v. hoogte, 1 = op de buis / 0 = zwevend / 2 = onder de hars]
+const HOME = { kick: [-.42, 0, 1], akkoord: [.32, 0, 1], bas: [0, 0, 1], klap: [0, -.64, 0], tik: [.46, -.6, 0], perc: [-.22, .62, 0], textuur: [.12, -.04, 2], spanning: [-.5, -.66, 0] };
+const homeOf = l => (l.type === 'perc' && l.seed) ? [.44, .6, 0] : HOME[l.type];
+const isMoving = l => drag && drag.layer === l && drag.mode === 'move' && drag.moved;
+function physics(dt, pt) {
+  for (const s of T.sections) {
+    const v = vis.sec(s);
+    if (isNaN(v.x)) { v.x = v.tx; v.rx = v.trx * .2; v.ry = v.try * .2; }
+    if (drag && drag.kind === 'section' && drag.sec === s && drag.moved) v.x += (drag.wx - v.x) * .5;
+    else v.x += (v.tx - v.x) * Math.min(1, dt * 7);
+    const trx = v.ovr || v.trx;
+    if (v.shk > 0) { v.x += Math.sin(pt * 70) * v.shk * 5; v.shk = Math.max(0, v.shk - dt * 2.5); }
+    v.rx += (trx - v.rx) * Math.min(1, dt * (v.ovr ? 16 : 6)); v.ry += (v.try - v.ry) * Math.min(1, dt * 6);
+    v.tt += dt;
+    const ls = s.layers;
+    for (const l of ls) { const lv = vis.layer(l); if (isNaN(lv.x) || isNaN(lv.y)) { const h = homeOf(l); lv.x = v.x + h[0] * v.rx + (Math.random() - .5) * 8; lv.y = h[2] === 1 ? 0 : h[1] * v.ry + (Math.random() - .5) * 8; lv.vx = lv.vy = 0; } }
+    ls.forEach((l, i) => {
+      const lv = vis.layer(l), h = homeOf(l);
+      if (!(drag && drag.layer === l && drag.mode === 'stretch' && drag.moved)) {   // terugveren na uitrekken (wiebelt na)
+        lv.svx += (-lv.stx * 170 - lv.svx * 8) * dt; lv.svy += (-lv.sty * 170 - lv.svy * 8) * dt;
+        lv.stx += lv.svx * dt; lv.sty += lv.svy * dt;
+      }
+      if (isMoving(l)) { lv.x = drag.wx; lv.y = drag.wy; lv.vx = lv.vy = 0; return; }
+      const hx = v.x + h[0] * v.rx; let hy = h[1] * v.ry; if (h[2] === 1) hy = spineY(hx, pt);
+      if (isNaN(lv.x)) { lv.x = hx; lv.y = hy; }
+      let ax = (hx - lv.x) * 14, ay = (hy - lv.y) * 14;
+      if (h[2] === 0) {
+        ax += Math.sin(pt * lv.w[0] + lv.ph[0]) * 5; ay += Math.cos(pt * lv.w[1] + lv.ph[1]) * 5;
+        for (let j = 0; j < ls.length; j++) {
+          if (j === i || homeOf(ls[j])[2] === 2) continue; const o = vis.layer(ls[j]);
+          const dx = lv.x - o.x, dy = lv.y - o.y, d = Math.hypot(dx, dy) || .01, min = (radius(l) + radius(ls[j])) * .8;
+          if (d < min) { ax += dx / d * (min - d) * 40; ay += dy / d * (min - d) * 40; }
+        }
+        const sy = spineY(lv.x, pt), gap = radius(l) + thAt(lv.x) + 4;
+        if (Math.abs(lv.y - sy) < gap) ay += Math.sign((lv.y - sy) || h[1]) * (gap - Math.abs(lv.y - sy)) * 30;
+      }
+      lv.vx = (lv.vx + ax * dt) * Math.exp(-dt * 6); lv.vy = (lv.vy + ay * dt) * Math.exp(-dt * 6);
+      lv.x += lv.vx * dt; lv.y += lv.vy * dt;
+      if (h[2] === 1) lv.y = spineY(lv.x, pt);
+    });
+  }
+}
+const rings = [];
+function consumePulses(now, pt) {
+  for (const s of T.sections) for (const l of s.layers) {
+    const lv = vis.layer(l);
+    while (lv.pq.length && lv.pq[0][0] <= now) {
+      const [, pv] = lv.pq.shift(); lv.pulse = Math.max(lv.pulse, pv);
+      if (pv > .5 && !lowFx && rings.length < 40) rings.push({ x: lv.x, y: lv.y, r: radius(l), t: pt, c: colOf(l) });
+    }
+    lv.spawn = Math.min(1, lv.spawn + .05);
+    lv.pulse = lv.pulse > .01 ? lv.pulse * .86 : 0;
+  }
+}
+
+// ---------- tekenhulpjes ----------
+function blobPath(g, cx, cy, rx, ry, V, t, edge) {
+  const N = 40; g.beginPath();
+  let px = 0, py = 0, fx = 0, fy = 0;
+  for (let i = 0; i <= N; i++) {
+    const th = (i % N) / N * TAU;
+    let k = 1;
+    for (let j = 0; j < 3; j++) k += V.a[j] * Math.sin((j + 2) * th + V.ph[j] + t * V.w[j]);
+    const x = cx + Math.cos(th) * rx * k, y = cy + Math.sin(th) * ry * k;
+    if (i === 0) { fx = x; fy = y; g.moveTo((x + fx) / 2, (y + fy) / 2); }
+    else { const mx = (px + x) / 2, my = (py + y) / 2; g.quadraticCurveTo(px, py, mx, my); }
+    px = x; py = y;
+  }
+  g.closePath();
+}
+function shadow(g, x, y, rx, ry, a) {
+  if (!(rx > 0 && ry > 0)) return;
+  g.save(); g.translate(x, y); g.scale(rx, ry);
+  const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+  gr.addColorStop(0, `rgba(0,0,0,${Math.min(.8, a * 2.6)})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.fill(); g.restore();
+}
+function ball(g, x, y, r, c, a = 1) {
+  if (!(r > 0)) return;
+  const gr = g.createRadialGradient(x - r * .35, y - r * .4, r * .03, x, y, r);
+  gr.addColorStop(0, rgba(mixc(c, W3, .85), a)); gr.addColorStop(.28, rgba(mixc(c, W3, .15), a)); gr.addColorStop(.72, rgba(mixc(c, K3, .45), a)); gr.addColorStop(1, rgba(mixc(c, K3, .75), a));
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  if (r > 3) {   // randlicht van de ruimte achter
+    const rl = g.createRadialGradient(x + r * .25, y + r * .3, r * .55, x, y, r);
+    rl.addColorStop(0, 'rgba(0,0,0,0)'); rl.addColorStop(.85, rgba(rimC, 0)); rl.addColorStop(1, rgba(rimC, .55 * a));
+    g.fillStyle = rl; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  }
+}
+let rimC = [255, 120, 200];
+function spec(g, x, y, rx, ry, rot, a = .85) { g.save(); g.translate(x, y); g.rotate(rot); g.beginPath(); g.ellipse(0, 0, Math.max(.1, rx), Math.max(.1, ry), 0, 0, TAU); g.fillStyle = `rgba(255,255,255,${a})`; g.fill(); g.restore(); }
+
+// ---------- de objecten (rond 0,0 getekend) ----------
+function drGear(g, r, t, p, e, c, n) {
+  const sp = r * .62;
+  for (let k = 0; k < n; k++) {
+    const x = (k - (n - 1) / 2) * sp, w = r * .34, h = r * (1 + p * .14);
+    const teeth = 9 + Math.round(e * 9), tl = .1 + e * .18, N = teeth * 4;
+    g.beginPath();
+    for (let i = 0; i <= N; i++) { const a = i / N * TAU, q = i % 4, o = (q === 1 || q === 2) ? 1 + tl : 1; g.lineTo(x + Math.cos(a) * w * o, Math.sin(a) * h * o); }
+    g.closePath();
+    const lg = g.createLinearGradient(x - w, -h, x + w, h);
+    lg.addColorStop(0, rgba(mixc(c, W3, .45))); lg.addColorStop(.5, rgba(c)); lg.addColorStop(1, rgba(mixc(c, K3, .35)));
+    g.fillStyle = lg; g.fill();
+    g.beginPath(); g.ellipse(x - w * .18, 0, w * .6, h * .7, 0, 0, TAU); g.fillStyle = rgba(mixc(c, K3, .12)); g.fill();
+    g.lineWidth = Math.max(1, w * .12); g.strokeStyle = rgba(mixc(c, W3, .35), .8); g.stroke();
+    g.beginPath(); g.ellipse(x - w * .2, 0, w * .2, h * .26, 0, 0, TAU); g.fillStyle = 'rgba(40,10,30,.22)'; g.fill();
+    spec(g, x - w * .45, -h * .55, w * .12, h * .18, .2, .7);
+  }
+}
+function drHose(g, r, t, p, e, c, span, ph, loops) {
+  const A = r * (.85 + p * .2), N = 70; g.beginPath();
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, x = -span + 2 * span * u;
+    let y = -A * Math.sin(u * TAU * loops + t * .8 + ph);
+    if (e > .05) y += e * A * .22 * Math.sin(u * TAU * loops * 6);
+    i ? g.lineTo(x, y) : g.moveTo(x, y);
+  }
+  const lw = Math.max(3, r * .36); g.lineCap = 'round'; g.lineJoin = 'round';
+  g.lineWidth = lw; g.strokeStyle = rgba(mixc(c, K3, .28)); g.stroke();
+  g.save(); g.translate(0, -lw * .1);
+  g.lineWidth = lw * .8; g.strokeStyle = rgba(e > .5 ? mixc(c, C.pink, (e - .5) * .8) : c); g.stroke();
+  g.setLineDash([lw * .12, lw * .2]); g.lineWidth = lw * .82; g.strokeStyle = rgba(mixc(c, K3, .35), .3); g.stroke(); g.setLineDash([]);
+  g.translate(0, -lw * .22); g.lineWidth = lw * .16; g.strokeStyle = 'rgba(255,255,255,.75)'; g.stroke();
+  g.restore();
+}
+function drWire(g, r, t, p, e, c, lv) {
+  if (e >= .5) {   // hard: discobal
+    ball(g, 0, 0, r, C.silver);
+    g.save(); g.beginPath(); g.arc(0, 0, r, 0, TAU); g.clip();
+    const ts = r * .24; let k = 0;
+    for (let y = -r; y < r; y += ts) for (let x = -r; x < r; x += ts) {
+      const b = lv.tile[k++ % 64], tw = .5 + .5 * Math.sin(t * 3 + b * 20), L = .32 + b * .45 + p * .4 * tw;
+      const sh = 1 - Math.hypot(x + ts / 2, y + ts / 2) / r * .45;
+      g.fillStyle = `rgba(${clamp(255 * L * sh, 0, 255) | 0},${clamp(255 * L * sh, 0, 255) | 0},${clamp(255 * L * sh + 18, 0, 255) | 0},.6)`;
+      g.fillRect(x + .8, y + .8, ts - 1.6, ts - 1.6);
+    }
+    g.restore();
+    spec(g, -r * .35, -r * .42, r * .16, r * .1, -.5, .9);
+    g.beginPath(); g.arc(0, 0, r, 0, TAU); g.lineWidth = 1; g.strokeStyle = 'rgba(110,116,128,.5)'; g.stroke();
+  } else {         // zacht: draadbol
+    g.fillStyle = rgba(c, .07 + p * .12); g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
+    g.lineWidth = Math.max(1.1, r * .055); g.strokeStyle = rgba(mixc(c, K3, .1), .95); g.stroke();
+    for (let k = 0; k < 3; k++) { const a = t * .5 + k * Math.PI / 3; g.beginPath(); g.ellipse(0, 0, Math.abs(Math.cos(a)) * r + .5, r, 0, 0, TAU); g.stroke(); }
+    for (const yy of [-.55, 0, .55]) { const w = Math.sqrt(1 - yy * yy) * r; g.beginPath(); g.ellipse(0, yy * r, w, w * .22, 0, 0, TAU); g.stroke(); }
+  }
+}
+function drBurst(g, r, t, p, e, c, lv, bolt) {
+  const n = 9 + Math.round(e * 9), ri = r * .38;
+  g.beginPath();
+  for (let i = 0; i < n * 2; i++) { const a = i / (n * 2) * TAU + lv.ph[0] + t * .05; const rr = i % 2 ? ri : r * lv.sp[(i >> 1) % 24] * (1 + p * .3); g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+  g.closePath();
+  const gr = g.createRadialGradient(-r * .2, -r * .25, 0, 0, 0, r * 1.1);
+  gr.addColorStop(0, rgba(mixc(c, W3, .6))); gr.addColorStop(.5, rgba(c)); gr.addColorStop(1, rgba(mixc(c, K3, .3)));
+  g.fillStyle = gr; g.fill(); g.lineWidth = 1; g.strokeStyle = rgba(mixc(c, W3, .5), .8); g.stroke();
+  ball(g, 0, 0, ri * .9, mixc(c, W3, .15));
+  const nb = 1 + Math.round(e * 3) + (p > .5 ? 1 : 0);
+  for (let b = 0; b < nb; b++) {
+    const a = lv.ph[b % 4] + b * 2.2, ca = Math.cos(a), sa = Math.sin(a), L0 = r * .6, L1 = r * (1.45 + p * .5), z = r * .13;
+    g.beginPath();
+    for (let i = 0; i <= 5; i++) { const d = lerp(L0, L1, i / 5), o = (i % 2 ? 1 : -1) * z * (i && i < 5 ? 1 : 0); g.lineTo(ca * d - sa * o, sa * d + ca * o); }
+    g.lineJoin = 'miter'; g.lineCap = 'butt';
+    g.lineWidth = r * .13; g.strokeStyle = rgba(mixc(bolt, K3, .3)); g.stroke();
+    g.lineWidth = r * .07; g.strokeStyle = rgba(bolt); g.stroke();
+  }
+}
+function drCoral(g, r, t, p, e, c, lv, lvl) {
+  const n = 6 + lvl * 4; g.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const u = n > 1 ? i / (n - 1) : .5, a = -Math.PI * (.1 + .8 * u) + Math.sin(t * 1.3 + i) * .1;
+    const L = r * (.75 + .5 * lv.sp[i % 24]) * (1 + p * .2), bx = (u - .5) * r * .5, by = r * .25;
+    const tx = bx + Math.cos(a) * L, ty = by + Math.sin(a) * L, mx = bx + Math.cos(a + .35) * L * .5, my = by + Math.sin(a + .35) * L * .5;
+    g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(mx, my, tx, ty);
+    g.lineWidth = Math.max(1.2, r * .075); g.strokeStyle = rgba(mixc(c, K3, .08)); g.stroke();
+    if (e > .35) { const qx = (bx + tx) / 2, qy = (by + ty) / 2; g.beginPath(); g.moveTo(qx, qy); g.lineTo(qx + Math.cos(a - .8) * L * .32, qy + Math.sin(a - .8) * L * .32); g.stroke(); }
+    ball(g, tx, ty, r * (.07 + e * .04) * (1 + p * .4), mixc(c, W3, .25));
+  }
+  ball(g, 0, r * .3, r * .3, mixc(c, K3, .05));
+}
+function drBulb(g, r, t, p, e, c) {
+  const rx = r * .78 * (1 + p * .06), ry = r * (1 + p * .06);
+  g.save(); g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, TAU); g.fillStyle = 'rgba(255,255,255,.35)'; g.fill(); g.clip();
+  if (e < .5) for (let k = -4; k <= 4; k++) { g.beginPath(); g.ellipse(k * rx * .28 + Math.sin(t * .4) * rx * .1, 0, rx * .07, ry, 0, 0, TAU); g.fillStyle = rgba(c, .72); g.fill(); }
+  else { const s = r * .26; for (let y = -ry, row = 0; y < ry; y += s, row++) for (let x = -rx; x < rx + s; x += s) { g.beginPath(); g.arc(x + (row % 2) * s * .5, y, s * .17, 0, TAU); g.fillStyle = rgba(c, .85); g.fill(); } }
+  const gg = g.createRadialGradient(-rx * .3, -ry * .35, 0, 0, 0, ry);
+  gg.addColorStop(0, 'rgba(255,255,255,.55)'); gg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gg; g.fillRect(-rx, -ry, rx * 2, ry * 2);
+  g.restore();
+  g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, TAU); g.lineWidth = 1.4; g.strokeStyle = rgba(mixc(c, W3, .3), .75); g.stroke();
+  spec(g, -rx * .45, -ry * .5, rx * .12, ry * .22, .4, .8);
+}
+function drGrid(g, r, t, p, e, c, lv) {
+  const R = r * 1.45 * (1 + p * .05);
+  g.save(); g.rotate(lv.ph[0] * .4 - .5 + Math.sin(t * .15) * .06);
+  g.beginPath(); g.arc(0, 0, R, 0, TAU); g.clip();
+  const s = R * (.22 - e * .09), c2 = mixc(c, C.cobalt, .55);
+  for (let x = -R; x < R; x += s) { g.fillStyle = rgba(c2, .7); g.fillRect(x, -R, s * .28, R * 2); }
+  for (let y = -R; y < R; y += s) { g.fillStyle = rgba(c, .82); g.fillRect(-R, y, R * 2, s * .32); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(-R, y, R * 2, s * .08); }
+  g.restore();
+}
+function drSpire(g, r, t, p, e, c, lv) {   // spanning: een draaiende wervelkegel die oplaadt
+  const ch = lv.charge || 0, n = 7 + Math.round(e * 6), Hh = r * 1.5 * (1 + ch * .6), R = r * (1.3 + ch * 2.2);
+  const gl = g.createRadialGradient(0, -Hh * .3, 0, 0, -Hh * .3, R);
+  gl.addColorStop(0, rgba(c, .22 + ch * .55)); gl.addColorStop(1, rgba(c, 0));
+  g.globalCompositeOperation = 'lighter'; g.fillStyle = gl; g.beginPath(); g.arc(0, -Hh * .3, R, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < n; i++) {
+    const u = i / (n - 1), y = Hh * .55 - u * Hh * 1.25, w = r * (1 - u * .82) * (1 + p * .15), rot = t * (1.4 + ch * 7) + u * 3 + lv.ph[0];
+    g.beginPath(); g.ellipse(Math.sin(rot) * r * .14 * (1 - u), y, w, w * .3, Math.sin(rot * .5) * .25, 0, TAU);
+    g.lineWidth = Math.max(1.5, r * .13 * (1 - u * .5)); g.strokeStyle = rgba(mixc(c, K3, .45)); g.stroke();
+    g.lineWidth *= .55; g.strokeStyle = rgba(mixc(c, W3, u * .5 + ch * .4)); g.stroke();
+  }
+  ball(g, 0, -Hh * .75, r * (.13 + ch * .14), mixc(c, W3, .55));
+}
+function drSeed(g, r, t, p, L, lv) {
+  switch (L.form) {
+    case 'torus': {
+      const lg = g.createLinearGradient(-r, -r, r, r);
+      lg.addColorStop(0, rgba(mixc(L.a, W3, .7))); lg.addColorStop(.45, rgba(mixc(L.a, K3, .5))); lg.addColorStop(.6, rgba(mixc(L.a, W3, .4))); lg.addColorStop(1, rgba(mixc(L.a, K3, .7)));
+      g.beginPath(); g.ellipse(0, 0, r * .78, r * .5, Math.sin(t * .3) * .15, 0, TAU); g.lineWidth = r * .42 * (1 + p * .2); g.strokeStyle = lg; g.stroke();
+      g.beginPath(); g.ellipse(0, -r * .08, r * .78, r * .5, Math.sin(t * .3) * .15, Math.PI * 1.1, Math.PI * 1.6); g.lineWidth = r * .06; g.strokeStyle = 'rgba(255,255,255,.85)'; g.stroke();
+      break;
+    }
+    case 'shard': {
+      const k = L.n + 2;
+      for (let i = 0; i < k; i++) {
+        const a = -Math.PI / 2 + (i - (k - 1) / 2) * .38 + Math.sin(t * .4 + i) * .03, Lg = r * (.7 + .6 * lv.sp[i]) * (1 + p * .25), w = r * .2;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        g.beginPath(); g.moveTo(-sa * w, ca * w + r * .4); g.lineTo(ca * Lg, sa * Lg + r * .4); g.lineTo(sa * w, -ca * w + r * .4); g.closePath();
+        const lg = g.createLinearGradient(0, r * .4, ca * Lg, sa * Lg + r * .4);
+        lg.addColorStop(0, rgba(mixc(i % 2 ? L.a : L.b, K3, .3), .8)); lg.addColorStop(1, rgba(mixc(i % 2 ? L.a : L.b, W3, .6), .85));
+        g.fillStyle = lg; g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.5)'; g.stroke();
+      }
+      break;
+    }
+    case 'drop': {
+      const s2 = 1 + p * .2; g.beginPath(); g.moveTo(0, -r * 1.05 * s2);
+      g.bezierCurveTo(r * .9 * s2, -r * .1, r * .8 * s2, r * .85 * s2, 0, r * .85 * s2); g.bezierCurveTo(-r * .8 * s2, r * .85 * s2, -r * .9 * s2, -r * .1, 0, -r * 1.05 * s2);
+      const gr = g.createRadialGradient(-r * .25, -r * .1, r * .05, 0, r * .2, r * 1.1);
+      gr.addColorStop(0, rgba(mixc(L.a, W3, .7), .95)); gr.addColorStop(.45, rgba(L.a, .85)); gr.addColorStop(.8, rgba(L.b, .85)); gr.addColorStop(1, rgba(mixc(L.b, K3, .6), .9));
+      g.fillStyle = gr; g.fill(); spec(g, -r * .28, -r * .2, r * .1, r * .22, .3, .85);
+      break;
+    }
+    case 'stack':
+      for (let i = L.n - 1; i >= 0; i--) {
+        const y = (i - (L.n - 1) / 2) * r * .3 + Math.sin(t * .8 + i) * r * .03, w = r * (.95 - Math.abs(i - (L.n - 1) / 2) * .08) * (1 + p * .12), c2 = i % 2 ? L.a : L.b;
+        g.beginPath(); g.ellipse(0, y + r * .08, w, w * .3, 0, 0, TAU); g.fillStyle = rgba(mixc(c2, K3, .55)); g.fill();
+        g.beginPath(); g.ellipse(0, y, w, w * .3, 0, 0, TAU); const lg = g.createLinearGradient(-w, 0, w, 0);
+        lg.addColorStop(0, rgba(mixc(c2, W3, .35))); lg.addColorStop(.5, rgba(c2)); lg.addColorStop(1, rgba(mixc(c2, K3, .3))); g.fillStyle = lg; g.fill();
+      }
+      break;
+    case 'urchin': {
+      const n = 26 + L.n * 4; g.lineCap = 'round';
+      for (let i = 0; i < n; i++) {
+        const a = i / n * TAU + lv.ph[0] + t * .1, Lg = r * (.75 + .45 * lv.sp[i % 24]) * (1 + p * .3);
+        g.beginPath(); g.moveTo(Math.cos(a) * r * .3, Math.sin(a) * r * .3); g.lineTo(Math.cos(a) * Lg, Math.sin(a) * Lg);
+        g.lineWidth = Math.max(1, r * .045); g.strokeStyle = rgba(mixc(L.b, W3, .2 + .3 * lv.sp[(i + 5) % 24]), .9); g.stroke();
+      }
+      ball(g, 0, 0, r * .42, L.a);
+      break;
+    }
+    case 'beads':
+      for (let i = 0; i < L.n; i++) {
+        const a = lv.ph[i % 4] + i * 2.4 + Math.sin(t * .6 + i) * .08, d = i ? r * .5 * lv.sp[i] : 0, rr = r * (.22 + .22 * lv.sp[i + 6] - .1);
+        ball(g, Math.cos(a) * d, Math.sin(a) * d, rr * (1 + p * .2), SEED_COLS[(i * 3 + Math.floor(L.jit * 10)) % SEED_COLS.length]);
+      }
+      break;
+    case 'dots': {
+      const w = r * .62, h = r * .85;
+      g.save(); g.beginPath(); g.roundRect(-w, -h, w * 2, h * 2, w * .3); g.fillStyle = 'rgba(255,255,255,.42)'; g.fill(); g.clip();
+      for (let y = -h, row = 0; y < h; y += r * .24, row++) for (let x = -w; x < w + r * .3; x += r * .26) { g.beginPath(); g.arc(x + (row % 2) * r * .13, y, r * .06, 0, TAU); g.fillStyle = rgba(L.a, .85); g.fill(); }
+      g.restore();
+      g.beginPath(); g.roundRect(-w, -h, w * 2, h * 2, w * .3); g.lineWidth = 1.3; g.strokeStyle = rgba(mixc(L.a, W3, .3), .6); g.stroke();
+      g.beginPath(); g.ellipse(0, -h + 2, w * .9, w * .2, 0, 0, TAU); g.strokeStyle = 'rgba(255,255,255,.8)'; g.stroke();
+      break;
+    }
+    case 'pyramid': {
+      g.beginPath(); g.moveTo(-r * .7, r * .9); g.lineTo(r * .7, r * .9); g.lineTo(r * .16, -r); g.lineTo(-r * .16, -r); g.closePath();
+      const lg = g.createLinearGradient(-r, -r, r, r);
+      lg.addColorStop(0, '#f4f6fa'); lg.addColorStop(.35, '#9aa2ae'); lg.addColorStop(.55, '#ffffff'); lg.addColorStop(1, '#7d8694');
+      g.fillStyle = lg; g.fill(); g.lineWidth = Math.max(1.5, r * .09); g.strokeStyle = rgba(mixc(L.a, W3, .25)); g.stroke();
+      g.beginPath(); g.moveTo(-r * .3, r * .5); g.lineTo(r * .05, -r * .5); g.lineWidth = r * .08; g.strokeStyle = 'rgba(255,255,255,.7)'; g.stroke();
+      break;
+    }
+    case 'knot':
+      g.lineCap = 'round';
+      for (let k = 0; k < 4; k++) {
+        const a = k * Math.PI / 2 + lv.ph[0] + Math.sin(t * .4) * .1;
+        g.beginPath(); g.ellipse(Math.cos(a) * r * .28, Math.sin(a) * r * .28, r * .48, r * .26, a, 0, TAU);
+        g.lineWidth = r * .26; g.strokeStyle = rgba(mixc(L.b, K3, .2)); g.stroke();
+        g.lineWidth = r * .2; g.strokeStyle = rgba(L.b); g.stroke();
+        g.setLineDash([r * .07, r * .09]); g.lineWidth = r * .2; g.strokeStyle = 'rgba(255,255,255,.3)'; g.stroke(); g.setLineDash([]);
+      }
+      break;
+    case 'coil':
+      for (let i = 0; i < 9; i++) {
+        g.beginPath(); g.ellipse(0, 0, r * .8, r * .62, 0, i / 9 * TAU + t * .2, (i + 1) / 9 * TAU + t * .2);
+        g.lineWidth = r * .36; g.strokeStyle = rgba(SEED_COLS[(i + Math.floor(L.jit * 10)) % SEED_COLS.length]); g.stroke();
+      }
+      g.beginPath(); g.ellipse(0, -r * .06, r * .8, r * .62, 0, Math.PI * 1.1, Math.PI * 1.7); g.lineWidth = r * .07; g.strokeStyle = 'rgba(255,255,255,.7)'; g.stroke();
+      break;
+    default: {   // lens
+      g.beginPath(); g.ellipse(0, 0, r, r * .82, 0, 0, TAU); g.fillStyle = 'rgba(255,255,255,.45)'; g.fill();
+      g.lineWidth = 1.4; g.strokeStyle = rgba(L.a, .55); g.stroke();
+      g.save(); g.setLineDash([r * .1, r * .1]); g.beginPath(); g.ellipse(r * .1, -r * .1, r * .6, r * .5, 0, 0, TAU); g.lineWidth = r * .1; g.strokeStyle = rgba(L.a, .9); g.stroke(); g.restore();
+      ball(g, r * .1, -r * .1, r * .38 * (1 + p * .2), L.b === L.a ? C.lime : L.b);
+      spec(g, -r * .45, -r * .4, r * .16, r * .07, -.4, .8);
+    }
+  }
+}
+function drawElem(g, l, x, y, opt = {}) {
+  const lv = vis.layer(l);
+  const r = (opt.r || radius(l)) * (.3 + .7 * (1 - Math.pow(1 - lv.spawn, 3))) * (1 + lv.pulse * .12);
+  const c = opt.col || colOf(l), t = lv.tt, p = lv.pulse, e = l.edge;
+  const d = Math.hypot(lv.stx, lv.sty);
+  g.save(); g.translate(x + lv.stx * .45, y + lv.sty * .45);
+  if (d > .5) { const a = Math.atan2(lv.sty, lv.stx), s = 1 + Math.min(1.9, d / (r * 1.8)); g.rotate(a); g.scale(s, 1 / Math.sqrt(s)); g.rotate(-a); }
+  if (opt.alpha) g.globalAlpha = opt.alpha;
+  switch (l.type) {
+    case 'kick': drGear(g, r, t, p, e, c, opt.n || 1 + level(l.size)); break;
+    case 'bas': drHose(g, r, t, p, e, c, opt.span || r * 1.2, lv.ph[0], opt.loops || 1 + level(l.size) * .75); break;
+    case 'tik': drWire(g, r, t, p, e, c, lv); break;
+    case 'klap': drBurst(g, r, t, p, e, c, lv, LK().bolt); break;
+    case 'perc': if (l.seed && l.seed.from) drSeed(g, r, t, p, seedLook(l.seed.from), lv); else drCoral(g, r, t, p, e, c, lv, level(l.size)); break;
+    case 'akkoord': drBulb(g, r, t, p, e, c); break;
+    case 'textuur': drGrid(g, r, t, p, e, c, lv); break;
+    case 'spanning': drSpire(g, r, t, p, e, c, lv); break;
+  }
+  g.restore();
+}
+
+// ---------- ruggengraat, kop (lens) en staart (kristal) ----------
+function drawSpine(g, x0, x1, t, z) {
+  const k = LK().spine, pts = [];
+  for (let x = x0; x <= x1 + .1; x += 5) pts.push([x, spineY(x, t), thAt(x)]);
+  if (pts.length < 2) return;
+  const body = () => { g.beginPath(); pts.forEach(([x, y, h], i) => i ? g.lineTo(x, y - h) : g.moveTo(x, y - h)); for (let i = pts.length - 1; i >= 0; i--) { const [x, y, h] = pts[i]; g.lineTo(x, y + h); } g.closePath(); };
+  const line = (off, col, lw) => { g.beginPath(); pts.forEach(([x, y, h], i) => i ? g.lineTo(x, y + h * off) : g.moveTo(x, y + h * off)); g.strokeStyle = col; g.lineWidth = lw; g.stroke(); };
+  g.save(); g.translate(6, 14); body(); g.fillStyle = 'rgba(0,0,0,.28)'; g.fill(); g.restore();
+  if (k === 'rib') {
+    body(); g.fillStyle = 'rgb(241,237,229)'; g.fill();
+    g.lineWidth = 1.5 / z; g.strokeStyle = 'rgba(110,100,95,.3)';
+    for (const [x, y, h] of pts) { g.beginPath(); g.moveTo(x - 1, y - h); g.quadraticCurveTo(x + 2.5, y, x - 1, y + h); g.stroke(); }
+    line(-.5, 'rgba(255,255,255,.95)', 2.5 / z); line(.62, 'rgba(90,70,70,.16)', 3 / z);
+  } else if (k === 'milk') {
+    body(); g.fillStyle = 'rgba(253,250,246,.9)'; g.fill();
+    line(-.1, rgba(C.coral, .45), 1.6 / z); line(.25, rgba(C.orange, .35), 1.4 / z); line(.48, rgba(C.mint, .35), 1.2 / z);
+    line(-.55, 'rgba(255,255,255,.95)', 2.4 / z); body(); g.strokeStyle = 'rgba(200,180,170,.35)'; g.lineWidth = 1 / z; g.stroke();
+  } else if (k === 'clear') {
+    body(); g.fillStyle = 'rgba(215,232,246,.42)'; g.fill(); g.strokeStyle = 'rgba(110,140,175,.45)'; g.lineWidth = 1.2 / z; g.stroke();
+    g.lineWidth = 2.2 / z; g.strokeStyle = 'rgba(255,255,255,.95)';
+    for (let i = 0; i < pts.length; i += 2) { const [x, y, h] = pts[i]; g.beginPath(); g.moveTo(x - h * .5, y - h); g.lineTo(x + h * .5, y + h); g.stroke(); }
+    line(-.55, 'rgba(255,255,255,.9)', 2 / z);
+  } else {
+    body(); g.fillStyle = 'rgba(255,243,248,.72)'; g.fill(); g.strokeStyle = rgba(C.pink, .35); g.lineWidth = 1.2 / z; g.stroke();
+    g.fillStyle = rgba(C.pink, .85);
+    for (let i = 0; i < pts.length; i += 2) { const [x, y, h] = pts[i]; g.beginPath(); g.arc(x, y + h * ((i / 2) % 2 ? .45 : -.45), h * .17, 0, TAU); g.fill(); }
+    line(-.6, 'rgba(255,255,255,.9)', 2 / z);
+  }
+  const sh = g.createLinearGradient(0, -16, 0, 16); sh.addColorStop(0, 'rgba(255,255,255,.12)'); sh.addColorStop(.45, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.42)');
+  body(); g.fillStyle = sh; g.fill();
+}
+function drawHead(g, x, y, now, z) {
+  const r = 32;
+  shadow(g, x + 7, y + 16, r * 1.1, r * .5, .16);
+  g.beginPath(); g.ellipse(x, y, r * .55, r, 0, 0, TAU); g.fillStyle = 'rgba(255,255,255,.6)'; g.fill();
+  g.strokeStyle = rgba(C.pink, .5); g.lineWidth = 1.4 / z; g.stroke();
+  g.save(); g.setLineDash([3, 3]); g.beginPath(); g.ellipse(x, y, r * .4, r * .76, 0, 0, TAU); g.strokeStyle = rgba(C.coral, .9); g.lineWidth = 2.4 / z; g.stroke(); g.restore();
+  const beat = 60 / T.bpm, ph = ((now % beat) + beat) % beat / beat, pul = Math.pow(1 - ph, 3) * (play ? 1 : .3);
+  ball(g, x, y, r * (.3 + pul * .12), play ? C.lime : mixc(C.lime, C.milk, .4));
+  spec(g, x - r * .2, y - r * .55, r * .08, r * .18, .2, .85);
+}
+function drawTail(g, x, y, t, z) {
+  const bi = Math.max(0, DIR().bpms.indexOf(T.bpm)), n = 4 + bi, r = 40, c = LK().rims[0];
+  shadow(g, x + 18, y + 16, r * 1.2, r * .45, .14);
+  for (let i = 0; i < n; i++) {
+    const a = (n > 1 ? i / (n - 1) - .5 : 0) * 1.7 + Math.sin(t * .5 + i) * .05, L = r * (.8 + .55 * ((i * 37) % 7) / 7);
+    g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.lineTo(x, y + 5); g.closePath();
+    g.fillStyle = 'rgba(232,242,255,.6)'; g.fill(); g.lineWidth = 1.2 / z; g.strokeStyle = rgba(c, .65); g.stroke();
+  }
+  const b = LK().bolt;
+  for (const s of [-1, 1]) { g.beginPath(); g.moveTo(x + 6, y + s * 6); g.lineTo(x + 16, y + s * 16); g.lineTo(x + 12, y + s * 19); g.lineTo(x + 24, y + s * 30); g.lineWidth = 3 / z; g.strokeStyle = rgba(b); g.stroke(); }
+}
+function drawLock(g, v, z, pt) {
+  const a = v.lockA || 0; if (a < .02) return;
+  blobPath(g, v.x, 0, v.rx * 1.07 + 4, v.ry * 1.08 + 4, v, v.tt * .3, 0);
+  g.fillStyle = `rgba(220,240,255,${.07 * a})`; g.fill();
+  g.lineWidth = 2.2 / z; g.strokeStyle = `rgba(255,255,255,${.75 * a})`; g.stroke();
+  g.save(); g.setLineDash([2 / z, 7 / z]); g.lineWidth = 5 / z; g.strokeStyle = `rgba(200,230,255,${.35 * a})`; g.stroke(); g.restore();
+  for (let i = 0; i < 8; i++) { const q = i / 8 * TAU + .3, x = v.x + Math.cos(q) * (v.rx * 1.07 + 4), y = Math.sin(q) * (v.ry * 1.08 + 4); ball(g, x, y, 3.4 * a, C.silver); }
+}
+function drawCell(g, v, z, ch = 0) {   // donkere hars: glas met gekleurde rand, laadt op bij een climax
+  const lk = LK(), rim = mixc(lk.rims[v.rim % lk.rims.length], lk.glow, ch * .7);
+  blobPath(g, v.x, 0, v.rx, v.ry, v, v.tt, 0);
+  const gr = g.createRadialGradient(v.x - v.rx * .25, -v.ry * .35, 0, v.x, 0, Math.max(v.rx, v.ry) * 1.05);
+  gr.addColorStop(0, rgba(mixc(rim, W3, .55), .2 + ch * .3)); gr.addColorStop(.7, rgba(mixc(rim, K3, .35), .16 + ch * .2)); gr.addColorStop(1, rgba(rim, .36 + ch * .3));
+  g.fillStyle = gr; g.fill();
+  g.lineWidth = (2 + v.glow * 2.5 + ch * 4) / z; g.strokeStyle = rgba(mixc(rim, W3, .25), .55 + v.glow * .4); g.stroke();
+  blobPath(g, v.x, 0, v.rx * .94, v.ry * .92, v, v.tt + 1, 0); g.lineWidth = 4 / z; g.strokeStyle = rgba(rim, .13); g.stroke();
+  g.beginPath(); g.ellipse(v.x - v.rx * .35, -v.ry * .64, v.rx * .24, v.ry * .05, -.15, 0, TAU); g.fillStyle = 'rgba(255,255,255,.5)'; g.fill();
+  g.beginPath(); g.ellipse(v.x + v.rx * .45, v.ry * .62, v.rx * .14, v.ry * .028, -.3, 0, TAU); g.fillStyle = 'rgba(255,255,255,.16)'; g.fill();
+}
+let grainCv = null;
+function grain(g) {
+  if (!grainCv) {
+    grainCv = document.createElement('canvas'); grainCv.width = grainCv.height = 180;
+    const x = grainCv.getContext('2d'), img = x.createImageData(180, 180);
+    for (let i = 0; i < img.data.length; i += 4) { const v = 96 + Math.random() * 64 | 0; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
+    x.putImageData(img, 0, 0);
+  }
+  if (!grain.pat || grain.pat._g !== g) { grain.pat = g.createPattern(grainCv, 'repeat'); grain.pat._g = g; }
+  return grain.pat;
+}
+// ---------- de ruimte: gekleurde diepte per richting, nevel, sterren die langzaam draaien ----------
+const STARS = Array.from({ length: 340 }, (_, i) => { const r = rngFrom('st' + i); return { a: r() * TAU, d: Math.pow(r(), .55), z: .3 + r() * .9, tw: r() * TAU, s: r() }; });
+const bgState = { from: null, t: -9, x: 0, y: 0 };
+function paintBg(g, W, H, key) {
+  const [c0, c1, c2] = STYLE[key].bg;
+  const bg = g.createRadialGradient(W * .5, H * .5, 0, W * .5, H * .5, Math.hypot(W, H) * .62);
+  bg.addColorStop(0, rgba(c0)); bg.addColorStop(.42, rgba(c1)); bg.addColorStop(1, rgba(c2));
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+}
+function background(g, W, H, pt, camPx, lowFx) {
+  const w = bgState, e = clamp((pt - w.t) / 1.1, 0, 1);
+  if (w.from && e < 1) {          // nieuwe richting: de kleur rolt als een golf vanaf het kristal over het scherm
+    paintBg(g, W, H, w.from);
+    const R = Math.pow(e, .8) * Math.hypot(W, H) * 1.1;
+    g.save(); g.beginPath(); g.arc(w.x, w.y, Math.max(1, R), 0, TAU); g.clip(); paintBg(g, W, H, T.dir); g.restore();
+    g.globalCompositeOperation = 'lighter'; g.beginPath(); g.arc(w.x, w.y, Math.max(1, R), 0, TAU);
+    g.lineWidth = 30 * (1 - e) + 2; g.strokeStyle = rgba(LK().glow, .5 * (1 - e)); g.stroke(); g.globalCompositeOperation = 'source-over';
+  } else paintBg(g, W, H, T.dir);
+  g.globalCompositeOperation = 'lighter';
+  if (!lowFx) LK().neb.forEach((c, i) => {
+    const x = W * (.5 + .38 * Math.cos(pt * .03 + i * 2.1)), y = H * (.5 + .32 * Math.sin(pt * .025 + i * 1.7)), R = Math.max(W, H) * (.3 + .08 * i);
+    const gr = g.createRadialGradient(x, y, 0, x, y, R); gr.addColorStop(0, rgba(c, .13)); gr.addColorStop(1, rgba(c, 0));
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  });
+  const cx = W * .5, cy = H * .5, RR = Math.hypot(W, H) * .62, WW = W + 40;
+  for (const s of STARS) {
+    const a = s.a + pt * .01 * (1.3 - s.d), d = s.d * RR;
+    let x = cx + Math.cos(a) * d - camPx * s.z * .08; const y = cy + Math.sin(a) * d * .6;
+    x = ((x + 20) % WW + WW) % WW - 20;
+    const b = .3 + .7 * (.5 + .5 * Math.sin(pt * (.7 + s.s * 2) + s.tw)), sz = .6 + s.z * 1.4;
+    g.fillStyle = `rgba(255,${230 + s.s * 25 | 0},${215 + s.s * 40 | 0},${(.2 + .55 * s.z) * b})`;
+    g.fillRect(x, y, sz, sz);
+  }
+  g.globalCompositeOperation = 'source-over';
+}
+const phX = pp => { const v = vis.sec(T.sections[pp.i]); return v.x - v.rx + pp.f * v.rx * 2; };
+
+// tekent de scène; ook voor de video (zonder knoppen en zwevende vormen, camera volgt de afspeelkop)
+function draw(g, W, H, cam, now, pt, lowFx, sc, withUI) {
+  g.setTransform(sc, 0, 0, sc, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  rimC = mixc(LK().glow, W3, .35);
+  const z = cam.zoom;
+  background(g, W, H, pt, cam.x * z, lowFx);
+  const fe = now - flashAt, fl = fe >= 0 && fe < 1.3 ? Math.pow(1 - fe / 1.3, 2) : 0;
+  const ox = W / 2 - cam.x * z + (fl ? Math.sin(pt * 70) * fl * 14 : 0), oy = H * cam.cy - cam.y * z + (fl ? Math.cos(pt * 53) * fl * 10 : 0);
+  g.setTransform(z * sc, 0, 0, z * sc, ox * sc, oy * sc);
+  const pp = playPos(now);
+  T.sections.forEach((s, i) => {          // climax: oplaadstand van de cel
+    let ch = 0;
+    for (const l of s.layers) if (l.type === 'spanning') { const lv = vis.layer(l), tg = pp && pp.i === i ? pp.f : 0; lv.charge = (lv.charge || 0) + (tg - (lv.charge || 0)) * .12; ch = Math.max(ch, lv.charge); }
+    vis.sec(s).charge = ch;
+  });
+  if (pp) {   // afspeelkop: licht dat onder de hars door reist
+    const v = vis.sec(T.sections[pp.i]), x = phX(pp), R = v.ry * 1.6;
+    const gr = g.createRadialGradient(x, 0, 0, x, 0, R);
+    gr.addColorStop(0, 'rgba(60,170,255,.55)'); gr.addColorStop(.5, 'rgba(60,170,255,.16)'); gr.addColorStop(1, 'rgba(60,170,255,0)');
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(x, 0, R, 0, TAU); g.fill();
+    const lg = g.createLinearGradient(x - 16, 0, x + 16, 0); lg.addColorStop(0, 'rgba(150,210,255,0)'); lg.addColorStop(.5, 'rgba(190,230,255,.42)'); lg.addColorStop(1, 'rgba(150,210,255,0)');
+    g.fillStyle = lg; g.beginPath(); g.ellipse(x, 0, 16, v.ry * 1.9, 0, 0, TAU); g.fill();
+    g.globalCompositeOperation = 'source-over';
+  }
+  for (const s of T.sections) for (const l of s.layers) if (l.type === 'textuur' && !isMoving(l)) { const lv = vis.layer(l); drawElem(g, l, lv.x, lv.y); }
+  T.sections.forEach((s, i) => {
+    const v = vis.sec(s), act = pp && pp.i === i, nx = T.sections[i + 1];
+    v.glow += ((act ? 1 : 0) - v.glow) * .08;
+    if (nx) { const n = vis.sec(nx), bx = (v.x + v.rx + n.x - n.rx) / 2; g.beginPath(); g.ellipse(bx, spineY(bx, pt), 26, Math.min(v.ry, n.ry) * .45, 0, 0, TAU); g.fillStyle = 'rgba(255,255,255,.1)'; g.fill(); }
+    v.lockA = (v.lockA || 0) + ((s.lock ? 1 : 0) - (v.lockA || 0)) * .15;
+    drawCell(g, v, z, v.charge || 0);
+  });
+  drawSpine(g, headX(), tailX(), pt, z);
+  if (pp) {   // de hete kraal op de buis: hier ben je in het nummer
+    const x = phX(pp), y = spineY(x, pt), gc = mixc(LK().glow, W3, .5);
+    g.globalCompositeOperation = 'lighter';
+    let gr = g.createRadialGradient(x, y, 0, x, y, 70); gr.addColorStop(0, rgba(gc, .7)); gr.addColorStop(.25, rgba(gc, .25)); gr.addColorStop(1, rgba(gc, 0));
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, 70, 0, TAU); g.fill();
+    gr = g.createRadialGradient(x, y, 0, x, y, 12); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, 12, 0, TAU); g.fill();
+    g.globalCompositeOperation = 'source-over';
+  }
+  drawHead(g, headX(), spineY(headX(), pt), now, z);
+  drawTail(g, tailX(), spineY(tailX(), pt), pt, z);
+  for (const s of T.sections) {
+    const v = vis.sec(s);
+    for (const l of s.layers) {
+      if (l.type === 'textuur' || isMoving(l)) continue;
+      const lv = vis.layer(l), r = radius(l);
+      if (!lowFx) {
+        shadow(g, lv.x + r * .3 + lv.stx * .45, lv.y + r * .7 + lv.sty * .45, l.type === 'bas' ? v.rx * .8 : r * .9, r * .36, .12);
+        if (lv.pulse > .06) { const R = r * (1.3 + lv.pulse), gr = g.createRadialGradient(lv.x, lv.y, 0, lv.x, lv.y, R); gr.addColorStop(0, rgba(colOf(l), .3 * lv.pulse)); gr.addColorStop(1, rgba(colOf(l), 0)); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(lv.x, lv.y, R, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over'; }
+      }
+      drawElem(g, l, lv.x, lv.y, { span: v.rx * .82 });
+    }
+  }
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const R = rings[i], e = (pt - R.t) / .7; if (e >= 1 || e < 0) { rings.splice(i, 1); continue; }
+    g.lineWidth = 2 / z; g.strokeStyle = rgba(R.c, .6 * (1 - e));
+    g.beginPath(); g.ellipse(R.x, R.y, R.r * (.9 + e * 1.1), R.r * (.9 + e * 1.1) * .8, 0, 0, TAU); g.stroke();
+  }
+  for (const s of T.sections) drawLock(g, vis.sec(s), z, pt);
+  if (drag && drag.layer && isMoving(drag.layer)) drawElem(g, drag.layer, drag.wx, drag.wy, { alpha: drag.overTray ? .4 : 1, span: radius(drag.layer) * 1.4 });
+  if (drag && drag.kind === 'new' && drag.moved) { vis.layer(drag.fake).spawn = 1; drawElem(g, drag.fake, drag.wx, drag.wy, { alpha: drag.overCanvas ? .85 : .4, span: radius(drag.fake) * 1.4 }); }
+  g.setTransform(sc, 0, 0, sc, 0, 0);
+  if (fl) { g.globalCompositeOperation = 'lighter'; g.fillStyle = rgba(mixc(LK().glow, W3, .4), fl * .6); g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
+  const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .3, W / 2, H / 2, Math.hypot(W, H) * .62);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.6)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  if (!lowFx) { g.globalCompositeOperation = 'overlay'; g.globalAlpha = .4; g.fillStyle = grain(g); g.fillRect(0, 0, W, H); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+  if (withUI) drawUI(g, W, H, pt, now);
+}
+
+/* camera: schermvullend; een lang nummer loopt buiten beeld (zoals een set), de camera volgt de afspeelkop
+   of blijft bij het eind waar je bouwt. Zelf zoomen en schuiven kan ook. */
+const cam = { uz: 1, pan: null, py: 0, sx: null };
+let frameDt = 0;
+function camFor(W, H, now, forExport) {
+  const cy = .5, span = layoutW + 200, fitW = W * .9 / Math.max(span, 260), fillH = H * (forExport ? .52 : .44) / (Math.max(70, maxRy) * 2.2);
+  const base = Math.min(fillH, Math.max(fitW, fillH * .8)), zoom = base * (forExport ? 1 : cam.uz);
+  const lo = headX() - 70 + W * .4 / zoom, hi = tailX() + 70 - W * .4 / zoom, fits = lo >= hi;
+  const pp = playPos(now);
+  let x = (headX() + tailX()) / 2, y = 0;
+  if (!fits) x = pp ? clamp(phX(pp), lo, hi) : hi;
+  if (forExport) return { x, y, zoom, base, cy, fits };
+  if (cam.pan !== null) { x = cam.pan; y = cam.py; cam.sx = x; }
+  else { if (cam.sx === null || !isFinite(cam.sx)) cam.sx = x; cam.sx += (x - cam.sx) * Math.min(1, frameDt * 3.5); x = cam.sx; }
+  return { x, y, zoom, base, cy, fits };
+}
+
+/* ================= 8. bediening ================= */
+let root, cv, g2, helpEl, W = 0, H = 0, dpr = 1, raf = 0, lastPt = 0, slowT = 0, lowFx = false;
+let drag = null, isOpen = false, hover = null, hoverUI = null;
+const ui = { touched: false, playState() {}, syncTop() {}, hint() {}, status() {} };
+
+// ---------- sterrenstelsel: de vormen zweven in banen rond de sliert (geen plank) ----------
+let gal = [], galBand = 120, spineSY = 300;
+const galMap = new Map();
+const trayLayers = new Map();
+function trayLayer(key, type, seed) {
+  let l = trayLayers.get(key);
+  if (!l) { l = { id: 'tray-' + key, type, size: .5, edge: type === 'tik' ? .2 : .3, pitch: 0, seed }; trayLayers.set(key, l); }
+  return l;
+}
+function galItem(key, kind, extra) {
+  let it = galMap.get(key);
+  if (!it) { const r = rngFrom('g' + key); it = { key, kind, ...extra, th: r() * TAU, ring: r(), depth: .62 + r() * .55, wob: r() * TAU, hov: 0, x: 0, y: 0, r: 10 }; galMap.set(key, it); }
+  return it;
+}
+const inSpace = sy => Math.abs(sy - spineSY) > galBand + 30;
+function updateGalaxy(dt, pt) {
+  const keys = [...TYPE_ORDER.map(t => 'type:' + t), ...seedList.map(id => 'seed:' + id), 'egg'];
+  gal = keys.map(k => k === 'egg' ? galItem(k, 'egg', {}) : k.startsWith('type:') ? galItem(k, 'type', { type: k.slice(5) }) : galItem(k, 'seed', { id: k.slice(5) }));
+  spineSY = H * curCam.cy - curCam.y * curCam.zoom;
+  galBand = Math.min(H * .34, Math.max(60, maxRy * curCam.zoom * 1.05 + 14));
+  const top = Math.max(0, spineSY - galBand - 16), bot = Math.max(0, H - 50 - (spineSY + galBand));
+  for (const it of gal) {
+    const held = (hoverUI && hoverUI.gal === it) || (drag && drag.src === it);
+    it.hov += ((held ? 1 : 0) - it.hov) * Math.min(1, dt * 10);
+    if (!held) it.th += dt * .05 * (1.35 - it.ring * .6);
+    const base = it.kind === 'type' ? 21 : it.kind === 'egg' ? 13 : 15 * seedLook(it.id).scale;
+    it.r = base * it.depth * (1 + it.hov * .3);
+    const Rx = W * (.3 + it.ring * .2), s = Math.sin(it.th), room = s < 0 ? top : bot;
+    it.x = W / 2 + Math.cos(it.th) * Rx;
+    const off = it.r * .8 + Math.abs(s) * Math.max(0, room - it.r * 1.8);
+    it.y = spineSY + (s < 0 ? -1 : 1) * (galBand + off) + Math.sin(pt * .6 + it.wob) * 4;
+  }
+  gal.sort((a, b) => a.depth - b.depth);
+}
+// ---------- tussendoor bewaren: versies als kleine harsdruppels linksboven ----------
+let versions = [], verFx = -9;
+const emptyPos = () => [36, 40], fatPos = () => [78, 40], vialPos = () => [122, 40];
+const ptr = { on: false, x: 0, y: 0 };
+function verInfo(v) {
+  if (!v._i) { let t = null; try { t = sanitize(JSON.parse(v.t)); } catch (e) {} v._i = t ? { dir: t.dir, secs: t.sections.map(s => [s.bars, Math.min(1, s.layers.reduce((a, l) => a + l.size, 0) / 4)]) } : { dir: 'rollend', secs: [] }; }
+  return v._i;
+}
+function verGeom() {
+  const out = []; let x = 154;
+  for (const v of versions.slice(0, 14)) { const n = verInfo(v).secs.length, rx = 7 + Math.min(12, n * 1.2); x += rx; out.push({ v, x, y: 40, rx, ry: 7.5 }); x += rx + 8; }
+  return out;
+}
+function localVersions() { try { const a = JSON.parse(localStorage.getItem('bp-versies') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function saveVersion() {
+  const v = { t: JSON.stringify(T), dir: T.dir, createdAt: Date.now() };
+  verFx = performance.now() / 1000;
+  blip((b, t) => { INST.chord(b, t, DIR().chord.map(x => DIR().root + 36 + x), .7, .22, .3, 'stab'); INST.rim(b, t, .6); });
+  if (db) { db.collection('versies').add(v).catch(() => {}); return; }
+  const list = localVersions(); list.unshift({ id: nid('v'), ...v }); try { localStorage.setItem('bp-versies', JSON.stringify(list.slice(0, 30))); } catch (e) {}
+  versions = list.slice(0, 30);
+}
+function loadVersion(v) {
+  let t = null; try { t = sanitize(JSON.parse(v.t)); } catch (e) {}
+  if (!t || !t.sections.length) return;
+  const was = !!play; stopPlay(true);
+  change(() => { T = t; });
+  cam.pan = null; cam.sx = null; ui.playState(false);
+  if (was) startPlay(0);
+  blip((b, at) => INST.impact(b, at, .4));
+}
+// een vet nummer, door de bouwer zelf gemaakt: intro, groove, opbouw, climax, drop, break, tweede climax, laatste drop, outro
+function fatTrack() {
+  const r = Math.random, j = (v, a = .08) => clamp(v + (r() - .5) * 2 * a, .1, 1);
+  const sd = () => seedList.length ? seeds.get(seedList[Math.floor(r() * seedList.length)]) || null : null;
+  const S = (bars, ls) => newSection(bars, ls.filter(Boolean).map(([t, sz, e, seed]) => newLayer(t, j(sz), j(e, .1), seed || null)));
+  const p1 = sd(), p2 = sd(), maybe = (x, k = .5) => r() < k ? x : null;
+  return [
+    S(8, [['textuur', .55, .3], ['akkoord', .45, .15], ['tik', .2, .2], maybe(['perc', .35, .3, p1])]),
+    S(8, [['kick', .6, .35], ['bas', .55, .35], ['tik', .45, .3], ['textuur', .4, .3], p1 ? ['perc', .45, .35, p1] : null]),
+    S(16, [['kick', .78, .45], ['bas', .75, .5], ['tik', .65, .4], ['klap', .6, .45], ['perc', .55, .35], ['akkoord', .35, .25]]),
+    S(8, [['akkoord', .75, .15], ['textuur', .7, .35], ['bas', .3, .2], maybe(['tik', .25, .15], .6)]),
+    S(8, [['spanning', .95, .7], ['akkoord', .55, .3], ['textuur', .5, .4], ['tik', .45, .4], ['bas', .4, .4]]),
+    S(16, [['kick', 1, .7], ['bas', 1, .78], ['tik', .9, .6], ['klap', .9, .65], ['perc', .8, .55, p2 || null], ['akkoord', .5, .55], ['textuur', .35, .5]]),
+    S(16, [['kick', .95, .65], ['bas', .9, .85], ['tik', .85, .7], ['klap', .8, .7], ['perc', .7, .6, p1], ['textuur', .45, .55]]),
+    S(4, [['textuur', .7, .5], ['akkoord', .6, .2]]),
+    S(4, [['spanning', 1, .9], ['klap', .7, .8], ['tik', .7, .7], ['bas', .5, .6]]),
+    S(16, [['kick', 1, .8], ['bas', 1, .9], ['tik', 1, .75], ['klap', 1, .8], ['perc', .9, .7, p2 || p1], ['akkoord', .6, .7], ['textuur', .5, .6]]),
+    S(8, [['textuur', .6, .3], ['akkoord', .4, .15], ['tik', .25, .2]]),
+  ];
+}
+function loadFat() {
+  if (T.sections.length) saveVersion();
+  stopPlay(true);
+  change(() => { T.sections = fatTrack(); });
+  cam.pan = null; cam.sx = null; cam.uz = 1;
+  startPlay(0);
+}
+function emptyTrack() {
+  if (!T.sections.length) return;
+  saveVersion();                                   // niets gaat verloren: de oude stand staat als druppel klaar
+  stopPlay(); change(() => { T.sections = []; }); cam.pan = null; cam.sx = null; cam.uz = 1;
+  blip((b, t) => { tone(b.drum, t, 'sine', 90, 30, .5, .6); noiseHit(b.rev, t, .3, 'bandpass', 600, 1.2, .8); });
+}
+// op slot: een cel waar je tevreden over bent gaat niet meer per ongeluk kapot
+function toggleLock(sec) {
+  change(() => { sec.lock = !sec.lock; });
+  const v = vis.sec(sec); rings.push({ x: v.x, y: 0, r: Math.max(v.rx, v.ry), t: performance.now() / 1000, c: [220, 240, 255] });
+  blip((b, t) => { INST.hat(b, t, .5, .9, true, DIR()); INST.rim(b, t, .7); if (sec.lock) tone(b.music, t, 'triangle', 1800, 2400, .25, .12); });
+  if (navigator.vibrate) try { navigator.vibrate(30); } catch (e) {}
+}
+function nope(sec) {
+  if (!sec) return; vis.sec(sec).shk = 1;
+  blip((b, t) => { INST.rim(b, t, .5); tone(b.drum, t, 'sine', 140, 70, .12, .45); });
+}
+const locked = sec => !!(sec && sec.lock);
+function removeVersion(v) {
+  if (db && v.id && !String(v.id).startsWith('v')) { try { db.collection('versies').doc(v.id).delete().catch(() => {}); } catch (e) {} versions = versions.filter(x => x !== v); return; }
+  versions = versions.filter(x => x !== v); try { localStorage.setItem('bp-versies', JSON.stringify(versions)); } catch (e) {}
+}
+// ---------- overzicht van het hele nummer onderaan, alleen als het buiten beeld loopt ----------
+function stripGeom() { const w = Math.min(W * .46, 520); return { x0: (W - w) / 2, w, y: H - 24 }; }
+const stripMap = (wx, sg) => sg.x0 + clamp((wx - headX()) / (tailX() - headX() || 1), 0, 1) * sg.w;
+const stripUnmap = (sx, sg) => headX() + clamp((sx - sg.x0) / sg.w, 0, 1) * (tailX() - headX());
+
+const rec = { state: 'idle', t0: 0, secs: 1, blob: null, name: '', cancel: null, bad: -9 };
+const recPos = () => [W - 40, 40];
+function drawUI(g, W, H, pt, now) {
+  g.save();
+  if (ptr.on) { const R = drag ? 120 : 80, gc = mixc(LK().glow, W3, .4), gr = g.createRadialGradient(ptr.x, ptr.y, 0, ptr.x, ptr.y, R);
+    gr.addColorStop(0, rgba(gc, drag ? .24 : .1)); gr.addColorStop(1, rgba(gc, 0)); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(ptr.x, ptr.y, R, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over'; }
+  { // lege ring: opnieuw beginnen met een lege sliert
+    const [ex, ey] = emptyPos(), hv = hoverUI && hoverUI.empty ? 1 : 0, r = 12 * (1 + hv * .15);
+    g.beginPath(); g.arc(ex, ey, r, 0, TAU); g.lineWidth = 3; g.strokeStyle = `rgba(255,255,255,${.35 + hv * .4})`; g.stroke();
+    g.beginPath(); g.arc(ex, ey, r, Math.PI * 1.1, Math.PI * 1.45); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,.95)'; g.stroke();
+    g.beginPath(); g.arc(ex, ey, r * .55, 0, TAU); g.fillStyle = `rgba(0,0,0,${.35 + hv * .2})`; g.fill();
+  }
+  { // meteoor: een vet gegenereerd nummer
+    const [fx, fy] = fatPos(), hv = hoverUI && hoverUI.fat ? 1 : 0, beat = 60 / T.bpm, ph = ((now % beat) + beat) % beat / beat, pu = Math.pow(1 - ph, 4);
+    const r = 8.5 * (1 + hv * .18 + pu * .12), gc = mixc(LK().glow, [255, 170, 40], .55);
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 7; i++) { const u = i / 7, tx = fx + 4 + u * 22, ty = fy + 4 + u * 13 + Math.sin(pt * 9 + i) * 1.5; const gr = g.createRadialGradient(tx, ty, 0, tx, ty, r * (1 - u * .8)); gr.addColorStop(0, rgba(gc, .5 * (1 - u))); gr.addColorStop(1, rgba(gc, 0)); g.fillStyle = gr; g.beginPath(); g.arc(tx, ty, r * (1 - u * .8), 0, TAU); g.fill(); }
+    const gr = g.createRadialGradient(fx, fy, 0, fx, fy, r * 3.2); gr.addColorStop(0, rgba(gc, .45 + hv * .3)); gr.addColorStop(1, rgba(gc, 0)); g.fillStyle = gr; g.beginPath(); g.arc(fx, fy, r * 3.2, 0, TAU); g.fill();
+    g.globalCompositeOperation = 'source-over';
+    ball(g, fx, fy, r, mixc(gc, [255, 240, 200], .3));
+    for (let i = 0; i < 7; i++) { const q = i / 7 * TAU + pt * .6, L = r * (1.35 + .25 * Math.sin(pt * 5 + i)); g.beginPath(); g.moveTo(fx + Math.cos(q) * r * .9, fy + Math.sin(q) * r * .9); g.lineTo(fx + Math.cos(q) * L, fy + Math.sin(q) * L); g.lineWidth = 1.6; g.strokeStyle = rgba(mixc(gc, W3, .5), .85); g.stroke(); }
+  }
+  // zwevende vormen
+  for (const it of gal) {
+    const a = clamp(.5 + (it.depth - .62) / .55 * .5, .5, 1) * (drag && drag.src === it ? .5 : 1);
+    if (it.kind === 'egg') {
+      const on = listen.on, fl = on ? Math.max(0, 1 - (performance.now() - listen.last) / 250) : 0, r = it.r;
+      const gr = g.createRadialGradient(it.x, it.y, 0, it.x, it.y, r * (on ? 3.5 : 2)); gr.addColorStop(0, rgba(C.lime, on ? .45 + fl * .4 : .12)); gr.addColorStop(1, rgba(C.lime, 0));
+      g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(it.x, it.y, r * (on ? 3.5 : 2), 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over';
+      g.beginPath(); g.ellipse(it.x, it.y, r * .8 * (1 + fl * .15), r * (1 + fl * .15), 0, 0, TAU);
+      const eg = g.createRadialGradient(it.x - r * .3, it.y - r * .4, 0, it.x, it.y, r); eg.addColorStop(0, '#fffaf0'); eg.addColorStop(1, '#bfae98'); g.fillStyle = eg; g.fill();
+      if (on) for (let i = 0; i < Math.min(24, listen.taps.length); i++) { const q = i / 24 * TAU - Math.PI / 2; ball(g, it.x + Math.cos(q) * r * 1.9, it.y + Math.sin(q) * r * 1.9, 2.4, C.pink); }
+      spec(g, it.x - r * .3, it.y - r * .45, r * .12, r * .22, .3, .9);
+      continue;
+    }
+    const l = it.kind === 'type' ? trayLayer(it.type, it.type, null) : trayLayer('s:' + it.id, 'perc', { from: it.id });
+    const lv = vis.layer(l); lv.spawn = 1; lv.tt = pt * .45 + lv.ph[0];
+    const col = it.kind === 'type' ? LK().col[it.type] : seedLook(it.id).a;
+    if (!lowFx) { const R = it.r * 2.2, gr = g.createRadialGradient(it.x, it.y, 0, it.x, it.y, R); gr.addColorStop(0, rgba(col, .16 + it.hov * .25)); gr.addColorStop(1, rgba(col, 0)); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(it.x, it.y, R, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over'; }
+    drawElem(g, l, it.x, it.y, { r: it.type === 'textuur' ? it.r * .7 : it.r, n: 1, span: it.r * 1.2, loops: 1, col: it.kind === 'type' ? LK().col[it.type] : null, alpha: a });
+  }
+  // flesje: tussendoor bewaren · druppels: eerdere versies
+  const [vx, vy] = vialPos(), vh = hoverUI && hoverUI.vial ? 1 : 0, vf = clamp(1 - (performance.now() / 1000 - verFx) / .6, 0, 1);
+  { const gc = LK().glow, R = 30 + vf * 30, gr = g.createRadialGradient(vx, vy + 4, 0, vx, vy + 4, R); gr.addColorStop(0, rgba(gc, .18 + vh * .15 + vf * .5)); gr.addColorStop(1, rgba(gc, 0));
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(vx, vy + 4, R, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over';
+    const s = 1 + vh * .12;
+    g.save(); g.translate(vx, vy); g.scale(s, s);
+    g.beginPath(); g.moveTo(-4, -18); g.lineTo(-4, -7.3); g.arc(0, 5, 12, -1.885, -1.256, true); g.lineTo(4, -18); g.closePath();
+    g.fillStyle = 'rgba(255,255,255,.1)'; g.fill(); g.lineWidth = 1.3; g.strokeStyle = 'rgba(255,255,255,.65)'; g.stroke();
+    g.save(); g.clip(); const lvl = 3 + Math.sin(pt * 2) * 1.2; g.beginPath(); g.moveTo(-14, lvl); for (let x = -14; x <= 14; x += 2) g.lineTo(x, lvl + Math.sin(x * .4 + pt * 3) * 1.4); g.lineTo(14, 20); g.lineTo(-14, 20); g.closePath();
+    const lg = g.createLinearGradient(0, lvl, 0, 18); lg.addColorStop(0, rgba(mixc(gc, W3, .4), .9)); lg.addColorStop(1, rgba(mixc(gc, K3, .3), .9)); g.fillStyle = lg; g.fill(); g.restore();
+    spec(g, -6, 0, 2, 5, .2, .8); g.restore(); }
+  for (const c of verGeom()) {
+    const inf = verInfo(c.v), hv = hoverUI && hoverUI.ver === c.v ? 1.35 : 1, rx = c.rx * hv, ry = c.ry * hv, tot = inf.secs.reduce((a, s) => a + s[0], 0) || 1;
+    g.save(); g.beginPath(); g.ellipse(c.x, c.y, rx, ry, 0, 0, TAU); g.clip();
+    let x = c.x - rx; inf.secs.forEach(([b, en], k) => { const w = b / tot * rx * 2; g.fillStyle = rgba(STYLE[inf.dir].rims[k % 4], .45 + en * .5); g.fillRect(x, c.y - ry, w + .5, ry * 2); x += w; });
+    const gl = g.createLinearGradient(0, c.y - ry, 0, c.y + ry); gl.addColorStop(0, 'rgba(255,255,255,.55)'); gl.addColorStop(.45, 'rgba(255,255,255,0)'); gl.addColorStop(1, 'rgba(0,0,0,.4)'); g.fillStyle = gl; g.fillRect(c.x - rx, c.y - ry, rx * 2, ry * 2);
+    g.restore(); g.beginPath(); g.ellipse(c.x, c.y, rx, ry, 0, 0, TAU); g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.55)'; g.stroke();
+  }
+  // overzicht van het hele nummer (als het buiten beeld loopt)
+  if (!curCam.fits && T.sections.length) {
+    const sg = stripGeom(), hv = hoverUI && hoverUI.strip || (drag && drag.kind === 'strip') ? 1 : 0;
+    T.sections.forEach((s, i) => { const v = vis.sec(s), a = stripMap(v.x - v.rx * .96, sg), b = stripMap(v.x + v.rx * .96, sg), th = 2.5 + (v.energy || 0) * 6 + (v.charge || 0) * 6;
+      g.beginPath(); g.roundRect(a, sg.y - th / 2, Math.max(2, b - a - 1.5), th, th / 2); g.fillStyle = rgba(LK().rims[v.rim % 4], .55 + hv * .3 + v.glow * .3); g.fill(); });
+    const va = stripMap(curCam.x - W / 2 / curCam.zoom, sg), vb = stripMap(curCam.x + W / 2 / curCam.zoom, sg);
+    g.beginPath(); g.roundRect(va - 3, sg.y - 10, vb - va + 6, 20, 10); g.fillStyle = `rgba(255,255,255,${.06 + hv * .06})`; g.fill(); g.lineWidth = 1; g.strokeStyle = `rgba(255,255,255,${.35 + hv * .3})`; g.stroke();
+    const pp = playPos(now); if (pp) { const x = stripMap(phX(pp), sg); ball(g, x, sg.y, 3.5, [120, 200, 255]); }
+  }
+  // discobal: video opnemen
+  const [rx, ry] = recPos(), shake = performance.now() / 1000 - rec.bad < .5 ? Math.sin(pt * 60) * 3 : 0;
+  const rl = trayLayer('rec', 'tik', null); rl.edge = 1; const rlv = vis.layer(rl); rlv.spawn = 1; rlv.tt = pt;
+  if (rec.state !== 'idle') {
+    const c = rec.state === 'rec' ? [255, 60, 80] : [255, 196, 60], a = .35 + .25 * Math.sin(pt * (rec.state === 'rec' ? 6 : 3));
+    const gr = g.createRadialGradient(rx, ry, 0, rx, ry, 42); gr.addColorStop(0, rgba(c, a)); gr.addColorStop(1, rgba(c, 0));
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(rx, ry, 42, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over';
+  }
+  rlv.pulse = rec.state === 'rec' ? .6 : 0;
+  drawElem(g, rl, rx + shake, ry + (rec.state === 'done' ? Math.sin(pt * 5) * 3 : 0), { r: 15 });
+  if (rec.state === 'rec') {
+    const f = clamp((performance.now() - rec.t0) / 1000 / rec.secs, 0, 1);
+    g.beginPath(); g.arc(rx, ry, 22, -Math.PI / 2, -Math.PI / 2 + f * TAU); g.lineWidth = 3; g.lineCap = 'round'; g.strokeStyle = rgba(C.pink, .9); g.stroke();
+  }
+  g.restore();
+}
+function pickUI(sx, sy) {
+  const [rx, ry] = recPos();
+  if (Math.hypot(sx - rx, sy - ry) < 26) return { rec: true };
+  const [vx, vy] = vialPos(); if (Math.hypot(sx - vx, sy - vy) < 22) return { vial: true };
+  const [ex, ey] = emptyPos(); if (Math.hypot(sx - ex, sy - ey) < 19) return { empty: true };
+  const [fx, fy] = fatPos(); if (Math.hypot(sx - fx, sy - fy) < 19) return { fat: true };
+  for (const c of verGeom()) if (Math.abs(sx - c.x) < c.rx + 3 && Math.abs(sy - c.y) < c.ry + 5) return { ver: c.v };
+  if (!curCam.fits && T.sections.length) { const sg = stripGeom(); if (Math.abs(sy - sg.y) < 14 && sx > sg.x0 - 10 && sx < sg.x0 + sg.w + 10) return { strip: true }; }
+  for (let i = gal.length - 1; i >= 0; i--) { const it = gal[i]; if (Math.hypot(sx - it.x, sy - it.y) < it.r + 7) return { gal: it }; }
+  return null;
+}
+
+function build() {
+  root = document.createElement('div'); root.id = 'bw';
+  root.innerHTML = `<canvas id="bwCv"></canvas><div id="bwHelp" hidden><div class="in">
+    <h4>Hoe het werkt</h4>
+    <ul>
+      <li>Het nummer is de buis die van links naar rechts door de doorschijnende cellen (ballen) loopt. Elke cel is een stuk van het nummer; hoe breder, hoe langer. Een lang nummer loopt buiten beeld, zoals een set: de streep onderaan toont het geheel (klik of sleep erop om te kijken).</li>
+      <li>De lichte kraal die over de buis reist en de lichtzuil in de cel laten zien waar je in het nummer bent.</li>
+      <li>Om de sliert zweven vormen in een sterrenstelsel. Sleep er een op een cel: hij kleeft vast. Laat hem los naast de sliert: een nieuwe cel. Laat hem los in de ruimte: niets.</li>
+      <li><b>Pak een vorm vast en rek hem uit.</b> Omhoog = groter en voller, omlaag = kleiner en zachter, naar rechts = harder en stekeliger, naar links = ronder. Laat los en hij veert terug.</li>
+      <li><b>Weghalen:</b> trek een vorm hard door tot hij losscheurt en gooi hem ver boven of onder de sliert de ruimte in. Een lege cel verdwijnt vanzelf.</li>
+      <li>Pak de rand van een cel en rek: langer of korter (2 · 4 · 8 · 16 maten). Pak het midden om cellen van plek te wisselen.</li>
+      <li><b>Op slot:</b> houd een cel even vast (stilhouden) tot hij een glazen schil met zilveren knopjes krijgt. Dan kan er niets meer aan veranderen; probeer je het toch, dan schudt hij nee. Nog eens vasthouden: weer los.</li>
+    </ul>
+    <h4>De vormen</h4>
+    <ul>
+      <li>Tandwielringen = kick · geribbelde slang = bas · draadbol (hard: discobal) = hi-hats · stekelster met bliksem = klap · koraal = percussie · glazen bol = akkoorden · rooster onder de hars = textuur/drone.</li>
+      <li><b>De wervelkegel = climax.</b> Die cel bouwt op (filter, ruis, roffel, de kick valt weg) en de volgende cel valt er hard in. Groter = hoger en langer, harder = ruwer.</li>
+      <li>De andere zwevende vondsten zijn ritmes uit je verzameling. Hoe groter, hoe meer tikken.</li>
+      <li>Het eitje: vasthouden, dan een ritme tikken. Na een korte stilte wordt het een nieuwe vondst.</li>
+    </ul>
+    <h4>Spelen, bewaren, opnieuw</h4>
+    <ul>
+      <li>De lens aan het begin van de buis: vanaf het begin spelen / stoppen. Tik op een cel: speel vanaf daar (nog eens: stop).</li>
+      <li>Het kristal aan het eind: tikken = andere richting (rollend · zwoel · techno · house), de ruimte kleurt mee. Vasthouden = ander tempo (alleen gangbare bpm's).</li>
+      <li>Het flesje linksboven: deze stand bewaren. Ernaast verschijnen druppels: tik er een om die versie terug te halen; vasthouden haalt de druppel weg.</li>
+      <li>Je begint met een lege sliert. De lege ring helemaal linksboven: opnieuw leeg beginnen. Je huidige nummer wordt eerst automatisch als druppel bewaard.</li>
+      <li><b>Het gloeiende meteoortje</b> ernaast: de bouwer maakt zelf een vet nummer in de huidige richting, met intro, opbouw, twee climaxen en drops, en speelt het meteen af. Elke tik een nieuwe variant; je eigen nummer gaat eerst als druppel opzij.</li>
+      <li>De discobal rechtsboven neemt het hele nummer op als video. Tik tijdens het opnemen: afbreken. Gloeit hij goud: tik om te bewaren.</li>
+    </ul>
+    <h4>Toetsen en muis (computer)</h4>
+    <ul>
+      <li><b>H</b> of <b>?</b>: deze uitleg · <b>Spatie</b> spelen / stoppen · <b>Ctrl+Z</b> terug · <b>Ctrl+Y</b> of <b>Ctrl+Shift+Z</b> opnieuw · <b>Esc</b> loslaten / stoppen met tikken.</li>
+      <li><b>Delete</b> of <b>Backspace</b>: de vorm onder de muis weghalen · <b>L</b>: de cel onder de muis op slot / los.</li>
+      <li>Scrollen op een vorm: groter/kleiner · <b>Shift</b> + scrollen: harder/zachter · <b>Alt</b> + scrollen: toonhoogte · scrollen op een cel: lengte · scrollen op het kristal: tempo.</li>
+      <li>Scrollen in de ruimte of <b>Ctrl</b> + scrollen: zoomen · slepen in de ruimte: schuiven · dubbelklik: alles terug in beeld.</li>
+      <li>Rechtermuisknop op een cel: dupliceren · op een druppel: weghalen · middelste muisknop: stop.</li>
+    </ul>
+    <h4>Op je telefoon</h4>
+    <ul>
+      <li>Alles met één vinger: slepen, uitrekken, tikken. Twee vingers knijpen: zoomen. Eén vinger in de ruimte slepen: schuiven.</li>
+      <li>Vasthouden doet wat op de computer een toets doet: cel vasthouden = op slot, kristal vasthouden = tempo, druppel vasthouden = weghalen, eitje vasthouden = ritme tikken.</li>
+      <li>Zet het geluid van je telefoon aan (stille modus uit), anders hoor je niets.</li>
+      <li>Deze uitleg: tik 5× snel rechtsonder in de hoek en houd de laatste keer vast.</li>
+    </ul>
+    <p class="fine">Alle klanken worden ter plekke gesynthetiseerd; er wordt geen audio van een origineel gebruikt. Tik ergens om verder te gaan.</p>
+  </div></div>`;
+  document.body.appendChild(root);
+  cv = root.querySelector('#bwCv'); g2 = cv.getContext('2d'); helpEl = root.querySelector('#bwHelp');
+  helpEl.addEventListener('pointerdown', e => { e.preventDefault(); closeHelp(); });
+  if (lastDocs !== undefined) feed(lastDocs);
+  cv.addEventListener('pointerdown', onDown);
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  cv.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch' && !drag) ptr.on = false; });
+  window.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); if (drag && (drag.id === e.pointerId || drag.kind === 'pinch')) { clearTimeout(drag.hold); drag = null; } cornerUp(); });
+  cv.addEventListener('wheel', onWheel, { passive: false });
+  cv.addEventListener('dblclick', e => { const [sx, sy] = sxy(e); const h = pick(sx, sy); if (!pickUI(sx, sy) && !h.sec && !h.layer && !h.head && !h.tail) { cam.uz = 1; cam.pan = null; cam.py = 0; } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) lastPt = 0; });
+  root.addEventListener('contextmenu', e => e.preventDefault());
+  root.addEventListener('auxclick', e => e.preventDefault());
+  window.addEventListener('keydown', onKey);
+  new ResizeObserver(resize).observe(cv);
+}
+function resize() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  W = cv.clientWidth; H = cv.clientHeight;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+}
+function restartIfPlaying() { if (play) { const pp = playPos(ac.currentTime); startPlay(pp ? pp.i : 0); } }
+function cycleDir() {
+  const i = DIR_ORDER.indexOf(T.dir);
+  Object.assign(bgState, { from: T.dir, t: performance.now() / 1000, x: (tailX() - curCam.x) * curCam.zoom + W / 2, y: H * curCam.cy - curCam.y * curCam.zoom });
+  change(() => { T.dir = DIR_ORDER[(i + 1) % DIR_ORDER.length]; T.bpm = DIR().bpm; });
+  restartIfPlaying();
+  blip((b, t) => INST.impact(b, t, .5));
+}
+function blip(fn) { if (!ac) return; const b = newPlayBus(); fn(b, ac.currentTime + .01); setTimeout(() => b.kill(), 1600); }
+
+// scherm ↔ wereld
+let curCam = { x: 0, y: 0, zoom: 1, base: 1, cy: .44 };
+const toWorld = (sx, sy) => ({ x: (sx - W / 2) / curCam.zoom + curCam.x, y: (sy - H * curCam.cy) / curCam.zoom + curCam.y });
+function sxy(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+function hitL(l, s, p) {
+  const lv = vis.layer(l), r = radius(l), dx = p.x - lv.x, dy = p.y - lv.y;
+  if (l.type === 'kick') { const n = 1 + level(l.size); return Math.abs(dx) < r * .42 + (n - 1) * r * .31 + 6 && Math.abs(dy) < r * 1.1; }
+  if (l.type === 'bas') return Math.abs(dx) < vis.sec(s).rx * .82 && Math.abs(dy) < r * .95;
+  if (l.type === 'textuur') return Math.hypot(dx, dy) < r * 1.4;
+  return Math.hypot(dx, dy) < r * 1.05;
+}
+const PICK_ORDER = [l => l.type !== 'bas' && l.type !== 'textuur', l => l.type === 'bas', l => l.type === 'textuur'];
+function pick(sx, sy, skip) {
+  const p = toWorld(sx, sy);
+  if (Math.hypot(p.x - headX(), p.y - spineY(headX(), lastPt)) < 34) return { head: true, p };
+  if (p.x > tailX() - 10 && p.x < tailX() + 62 && Math.abs(p.y) < 46) return { tail: true, p };
+  for (const f of PICK_ORDER) for (let i = T.sections.length - 1; i >= 0; i--) {
+    const s = T.sections[i];
+    for (let j = s.layers.length - 1; j >= 0; j--) { const l = s.layers[j]; if (l !== skip && f(l) && hitL(l, s, p)) return { sec: s, layer: l, i, p }; }
+  }
+  for (let i = T.sections.length - 1; i >= 0; i--) { const v = vis.sec(T.sections[i]); const dx = (p.x - v.x) / v.rx, dy = p.y / v.ry; if (dx * dx + dy * dy < 1.05) return { sec: T.sections[i], i, p }; }
+  return { p };
+}
+function insertIndex(wx) { let i = 0; for (const s of T.sections) { if (wx > vis.sec(s).x) i++; } return i; }
+function addLayerTo(sec, type, seed) {
+  const ex = sec.layers.find(l => l.type === type);
+  if (ex) { ex.size = clamp(ex.size + .15, .1, 1); if (seed) ex.seed = seed; vis.layer(ex).pulse = 1; return ex; }
+  const l = newLayer(type, .5, .3, seed); sec.layers.push(l); return l;
+}
+function removeLayer(l) {
+  change(() => { for (const s of T.sections) { const i = s.layers.indexOf(l); if (i >= 0) s.layers.splice(i, 1); } T.sections = T.sections.filter(s => s.layers.length); });
+}
+function preview(l) {
+  if (play || !ac) return;
+  const b = newPlayBus(), D = DIR(), t = ac.currentTime + .02, v = (.35 + .65 * l.size) * TYPES[l.type].gain, c = l.edge, p = l.pitch || 0, r0 = D.root;
+  ({ kick: () => INST.kick(b, t, v, c, p, D), klap: () => INST[D.snare](b, t, v, c), tik: () => INST.hat(b, t, v, c, false, D),
+     bas: () => INST.bass(b, t, r0 + p, v, c, D, stepDur() * 2, false, 0), perc: () => INST.perc(b, t, v, c, p, D.perc),
+     akkoord: () => INST.chord(b, t, D.chord.map(x => r0 + 36 + x + p), .5, v * .5, c, 'stab'), textuur: () => INST.bed(b, t, 1, v, c, D, false), spanning: () => INST.impact(b, t, v) })[l.type]();
+  pulse(l, t, .8); setTimeout(() => b.kill(), 1800);
+}
+
+// ---------- verborgen uitleg: 5× klikken rechtsonder, dan vasthouden ----------
+const corner = { n: 0, last: 0, timer: 0 };
+function cornerDown() {
+  const now = performance.now(); if (now - corner.last > 900) corner.n = 0;
+  corner.n++; corner.last = now; clearTimeout(corner.timer);
+  if (corner.n >= 5) corner.timer = setTimeout(openHelp, 650);
+}
+function cornerUp() { clearTimeout(corner.timer); }
+function openHelp() { corner.n = 0; stopPlay(); if (listen.on) stopListen(); helpEl.hidden = false; }
+function closeHelp() { helpEl.hidden = true; }
+
+// ---------- zelf een ritme tikken (het eitje) ----------
+const listen = { on: false, taps: [], timer: 0, last: 0 };
+function startListen() { drag = null; stopPlay(); listen.on = true; listen.taps = []; listen.last = performance.now(); clearTimeout(listen.timer); listen.timer = setTimeout(stopListen, 6000); blip((b, t) => INST.perc(b, t, .6, .3, 7, 'h')); }
+function stopListen() { listen.on = false; clearTimeout(listen.timer); }
+function tapIn() {
+  const t = performance.now(); listen.taps.push(t); listen.last = t;
+  blip((b, at) => INST.rim(b, at, .7));
+  clearTimeout(listen.timer); listen.timer = setTimeout(finishListen, 2000);
+}
+function finishListen() {
+  const ts = listen.taps.slice(); stopListen();
+  if (ts.length < 4) return;
+  const span = ts[ts.length - 1] - ts[0]; if (span <= 0) return;
+  const iv = []; for (let i = 1; i < ts.length; i++) iv.push(ts[i] - ts[i - 1]);
+  const med = median(iv);
+  const doc = { name: 'Getikt', note: '', tags: [], bpm: med > 0 ? Math.round(60000 / med) : 120, pattern: ts.map(x => Math.round((x - ts[0]) / span * 1e4) / 1e4),
+                tapCount: ts.length, spanMs: Math.round(span), createdAt: Date.now(), source: { kind: 'tap' } };
+  if (db) db.collection('beats').add(doc).catch(() => {});
+  else { const list = localSeeds(); list.push({ id: nid('t'), data: doc }); try { localStorage.setItem('bp-zaden', JSON.stringify(list.slice(-60))); } catch (e) {} feed(null); }
+  blip((b, t) => INST.chord(b, t, [0, 3, 7, 10].map(x => DIR().root + 36 + x), .6, .25, .2, 'stab'));
+}
+
+// ---------- muis / touch ----------
+const pointers = new Map();
+function onDown(e) {
+  audio();
+  const [sx, sy] = sxy(e); pointers.set(e.pointerId, [sx, sy]);
+  if (pointers.size === 2 && !listen.on && rec.state !== 'rec') {
+    if (drag && drag.layer) { const l = drag.layer; if (drag.mode === 'stretch') { l.size = drag.size0; l.edge = drag.edge0; } }
+    const [a, b] = [...pointers.values()];
+    drag = { kind: 'pinch', id: -1, d0: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, uz0: cam.uz, moved: true };
+    return;
+  }
+  if (sx > W - 90 && sy > H - 90) { cornerDown(); return; }
+  if (listen.on) { e.preventDefault(); tapIn(); return; }
+  if (e.button === 1) { e.preventDefault(); if (rec.state !== 'rec') stopPlay(); return; }
+  const u = pickUI(sx, sy);
+  if (u && u.rec) { if (e.button === 0) recClick(); return; }
+  if (rec.state === 'rec') return;
+  if (u) {
+    e.preventDefault();
+    if (u.ver) {
+      if (e.button === 2) { removeVersion(u.ver); return; }
+      if (e.button !== 0) return;
+      const d = { kind: 'ver', v: u.ver, id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false };
+      d.hold = setTimeout(() => { if (drag === d && !d.moved) { removeVersion(d.v); d.done = true; blip((b, t) => INST.rim(b, t, .5)); } }, 700);
+      drag = d; return;
+    }
+    if (e.button !== 0) return;
+    if (u.vial) { saveVersion(); return; }
+    if (u.empty) { emptyTrack(); return; }
+    if (u.fat) { loadFat(); return; }
+    if (u.strip) { drag = { kind: 'strip', id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: true }; cam.pan = stripUnmap(sx, stripGeom()); cam.py = 0; return; }
+    const it = u.gal; if (!it) return;
+    if (it.kind === 'egg') { drag = { kind: 'egg', src: it, id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false, hold: setTimeout(startListen, 550) }; return; }
+    const fake = newLayer(it.kind === 'seed' ? 'perc' : it.type, .5, .3, it.kind === 'seed' ? seeds.get(it.id) : null);
+    drag = { kind: 'new', fake, src: it, id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false, overCanvas: false, wx: 0, wy: 0 };
+    return;
+  }
+  const hit = pick(sx, sy);
+  if (e.button === 2) { if (hit.sec) duplicateSection(hit.sec); return; }
+  if (e.button !== 0) return;
+  e.preventDefault();
+  if (hit.head) { if (play) stopPlay(); else { cam.pan = null; startPlay(0); } return; }
+  const base = { id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false, wx: hit.p.x, wy: hit.p.y, p0: hit.p, camX: curCam.x, camY: curCam.y, touch: e.pointerType === 'touch' };
+  if (hit.tail) {        // tik: andere richting · vasthouden: ander tempo
+    const d = { ...base, kind: 'tail' };
+    d.hold = setTimeout(() => { if (drag !== d || d.moved) return; d.done = true; const o = DIR().bpms; change(() => { T.bpm = o[(o.indexOf(T.bpm) + 1) % o.length]; }); restartIfPlaying(); blip((b, t) => INST.rim(b, t, .7)); }, 550);
+    drag = d; return;
+  }
+  if (hit.layer && !locked(hit.sec)) drag = { ...base, kind: 'layer', mode: 'stretch', layer: hit.layer, sec: hit.sec, size0: hit.layer.size, edge0: hit.layer.edge };
+  else if (hit.sec && locked(hit.sec)) drag = { ...base, kind: 'locked', sec: hit.sec };
+  else if (hit.sec) {
+    const v = vis.sec(hit.sec), side = Math.sign(hit.p.x - v.x) || 1;
+    drag = { ...base, kind: Math.abs(hit.p.x - v.x) > v.rx * .6 ? 'cellstretch' : 'section', sec: hit.sec, side, rx0: v.rx, bars0: hit.sec.bars };
+  }
+  if (drag && drag.sec && drag.id === e.pointerId) {   // lang vasthouden op een cel: op slot / los
+    const d = drag;
+    d.hold = setTimeout(() => { if (drag !== d || d.moved) return; d.done = true; d.kind = 'held'; toggleLock(d.sec); }, 650);
+    return;
+  }
+  drag = { ...base, kind: 'pan' };
+}
+function onMove(e) {
+  if (!isOpen) return;
+  const [sx, sy] = sxy(e);
+  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, [sx, sy]);
+  if (drag && drag.kind === 'pinch') {
+    if (pointers.size >= 2) { const [a, b] = [...pointers.values()]; cam.uz = clamp(drag.uz0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / drag.d0, .35, 3); if (cam.pan === null) { cam.pan = curCam.x; cam.py = curCam.y; } }
+    return;
+  }
+  ptr.x = sx; ptr.y = sy; ptr.on = e.pointerType !== 'touch' || !!drag;
+  if (!drag) {
+    hoverUI = pickUI(sx, sy); const h = hoverUI ? null : pick(sx, sy);
+    hover = h && h.layer ? h : null;
+    cv.style.cursor = hoverUI || (h && (h.layer || h.sec || h.head || h.tail)) ? 'grab' : 'default';
+    return;
+  }
+  if (drag.id !== e.pointerId) return;
+  if (drag.kind === 'strip') { cam.pan = stripUnmap(sx, stripGeom()); cam.py = 0; return; }
+  if (drag.kind === 'held') return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > (drag.touch ? 11 : 5)) {
+    drag.moved = true; clearTimeout(drag.hold);
+    if (drag.kind === 'layer' || drag.kind === 'section' || drag.kind === 'cellstretch') pushUndoOnce();
+  }
+  if (drag.kind === 'locked') { if (drag.moved && !drag.shook) { drag.shook = true; nope(drag.sec); } return; }
+  if (drag.kind === 'tail' || drag.kind === 'ver') return;
+  if (!drag.moved || drag.kind === 'egg') return;
+  cv.style.cursor = 'grabbing';
+  const p = toWorld(sx, sy); drag.wx = p.x; drag.wy = p.y;
+  drag.overTray = inSpace(sy); drag.overCanvas = !drag.overTray;
+  if (drag.kind === 'pan') { cam.pan = drag.camX - (e.clientX - drag.sx) / curCam.zoom; cam.py = drag.camY - (e.clientY - drag.sy) / curCam.zoom; return; }
+  if (drag.kind === 'layer') {
+    const l = drag.layer, lv = vis.layer(l);
+    if (drag.mode !== 'stretch') return;
+    const dx = p.x - drag.p0.x, dy = p.y - drag.p0.y, d = Math.hypot(dx, dy);
+    const r0 = (8 + 44 * Math.pow(drag.size0, 1.35)) * TYPES[l.type].k;
+    if (d > r0 * 2.2 + 80 / curCam.zoom) {          // losgescheurd: nu verplaatsen
+      l.size = drag.size0; l.edge = drag.edge0; drag.mode = 'move';
+      lv.stx = lv.sty = 0; lv.svx = lv.svy = 0;
+      rings.push({ x: lv.x, y: lv.y, r: radius(l) * 1.3, t: performance.now() / 1000, c: colOf(l) });
+      blip((b, t) => { INST.rim(b, t, .8); noiseHit(b.drum, t, .25, 'highpass', 3000, .06, .7); });
+      return;
+    }
+    lv.stx = dx; lv.sty = dy; lv.svx = lv.svy = 0;
+    const ns = clamp(Math.round((drag.size0 - dy / 150) * 100) / 100, .1, 1), ne = clamp(Math.round((drag.edge0 + dx / 180) * 20) / 20, 0, 1);
+    if (ns !== l.size || ne !== l.edge) {
+      l.size = ns; l.edge = ne;
+      const now = performance.now(); if (now - (drag.lastPrev || 0) > 170) { drag.lastPrev = now; preview(l); }
+    }
+    return;
+  }
+  if (drag.kind === 'section') {
+    const from = T.sections.indexOf(drag.sec), to = T.sections.filter(s => s !== drag.sec && vis.sec(s).x < p.x).length;
+    if (to !== from) { T.sections.splice(from, 1); T.sections.splice(to, 0, drag.sec); }
+    return;
+  }
+  if (drag.kind === 'cellstretch') {
+    const v = vis.sec(drag.sec), out = (p.x - drag.p0.x) * drag.side;
+    v.ovr = Math.max(34, drag.rx0 + out * .5);
+    const want = drag.bars0 * v.ovr / drag.rx0;
+    let best = 2; for (const b of [2, 4, 8, 16]) if (Math.abs(Math.log2(b / want)) < Math.abs(Math.log2(best / want))) best = b;
+    if (best !== drag.sec.bars) { drag.sec.bars = best; for (const l of drag.sec.layers) vis.layer(l).pulse = .5; blip((b, t) => INST.rim(b, t, .4)); }
+  }
+}
+function pushUndoOnce() { undoStack.push(JSON.stringify(T)); if (undoStack.length > 60) undoStack.shift(); redoStack.length = 0; ui.touched = true; }
+function onUp(e) {
+  pointers.delete(e.pointerId); cornerUp();
+  if (!drag) return;
+  if (drag.kind === 'pinch') { if (pointers.size < 2) drag = null; return; }
+  if (drag.id !== e.pointerId) return;
+  clearTimeout(drag.hold);
+  const d = drag; drag = null; cv.style.cursor = 'default';
+  if (e.pointerType === 'touch') ptr.on = false;
+  if (d.kind === 'egg' || d.kind === 'strip' || d.done) return;
+  if (d.kind === 'tail') { if (!d.moved) cycleDir(); return; }
+  if (d.kind === 'ver') { if (!d.moved) loadVersion(d.v); return; }
+  if (d.kind === 'locked' && d.moved) return;
+  if (!d.moved) {
+    if (d.kind === 'new') { preview(d.fake); return; }
+    if (d.sec) { const i = T.sections.indexOf(d.sec), pp = play && playPos(ac.currentTime); if (play && pp && pp.i === i) stopPlay(); else { cam.pan = null; startPlay(i); } }
+    return;
+  }
+  if (d.kind === 'new') {
+    if (!d.overCanvas) return;
+    const [sx, sy] = sxy(e), hit = pick(sx, sy);
+    let added = null;
+    change(() => {
+      if (hit.sec && locked(hit.sec)) { nope(hit.sec); return; }
+      if (hit.sec) { added = addLayerTo(hit.sec, d.fake.type, d.fake.seed); const lv = vis.layer(added); if (isNaN(lv.x)) { lv.x = d.wx; lv.y = d.wy; } }
+      else { const s = newSection(8, []); added = addLayerTo(s, d.fake.type, d.fake.seed); const lv = vis.layer(added); lv.x = d.wx; lv.y = d.wy; T.sections.splice(insertIndex(d.wx), 0, s); vis.sec(s).x = d.wx; }
+    });
+    if (added) preview(added);
+    return;
+  }
+  if (d.kind === 'layer') {
+    if (d.mode === 'stretch') { afterChange(); return; }      // veert terug, de nieuwe maat blijft
+    const [sx, sy] = sxy(e), hit = pick(sx, sy, d.layer), from = T.sections.find(s => s.layers.includes(d.layer));
+    if (!from) return;
+    if (d.overTray) {                                            // terug de ruimte in: weg
+      from.layers.splice(from.layers.indexOf(d.layer), 1);
+      T.sections = T.sections.filter(s => s.layers.length); afterChange(); return;
+    }
+    if (hit.sec && hit.sec !== from && locked(hit.sec)) { nope(hit.sec); afterChange(); return; }
+    if (hit.sec && hit.sec !== from) {
+      from.layers.splice(from.layers.indexOf(d.layer), 1);
+      const ex = hit.sec.layers.find(l => l.type === d.layer.type);
+      if (ex) { ex.size = clamp(Math.max(ex.size, d.layer.size) + .1, .1, 1); ex.edge = Math.max(ex.edge, d.layer.edge); if (d.layer.seed) ex.seed = d.layer.seed; vis.layer(ex).pulse = 1; }
+      else hit.sec.layers.push(d.layer);
+    } else if (!hit.sec) {                                        // los in de leegte: eigen cel
+      from.layers.splice(from.layers.indexOf(d.layer), 1);
+      const s = newSection(8, [d.layer]); T.sections.splice(insertIndex(d.wx), 0, s); vis.sec(s).x = d.wx;
+    }
+    T.sections = T.sections.filter(s => s.layers.length); afterChange(); return;
+  }
+  if (d.kind === 'cellstretch') { vis.sec(d.sec).ovr = 0; afterChange(); return; }
+  if (d.kind === 'section') afterChange();
+}
+function duplicateSection(sec) {
+  change(() => { const i = T.sections.indexOf(sec); const c = JSON.parse(JSON.stringify(sec)); c.id = nid('s'); c.lock = false; c.layers.forEach(l => { const o = l.id; l.id = nid('l'); const ov = vis.layer({ id: o }), nv = vis.layer(l); nv.x = ov.x; nv.y = ov.y; }); T.sections.splice(i + 1, 0, c); vis.sec(c).x = vis.sec(sec).x; });
+}
+const wheelAcc = new WeakMap();
+function onWheel(e) {
+  e.preventDefault();
+  if (rec.state === 'rec' || listen.on) return;
+  const [sx, sy] = sxy(e);
+  if (pickUI(sx, sy)) return;
+  const hit = pick(sx, sy);
+  if (e.ctrlKey || (!hit.layer && !hit.sec && !hit.tail && !hit.head)) {
+    if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { cam.pan = curCam.x + e.deltaX / curCam.zoom; cam.py = curCam.y; return; }
+    const before = toWorld(sx, sy);
+    cam.uz = clamp(cam.uz * Math.exp(-e.deltaY * .0015), .35, 3);
+    const nz = curCam.base * cam.uz;
+    cam.pan = before.x - (sx - W / 2) / nz; cam.py = before.y - (sy - H * curCam.cy) / nz;
+    return;
+  }
+  const key = hit.layer || hit.sec || (hit.tail ? cam : rec);
+  let a = (wheelAcc.get(key) || 0) + (e.deltaY || e.deltaX); const steps = Math.trunc(a / 90); a -= steps * 90; wheelAcc.set(key, a);
+  if (!steps) return;
+  const s = -steps;   // omhoog = meer
+  if (hit.tail) {
+    const o = DIR().bpms, i = o.indexOf(T.bpm), ni = clamp(i + s, 0, o.length - 1);
+    if (ni !== i) { change(() => { T.bpm = o[ni]; }); restartIfPlaying(); }
+  } else if ((hit.layer || hit.sec) && locked(hit.sec)) { nope(hit.sec);
+  } else if (hit.layer) {
+    const l = hit.layer;
+    change(() => {
+      if (e.altKey) l.pitch = clamp((l.pitch || 0) + s, -12, 12);
+      else if (e.shiftKey) l.edge = clamp(Math.round((l.edge + s * .1) * 10) / 10, 0, 1);
+      else l.size = clamp(Math.round((l.size + s * .08) * 100) / 100, .1, 1);
+    });
+    vis.layer(l).pulse = .6; preview(l);
+  } else if (hit.sec) {
+    const opts = [2, 4, 8, 16], i = opts.indexOf(hit.sec.bars), ni = clamp(i + s, 0, opts.length - 1);
+    if (ni !== i) change(() => { hit.sec.bars = opts[ni]; });
+  }
+}
+function onKey(e) {
+  if (!isOpen) return;
+  if (!helpEl.hidden) { if (e.key === 'Escape' || e.key === ' ') { e.preventDefault(); closeHelp(); } return; }
+  if ((e.key === '?' || e.key.toLowerCase() === 'h') && !e.ctrlKey && !e.metaKey) { e.preventDefault(); openHelp(); return; }
+  if (e.code === 'Space' && !e.repeat) { e.preventDefault(); if (listen.on) tapIn(); else if (rec.state !== 'rec') { if (play) stopPlay(); else startPlay(0); } return; }
+  if (rec.state === 'rec') return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
+  else if (e.key === 'Escape') { if (listen.on) stopListen(); else if (drag) drag = null; }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && hover && hover.layer) { e.preventDefault(); if (locked(hover.sec)) nope(hover.sec); else { removeLayer(hover.layer); hover = null; } }
+  else if (e.key.toLowerCase() === 'l' && !e.ctrlKey && !e.metaKey) { const h = pick(ptr.x, ptr.y); if (h.sec) toggleLock(h.sec); }
+}
+
+/* ---------- lus ---------- */
+function frame() {
+  if (!isOpen) { raf = 0; return; }
+  const pt = performance.now() / 1000, rawDt = pt - (lastPt || pt), dt = Math.min(.05, rawDt); lastPt = pt;
+  if (rawDt < .5) { if (rawDt > .03) slowT += rawDt; else slowT = Math.max(0, slowT - rawDt * .5); if (!lowFx && slowT > 1.5) lowFx = true; }
+  const now = ac ? ac.currentTime : pt;
+  for (const s of T.sections) for (const l of s.layers) vis.layer(l).tt += dt * (play ? 1 : .45);
+  layout(); physics(dt, pt); consumePulses(now, pt);
+  frameDt = dt; curCam = camFor(W, H, now, false); updateGalaxy(dt, pt);
+  draw(g2, W, H, curCam, now, pt, lowFx, dpr, true);
+  if (rec.state === 'rec' && exportG) draw(exportG, 1280, 720, camFor(1280, 720, now, true), now, pt, false, 1, false);
+  raf = requestAnimationFrame(frame);
+}
+
+/* ---------- video-export (beeld + geluid, realtime opgenomen) ---------- */
+let exportG = null, downloads = null;
+function pickMime() {
+  if (!window.MediaRecorder) return null;
+  for (const m of ['video/mp4;codecs="avc1.42E01E,mp4a.40.2"', 'video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'])
+    if (MediaRecorder.isTypeSupported(m)) return m;
+  return null;
+}
+function recClick() {
+  if (rec.state === 'idle') exportVideo();
+  else if (rec.state === 'rec') { if (rec.cancel) rec.cancel(); }
+  else saveVideo();
+}
+function exportVideo() {
+  if (!T.sections.length) { rec.bad = performance.now() / 1000; return; }
+  const mime = pickMime(); if (!mime) { rec.bad = performance.now() / 1000; return; }
+  audio(); stopPlay(true); if (listen.on) stopListen();
+  const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm', secs = totalSteps() * stepDur();
+  const ec = document.createElement('canvas'); ec.width = 1280; ec.height = 720; exportG = ec.getContext('2d');
+  const vs = ec.captureStream(30), ad = ac.createMediaStreamDestination(); out.connect(ad); recDest = ad;
+  const stream = new MediaStream([...vs.getVideoTracks(), ...ad.stream.getAudioTracks()]);
+  let mr, cancelled = false;
+  function cleanup() { exportG = null; try { out.disconnect(ad); } catch (x) {} vs.getTracks().forEach(t => t.stop()); }
+  try { mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6e6, audioBitsPerSecond: 192000 }); }
+  catch (err) { cleanup(); rec.bad = performance.now() / 1000; return; }
+  const chunks = []; mr.ondataavailable = ev => { if (ev.data && ev.data.size) chunks.push(ev.data); };
+  rec.state = 'rec'; rec.t0 = performance.now(); rec.secs = secs + 1.8;
+  rec.cancel = () => { cancelled = true; stopPlay(); try { mr.stop(); } catch (x) {} cleanup(); rec.state = 'idle'; };
+  mr.onstop = () => {
+    cleanup(); if (cancelled) return;
+    rec.blob = new Blob(chunks, { type: mime.split(';')[0] });
+    rec.name = `nummer-${T.dir}-${T.bpm}bpm-${new Date().toISOString().slice(0, 10)}.${ext}`;
+    rec.state = 'done';
+  };
+  mr.start(1000);
+  startPlay(0, () => { if (!cancelled) setTimeout(() => { try { mr.stop(); } catch (x) {} }, 200); });
+}
+async function saveVideo() {
+  const b = rec.blob; if (!b) { rec.state = 'idle'; return; }
+  if (downloads) {
+    try { await downloads.save({ filename: rec.name, data: b }); rec.state = 'idle'; rec.blob = null; }
+    catch (err) { rec.bad = performance.now() / 1000; }
+  } else {   // buiten Claude (GitHub, lokaal): gewone download
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = rec.name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    rec.state = 'idle'; rec.blob = null;
+  }
+}
+
+/* ---------- ritmes: database (Claude) of meegeleverd + zelf getikt (los) ---------- */
+const seeds = new Map(); let seedList = [], lastDocs;
+function localSeeds() { try { const a = JSON.parse(localStorage.getItem('bp-zaden') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function feed(docs) {
+  lastDocs = docs;
+  const list = docs ? docs.map(s => ({ id: s.id, d: (typeof s.data === 'function' ? s.data() : s.data) || {} }))
+                    : [...(window.BP_ZADEN || []), ...localSeeds()].map(x => ({ id: x.id, d: x.data || {} }));
+  const map = {}; list.forEach(x => { map[x.id] = x; });
+  const kindOf = x => (x.d.source && x.d.source.kind) || (/^audio-/.test(x.id) || (x.d.tags || []).includes('uit opname') ? 'analysis' : x.d.familyOf && map[x.d.familyOf] ? kindOf(map[x.d.familyOf]) : 'tap');
+  seeds.clear(); seedList = [];
+  for (const x of list.slice().sort((a, b) => (a.d.familyOf ? 1 : 0) - (b.d.familyOf ? 1 : 0))) {
+    if (!Array.isArray(x.d.pattern) || x.d.pattern.length < 2) continue;
+    const par = x.d.familyOf && map[x.d.familyOf];
+    const span = par ? seedFromPattern(par.d.pattern, par.d.bpm, kindOf(par)).span : 0;
+    const sd = seedFromPattern(x.d.pattern, x.d.bpm, kindOf(x), span);
+    seeds.set(x.id, { steps: sd.steps, from: x.id });
+    const L = seedLook(x.id), n = x.d.tapCount || x.d.pattern.length;
+    L.scale = clamp(.35 + Math.pow(Math.min(1, n / 48), .7) * 1.35 + L.jit * .55, .35, 2.25);   // meer tikken = grotere vondst, plus toeval
+    seedList.push(x.id);
+    if (seedList.length >= 32) break;
+  }
+}
+function setDb(d) {
+  db = d;
+  if (!db) versions = localVersions();
+  else try { db.collection('versies').orderBy('createdAt', 'desc').limit(30).onSnapshot(snap => { versions = snap.docs.map(x => ({ id: x.id, ...(typeof x.data === 'function' ? x.data() : x.data) })); }, () => {}); } catch (e) {}
+  if (!db) {
+    loaded = false;
+    try { const t = sanitize(JSON.parse(localStorage.getItem('bp-nummer') || 'null')); if (t && t.sections.length && !ui.touched) { T = t; vis.L.clear(); vis.S.clear(); } } catch (e) {}
+    return;
+  }
+  db.doc('nummers/werk').get().then(snap => {
+    if (snap.exists) { const t = sanitize(snap.data()); if (t && t.sections.length && !ui.touched) { T = t; vis.L.clear(); vis.S.clear(); } }
+    loaded = true;
+  }).catch(() => {});
+}
+function setDownloads(d) { downloads = d; }
+
+/* ---------- openen ---------- */
+function open() {
+  if (!root) build();
+  isOpen = true; root.hidden = false; resize();
+  if (!raf) { lastPt = 0; raf = requestAnimationFrame(frame); }
+}
+function close() { if (!root || rec.state === 'rec') return; stopPlay(); isOpen = false; root.hidden = true; }
+T = { v: 1, dir: 'rollend', bpm: 160, sections: [] };   // je begint met een lege sliert
+function outLevel() {
+  if (!audio.meter) return 0; const a = new Float32Array(audio.meter.fftSize); audio.meter.getFloatTimeDomainData(a);
+  let m = 0; for (const x of a) m = Math.max(m, Math.abs(x)); return m;
+}
+window.BOUWER = { open, close, feed, setDb, setDownloads, isOpen: () => isOpen, level: outLevel, _dbg: () => ({ T, cam, curCam, gal, rec, seedList, versions, saveVersion, loadVersion,
+  pos: T.sections.map(s => s.layers.map(l => { const v = vis.layer(l); return [l.type, Math.round((v.x - curCam.x) * curCam.zoom + W / 2), Math.round((v.y - curCam.y) * curCam.zoom + H * curCam.cy)]; })) }) };
+})();
