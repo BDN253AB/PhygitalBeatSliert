@@ -1590,8 +1590,8 @@ function build() {
   root.innerHTML = `<canvas id="bwCv"></canvas><div id="bwHelp" hidden><div class="in">
     <h4>Hoe het werkt</h4>
     <ul>
-      <li>Het nummer is de buis die van links naar rechts door de doorschijnende cellen (ballen) loopt. Elke cel is een stuk van het nummer; hoe breder, hoe langer. Een lang nummer loopt buiten beeld, zoals een set: de streep onderaan is de tijdlijn van het geheel: klik of sleep erop om naar die plek te springen (de lichtlijn laat zien waar je bent).</li>
-      <li>De lichte kraal die over de buis reist en de lichtzuil in de cel laten zien waar je in het nummer bent.</li>
+      <li>Het nummer is de lijn die van links naar rechts door de doorschijnende cellen (ballen) loopt. Elke cel is een stuk van het nummer; hoe breder, hoe langer. Een lang nummer loopt buiten beeld, zoals een set: de streep onderaan is de tijdlijn van het geheel: klik of sleep erop om naar die plek te springen (de lichtlijn laat zien waar je bent).</li>
+      <li>De lichte kraal die over de lijn reist en de lichtzuil in de cel laten zien waar je in het nummer bent.</li>
       <li>Om de sliert zweven vormen in een sterrenstelsel. Sleep er een op een cel: hij kleeft vast. Laat hem los naast de sliert: een nieuwe cel. Laat hem los in de ruimte: niets.</li>
       <li><b>Pak een vorm vast en rek hem uit.</b> Omhoog = groter en voller, omlaag = kleiner en zachter, naar rechts = harder en stekeliger, naar links = ronder. Laat los en hij veert terug.</li>
       <li><b>Weghalen:</b> trek een vorm hard door tot hij losscheurt en gooi hem ver boven of onder de sliert de ruimte in. Een lege cel verdwijnt vanzelf.</li>
@@ -1604,11 +1604,10 @@ function build() {
       <li>Tandwielringen = kick · geribbelde slang = bas · draadbol (hard: discobal) = hi-hats · stekelster met bliksem = klap · koraal = percussie · glazen bol = akkoorden · rooster onder de hars = textuur/drone.</li>
       <li><b>De wervelkegel = climax.</b> Die cel bouwt op (filter, ruis, roffel, de kick valt weg) en de volgende cel valt er hard in. Groter = hoger en langer, harder = ruwer.</li>
       <li>De andere zwevende vondsten zijn ritmes uit je verzameling. Hoe groter, hoe meer tikken.</li>
-      <li>Het eitje: vasthouden, dan een ritme tikken. Na een korte stilte wordt het een nieuwe vondst.</li>
     </ul>
     <h4>Spelen, bewaren, opnieuw</h4>
     <ul>
-      <li><b>Linksonder</b> (altijd in beeld): de ronde knop = spelen / pauze / verder waar je was (de groene boog laat zien hoe ver je was); het streepje met pijl ernaast = terug naar het begin. Ook: de lens aan het begin van de buis, en tik op een cel om vanaf daar te spelen.</li>
+      <li><b>Linksonder</b> (altijd in beeld): de ronde knop = spelen / pauze / verder waar je was (de groene boog laat zien hoe ver je was); het streepje met pijl ernaast = terug naar het begin. Ook: het beeldje met de gele sprieten aan het begin van de lijn, en tik op een cel om vanaf daar te spelen.</li>
       <li><b>De lichtstreep rechts</b>: het karakter van het hele nummer. Sleep het bolletje omlaag = zoet (mooie volle akkoorden, zacht, meer galm, het beeld wordt warm en wazig) of omhoog = rauw (verzadigd, korrelig, scherp, alle vormen worden stekeliger). Het midden is de standaard.</li>
       <li><b>Tik op een zwevende vorm</b>: je hoort een andere variant van dat geluid (andere toon, harder of zachter, bij koraal een ander ritme). Sleep hem dan in de sliert: die variant gaat mee.</li>
       <li><b>De vier gekleurde bolletjes onderaan</b>: tik er een om van stijl te wisselen (rollend · zwoel · techno · house); de ruimte kleurt mee vanaf dat bolletje. Het kristal aan het eind: tikken = volgende stijl, vasthouden = ander tempo (alleen gangbare bpm's).</li>
@@ -1629,7 +1628,7 @@ function build() {
     <ul>
       <li><b>Tik je een vorm aan, dan is hij 3 tellen gekozen</b> (een lichtring die afloopt). Andere vormen kun je dan niet per ongeluk raken; met twee vingers knijpen of spreiden, waar dan ook, werkt op die vorm. Tik in de lege ruimte om hem meteen los te laten.</li>
       <li>Alles met één vinger: slepen, uitrekken (omhoog = groter), tikken. <b>Twee vingers op een vorm spreiden of knijpen: die vorm groter of kleiner.</b> Twee vingers in de ruimte: zoomen. Eén vinger in de ruimte slepen: schuiven.</li>
-      <li>Vasthouden doet wat op de computer een toets doet: vorm vasthouden = opblazen, lege plek in een cel vasthouden = op slot, kristal vasthouden = tempo, druppel vasthouden = weghalen, eitje vasthouden = ritme tikken.</li>
+      <li>Vasthouden doet wat op de computer een toets doet: vorm vasthouden = opblazen, lege plek in een cel vasthouden = op slot, kristal vasthouden = tempo, druppel vasthouden = weghalen.</li>
       <li>Zet het geluid van je telefoon aan (stille modus uit), anders hoor je niets.</li>
       <li>Deze uitleg: tik 5× snel rechtsonder in de hoek en houd de laatste keer vast.</li>
     </ul>
