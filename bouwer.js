@@ -1238,6 +1238,8 @@ const ui = { touched: false, playState() {}, syncTop() {}, hint() {}, status() {
 
 // ---------- sterrenstelsel: de vormen zweven in banen rond de sliert (geen plank) ----------
 let gal = [], galBand = 120, spineSY = 300, galRot = 0;
+const GAL_SIZE = { kick: 36, spanning: 33, klap: 29, bas: 25, akkoord: 22, perc: 19, textuur: 17, tik: 13 };   // knallers groot, tikjes klein
+const START_SIZE = { kick: .68, spanning: .7, klap: .62, bas: .58 };
 const galMap = new Map();
 const trayLayers = new Map();
 function trayLayer(key, type, seed) {
@@ -1273,9 +1275,9 @@ function updateGalaxy(dt, pt) {
   for (const it of gal) {
     const held = (hoverUI && hoverUI.gal === it) || (drag && drag.src === it);
     it.hov += ((held ? 1 : 0) - it.hov) * Math.min(1, dt * 10);
-    it.ring = (it.slot % 3) / 2; it.depth = .8 + (it.slot % 2) * .25;
+    it.ring = (it.slot % 3) / 2; it.depth = .72 + ((it.slot * 7) % 5) / 4 * .55;
     if (!held) { const tgt = galRot + it.slot / gal.length * TAU; let d = ((tgt - it.th) % TAU + TAU * 1.5) % TAU - Math.PI; it.th += d * Math.min(1, dt * 1.5); }
-    const base = it.kind === 'type' ? 21 : it.kind === 'egg' ? 13 : 15 * Math.max(.95, seedLook(it.id).scale);
+    const base = it.kind === 'type' ? GAL_SIZE[it.type] : it.kind === 'egg' ? 13 : 11 + 11 * clamp((seedLook(it.id).scale - .5) / 1.2, 0, 1);
     it.r = base * it.depth * (1 + it.hov * .3);
     const Rx = W * (.26 + it.ring * .14), s = Math.sin(it.th), room = s < 0 ? top : bot;
     it.x = clamp(W / 2 + Math.cos(it.th) * Rx, it.r + 14 + SAFE.l, W - it.r - 56 - SAFE.r);
@@ -1675,7 +1677,7 @@ function insertIndex(wx) { let i = 0; for (const s of T.sections) { if (wx > vis
 function addLayerTo(sec, type, seed, from) {
   const ex = sec.layers.find(l => l.type === type);
   if (ex) { ex.size = clamp(ex.size + .15, .1, 1); if (seed) ex.seed = seed; if (from) { ex.pitch = from.pitch || 0; ex.edge = from.edge; } vis.layer(ex).pulse = 1; return ex; }
-  const l = newLayer(type, .5, from ? from.edge : .3, seed); if (from) l.pitch = from.pitch || 0; sec.layers.push(l); return l;
+  const l = newLayer(type, from && from.size ? from.size : START_SIZE[type] || .5, from ? from.edge : .3, seed); if (from) l.pitch = from.pitch || 0; sec.layers.push(l); return l;
 }
 function removeLayer(l) {
   change(() => { for (const s of T.sections) { const i = s.layers.indexOf(l); if (i >= 0) s.layers.splice(i, 1); } T.sections = T.sections.filter(s => s.layers.length); });
@@ -1784,7 +1786,7 @@ function onDown(e) {
     if (e.pointerType === 'touch' && selOn()) { selFlash(); return; }
     if (it.kind === 'egg') { drag = { kind: 'egg', src: it, id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false, hold: setTimeout(startListen, 550) }; return; }
     const tl = it.kind === 'type' ? varLayer(it.type, it.var || 0) : null;
-    const fake = tl ? { ...newLayer(it.type, .5, tl.edge, tl.seed), pitch: tl.pitch } : newLayer('perc', .5, .3, seeds.get(it.id));
+    const fake = tl ? { ...newLayer(it.type, START_SIZE[it.type] || .5, tl.edge, tl.seed), pitch: tl.pitch } : newLayer('perc', .5, .3, seeds.get(it.id));
     drag = { kind: 'new', fake, src: it, id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false, overCanvas: false, wx: 0, wy: 0 };
     return;
   }
