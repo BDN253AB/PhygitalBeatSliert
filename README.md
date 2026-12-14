@@ -13,6 +13,8 @@ Een tekstloze, phygital nummer-bouwer. Vormen zweven als een sterrenstelsel rond
 - **Uitrekken of vasthouden** maakt een vorm groter en harder; omlaag slepen of knijpen maakt hem kleiner. Weggooien in de ruimte haalt hem eruit.
 - **Vier genres** met elk een eigen wereld en lijn: downtempo (UV-paars en rood, bliksem-zigzag), reggaeton (geel en rood, parelsnoer), schranz (snoeiharde treintechno, fluorgroen en roze, laser) en drill (ijzig cyaan, lint). Wisselen speelt gewoon door.
 - **Diepte**: een sub en warm breed bed eronder voor een vol, volwassen geluid.
+- **Melodie**: een korte, hoge lijn met per genre een eigen klank (bel, pluck, acid, glijdend). In schranz wordt de climax een denderende trein.
+- **Middelste muisknop** op een bel haalt de hele bel weg.
 - **Overgangen**: schuif een cel over de vorige heen voor een kortere, punchier overgang.
 - **Zoet ↔ rauw**: de lichtstreep rechts verandert het karakter van het hele nummer.
 - **Climax bouwen** met de wervelkegel (spanning).

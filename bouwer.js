@@ -96,8 +96,12 @@ const DIR_ORDER = ['downtempo', 'reggaeton', 'schranz', 'drill'];
 // zoet = mooie volle akkoorden · rauw = clusters en halve tonen
 const SWEET = { downtempo: [0, 3, 7, 10, 14], reggaeton: [0, 3, 7, 10], schranz: [0, 3, 7, 12], drill: [0, 3, 7, 10] };
 const rawOf = () => (T && T.raw !== undefined ? T.raw : .5);
-const chordOf = D => rawOf() < .38 ? SWEET[Object.keys(DIRS).find(k => DIRS[k] === D) || 'downtempo'] : D.chord;
-DIRS.downtempo.chord = [0, 5, 10, 14]; DIRS.reggaeton.chord = [0, 3, 7, 10]; DIRS.schranz.chord = [0, 1, 7]; DIRS.drill.chord = [0, 3, 6, 13];
+const chordOf = D => rawOf() < .7 ? SWEET[Object.keys(DIRS).find(k => DIRS[k] === D) || 'downtempo'] : D.chord;
+DIRS.downtempo.mel = ['0.......2...1...', '0..2..3.4...2...', '4.3.2..04.3.2.1.']; DIRS.downtempo.scale = [0, 3, 5, 7, 10]; DIRS.downtempo.lead = 'bell';
+DIRS.downtempo.chord = [0, 5, 10, 14]; DIRS.reggaeton.mel = ['0.....2.......1.', '0..2..3.4..3..2.', '0.2.3.4.5.4.3.2.']; DIRS.reggaeton.scale = [0, 2, 3, 5, 7, 8, 10]; DIRS.reggaeton.lead = 'pluck';
+DIRS.reggaeton.chord = [0, 3, 7, 10]; DIRS.schranz.mel = ['0...0...0...0...', '0.0.1.0.0.0.3.0.', '0010300201030020']; DIRS.schranz.scale = [0, 1, 3, 7]; DIRS.schranz.lead = 'acid';
+DIRS.schranz.chord = [0, 1, 7]; DIRS.drill.mel = ['0.......5.......', '0..3..5.6...5...', '0.3.5.6.0.6.5.3.']; DIRS.drill.scale = [0, 2, 3, 5, 7, 8, 11]; DIRS.drill.lead = 'glide';
+DIRS.drill.chord = [0, 3, 6, 13];
 
 /* ================= 3. elementen ================= */
 const TYPES = {
@@ -109,9 +113,10 @@ const TYPES = {
   akkoord: { name: 'Akkoorden · sfeer', hue: 205, sat: 70, lit: 58, k: 1.2,  gain: .24 },
   textuur: { name: 'Textuur · ruis',    hue: 34,  sat: 30, lit: 52, k: 1.05, gain: .3 },
   spanning: { name: 'Spanning · climax', hue: 50, sat: 90, lit: 60, k: 1.05, gain: .7 },
+  melodie: { name: 'Melodie · hoog en kort', hue: 55, sat: 90, lit: 62, k: .8, gain: .3 },
   diepte:  { name: 'Diepte · sub en warmte', hue: 260, sat: 60, lit: 40, k: 1.15, gain: .42 },
 };
-const TYPE_ORDER = ['kick', 'bas', 'tik', 'klap', 'perc', 'akkoord', 'textuur', 'spanning', 'diepte'];
+const TYPE_ORDER = ['kick', 'bas', 'tik', 'klap', 'perc', 'akkoord', 'textuur', 'spanning', 'diepte', 'melodie'];
 const level = size => size < .38 ? 0 : size < .7 ? 1 : 2;
 
 /* Ritme-zaden uit de verzameling: een patroon (fases 0..1 + bpm) wordt een
@@ -162,10 +167,14 @@ function audio() {
   const rawSh = ac.createWaveShaper(), tone = ac.createBiquadFilter(), shelf = ac.createBiquadFilter();
   rawSh.oversample = '2x'; tone.type = 'lowpass'; tone.Q.value = .5; shelf.type = 'highshelf'; shelf.frequency.value = 2800;
   const body = ac.createBiquadFilter(), mud = ac.createBiquadFilter(), air = ac.createBiquadFilter();
-  body.type = 'lowshelf'; body.frequency.value = 95; body.gain.value = 2.5;
+  body.type = 'lowshelf'; body.frequency.value = 95; body.gain.value = 3.5;
   mud.type = 'peaking'; mud.frequency.value = 330; mud.Q.value = .9; mud.gain.value = -2.5;
   air.type = 'highshelf'; air.frequency.value = 11000; air.gain.value = 2;
   ten.connect(rawSh); rawSh.connect(tone); tone.connect(shelf); shelf.connect(body); body.connect(mud); mud.connect(air); air.connect(glue);
+  // parallelle compressie: een plat geknepen kopie eronder maakt alles dikker zonder de klappen te verliezen
+  const pc = ac.createDynamicsCompressor(), pcg = ac.createGain();
+  pc.threshold.value = -42; pc.ratio.value = 12; pc.attack.value = .004; pc.release.value = .18; pcg.gain.value = .45;
+  air.connect(pc); pc.connect(pcg); pcg.connect(glue);
   audio.rawSh = rawSh; audio.tone = tone; audio.shelf = shelf;   // spanningsfilter voor de climax
   drumBus = ac.createGain(); drumBus.connect(ten);
   duckG = ac.createGain(); musicBus = ac.createGain(); musicBus.connect(duckG); duckG.connect(ten);   // muziek pompt mee op de kick
@@ -235,6 +244,10 @@ const INST = {
     sh.curve = curve(1 + c * 7 + (k.drive || 0) * 14);   // schranz: vol in de vervorming
     g.gain.setValueAtTime(v, t); g.gain.setValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.0008, t + k.dec * (1 - c * .3));
     o.connect(sh); sh.connect(g); g.connect(B.drum); o.start(t); o.stop(t + k.dec + .05);
+    const sb = ac.createOscillator(), sbg = ac.createGain(); sb.type = 'sine';   // sub-staart: gewicht onder de klap
+    sb.frequency.setValueAtTime(k.f1 * f * 1.6, t); sb.frequency.exponentialRampToValueAtTime(k.f1 * f * .92, t + .09);
+    sbg.gain.setValueAtTime(.0001, t); sbg.gain.exponentialRampToValueAtTime(v * .55, t + .01); sbg.gain.exponentialRampToValueAtTime(.0008, t + k.dec * 1.25);
+    sb.connect(sbg); sbg.connect(B.drum); sb.start(t); sb.stop(t + k.dec * 1.3 + .05);
     noiseHit(B.drum, t, (.12 + c * .3) * v, 'highpass', 2600 + c * 2500, .012, .7);
     duck(t, .55 * Math.min(1, v + .2), 60 / bpm() * .28);
   },
@@ -297,6 +310,7 @@ const INST = {
       const o = ac.createOscillator(); o.type = 'sine';
       if (prevHz && prevHz !== hz) { o.frequency.setValueAtTime(prevHz, t); o.frequency.exponentialRampToValueAtTime(hz, t + .08); }
       else { o.frequency.setValueAtTime(hz * 1.8, t); o.frequency.exponentialRampToValueAtTime(hz, t + .04); }
+      sh.curve = curve(3.6 + c * 6);   // vetter: meer boventonen, ook hoorbaar op kleine speakers
       o.connect(sh); oscs = [o]; lp.frequency.value = 900 + c * 2500;
     } else if (style === 'rumble') {        // rommelende techno-bas
       dur = sd * 1.6;
@@ -324,8 +338,8 @@ const INST = {
       f.Q.value = 2.5; f.frequency.setValueAtTime(200 + c * 800, t); f.frequency.linearRampToValueAtTime((kind === 'dark' ? 320 : 520) + c * 1500, t + dur * .6); f.frequency.linearRampToValueAtTime(180 + c * 600, t + dur);
       g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .6); g.gain.setValueAtTime(v, t + Math.max(.7, dur - .1)); g.gain.exponentialRampToValueAtTime(.0008, t + dur + .6);
     }
-    const wow = ac.createOscillator(), wg = ac.createGain(); wow.frequency.value = .25 + Math.random() * .5; wg.gain.value = stab ? 6 : 16; wow.connect(wg); wow.start(t); wow.stop(t + dur + .7);
-    for (const n of notes) for (const det of [-17, 0, 13]) {
+    const wow = ac.createOscillator(), wg = ac.createGain(); wow.frequency.value = .25 + Math.random() * .5; wg.gain.value = (stab ? 2 : 4) + rawOf() * (stab ? 8 : 18);   // gewiebel alleen als je hem rauw zet wow.connect(wg); wow.start(t); wow.stop(t + dur + .7);
+    for (const n of notes) for (const det of [-6 - rawOf() * 14, 0, 5 + rawOf() * 11]) {
       const o = ac.createOscillator(); o.type = det === 0 ? 'square' : 'sawtooth';
       o.frequency.value = mtof(n); o.detune.value = det + (Math.random() - .5) * 8; wg.connect(o.detune); o.connect(f); o.start(t); o.stop(t + dur + .7);
     }
@@ -335,9 +349,66 @@ const INST = {
       og.gain.setValueAtTime(v * .22, t); og.gain.exponentialRampToValueAtTime(.0008, t + dur * .8);
       o.connect(og); og.connect(B.music); og.connect(B.dly); o.start(t); m.start(t); o.stop(t + dur); m.stop(t + dur);
     } else noiseHit(B.music, t, v * .14, 'bandpass', 700 + c * 1500, dur, 5);   // adem
+    if (!stab) {   // vlak: een zachte sub-octaaf eronder voor body
+      const so = ac.createOscillator(), sg = ac.createGain(); so.type = 'triangle'; so.frequency.value = mtof(notes[0] - 12);
+      sg.gain.setValueAtTime(.0001, t); sg.gain.exponentialRampToValueAtTime(v * .35, t + .6); sg.gain.setValueAtTime(v * .35, t + Math.max(.7, dur - .1)); sg.gain.exponentialRampToValueAtTime(.0008, t + dur + .6);
+      so.connect(sg); sg.connect(g); so.start(t); so.stop(t + dur + .7);
+    }
     f.connect(sh); sh.connect(g); g.connect(B.music);
     const rs = ac.createGain(); rs.gain.value = stab ? .5 : .9; g.connect(rs); rs.connect(B.rev);
     if (stab) g.connect(B.dly);
+  },
+  // melodie: korte hoge noten; per genre een eigen kleur (bel, pluck, acid, glijdend)
+  lead(B, t, n, dur, v, c, D, prevHz) {
+    const hz = mtof(n), kind = D.lead, g = ac.createGain(), f = ac.createBiquadFilter(), end = t + dur;
+    f.type = 'lowpass'; g.connect(B.music);
+    const ds = ac.createGain(); ds.gain.value = .45; g.connect(ds); ds.connect(B.dly); const rs = ac.createGain(); rs.gain.value = .35; g.connect(rs); rs.connect(B.rev);
+    const oscs = [];
+    if (kind === 'bell') {           // zachte bel (FM)
+      const o = ac.createOscillator(), m = ac.createOscillator(), mg = ac.createGain(); o.type = 'sine'; o.frequency.value = hz; m.frequency.value = hz * 3.5;
+      mg.gain.setValueAtTime(hz * (1.2 + c * 2), t); mg.gain.exponentialRampToValueAtTime(hz * .05, t + .4); m.connect(mg); mg.connect(o.frequency); o.connect(f); oscs.push(o, m);
+      f.frequency.value = 6000; dur = Math.max(dur, .5);
+    } else if (kind === 'acid') {    // snerpende acid-lijn
+      const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz; o.connect(f); oscs.push(o);
+      f.Q.value = 12 + c * 8; f.frequency.setValueAtTime(400 + c * 5000 + v * 3000, t); f.frequency.exponentialRampToValueAtTime(300, t + dur);
+    } else {                         // pluck of glijdend
+      for (const [ty, det] of [['square', -7], ['sawtooth', 7]]) {
+        const o = ac.createOscillator(); o.type = ty; o.detune.value = det;
+        if (kind === 'glide' && prevHz && prevHz !== hz) { o.frequency.setValueAtTime(prevHz, t); o.frequency.exponentialRampToValueAtTime(hz, t + .07); } else o.frequency.value = hz;
+        o.connect(f); oscs.push(o);
+      }
+      f.Q.value = 4; f.frequency.setValueAtTime(1800 + c * 5000, t); f.frequency.exponentialRampToValueAtTime(kind === 'glide' ? 1400 : 500, t + dur);
+    }
+    const sh = ac.createWaveShaper(); sh.curve = curve(1.3 + c * 3); f.connect(sh); sh.connect(g);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .005); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+    oscs.forEach(o => { o.start(t); o.stop(t + dur + .05); });
+    return hz;
+  },
+  // de trein: rail-voegen, dieselgerommel en een hoorn (alleen in schranz, als climax)
+  clack(B, t, v) {
+    noiseHit(B.drum, t, .5 * v, 'bandpass', 2600, .05, 5); noiseHit(B.drum, t + .012, .3 * v, 'bandpass', 4100, .04, 6);
+    tone(B.drum, t, 'sine', 110, 55, .09, .7 * v);
+    for (const hz of [870, 1290]) tone(B.music, t, 'square', hz, hz * .97, .05, .06 * v);
+  },
+  rumble(B, t, T1, v) {
+    const o = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(), sh = ac.createWaveShaper(), am = ac.createOscillator(), amg = ac.createGain();
+    o.type = 'sawtooth'; o2.type = 'sawtooth'; o.frequency.setValueAtTime(36, t); o.frequency.linearRampToValueAtTime(52, T1); o2.frequency.setValueAtTime(36.7, t); o2.frequency.linearRampToValueAtTime(53, T1);
+    f.type = 'lowpass'; f.frequency.setValueAtTime(140, t); f.frequency.exponentialRampToValueAtTime(900, T1); f.Q.value = 2; sh.curve = curve(6);
+    am.frequency.setValueAtTime(2, t); am.frequency.exponentialRampToValueAtTime(14, T1); amg.gain.value = .35 * v;   // wielen die steeds sneller gaan
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.55 * v, T1 - .05); g.gain.setValueAtTime(0, T1);
+    am.connect(amg); amg.connect(g.gain); o.connect(f); o2.connect(f); f.connect(sh); sh.connect(g); g.connect(B.drum);
+    const n = ac.createBufferSource(), nf = ac.createBiquadFilter(), ng = ac.createGain(); n.buffer = noiseBuf; n.loop = true; nf.type = 'lowpass'; nf.frequency.value = 400;
+    ng.gain.setValueAtTime(.0001, t); ng.gain.exponentialRampToValueAtTime(.4 * v, T1 - .05); ng.gain.setValueAtTime(0, T1); n.connect(nf); nf.connect(ng); ng.connect(B.drum);
+    [o, o2, am, n].forEach(x => { x.start(t); x.stop(T1 + .05); });
+  },
+  horn(B, t, dur, v) {
+    const f = ac.createBiquadFilter(), g = ac.createGain(), sh = ac.createWaveShaper(); f.type = 'lowpass'; f.frequency.value = 2600; f.Q.value = 1.5; sh.curve = curve(3);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.26 * v, t + .06); g.gain.setValueAtTime(.26 * v, t + dur - .08); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+    for (const hz of [277, 330, 415]) for (const d of [-8, 8]) {
+      const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(hz, t); o.frequency.setValueAtTime(hz, t + dur * .7); o.frequency.exponentialRampToValueAtTime(hz * .94, t + dur);
+      o.detune.value = d; o.connect(f); o.start(t); o.stop(t + dur + .02);
+    }
+    f.connect(sh); sh.connect(g); g.connect(B.music); const rs = ac.createGain(); rs.gain.value = .6; g.connect(rs); rs.connect(B.rev);
   },
   // diepte: een zuivere sub onder alles plus een warm, breed, langzaam ademend bed — maakt het geheel vol
   depth(B, t, n, dur, v, c) {
@@ -525,8 +596,25 @@ function scheduleSec(at, abs, t, sd, handedOver) {
           og.gain.setValueAtTime(.0001, t); og.gain.exponentialRampToValueAtTime(.13 * v, T1 - .01); og.gain.setValueAtTime(0, T1);
           o.connect(of); of.connect(og); og.connect(B.music); og.connect(B.dly); o.start(t); o.stop(T1 + .02);
         }
+        if (D === DIRS.schranz) {                            // denderende trein: rails, diesel, hoorn
+          if (at.local === 0 || abs === play.startStep) INST.rumble(B, t, t + (n - at.local) * sd, v);
+          const gap = u < .33 ? 8 : u < .66 ? 4 : 2;
+          if (s % gap === 0 || (gap > 2 && s % gap === 1)) INST.clack(B, tt, v * (.5 + u * .7));
+          const lb = n - Math.min(16, n);
+          if (at.local === lb) INST.horn(B, t, sd * 3, v);
+          if (at.local === lb + 6) INST.horn(B, t, sd * 10, v);
+        }
         if (u >= .5) { const k = u < .75 ? 4 : u < .9 ? 2 : 1; if (s % k === 0) { INST[D.snare](B, tt, v * (.2 + u * .8), c); hit(tt, .4 + u * .5); } }
         else if (s % 8 === 0) hit(tt, .3);
+        break;
+      }
+      case 'melodie': {
+        const mp = D.mel[lv], d = mp[s];
+        if (d !== '.') {
+          const sc = D.scale, k = +d + (bar % 2 === 1 && s >= 8 ? 1 : 0), n = root + 48 + sc[k % sc.length] + 12 * Math.floor(k / sc.length) + p;
+          let len = 1; while (len < 4 && mp[(s + len) % 16] === '.') len++;
+          play.prevHz['m' + L.id] = INST.lead(B, tt, n, len * sd * .85, v, c, D, play.prevHz['m' + L.id]); hit(tt, .8);
+        }
         break;
       }
       case 'diepte': {                                       // elke maat een lange sub-noot op de grondtoon, de hele maat door
@@ -627,16 +715,16 @@ const mixc = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], 
 const STYLE = {   // vier echt verschillende werelden, fel op donker
   downtempo: { spine: 'zigzag', rims: [C.uv, C.red, C.lilac, C.pink], bolt: C.red, glow: C.uv,
     bg: [[74, 0, 170], [26, 0, 70], [4, 0, 12]], neb: [C.uv, C.red, C.pink],
-    col: { kick: C.red, bas: C.lilac, tik: C.pink, klap: C.red, perc: C.uv, akkoord: C.pink, textuur: C.lilac, spanning: C.red, diepte: C.uv } },
+    col: { kick: C.red, bas: C.lilac, tik: C.pink, klap: C.red, perc: C.uv, akkoord: C.pink, textuur: C.lilac, spanning: C.red, diepte: C.uv, melodie: C.lemon } },
   reggaeton: { spine: 'beads', rims: [C.lemon, C.red, C.orange, C.lemon], bolt: C.lemon, glow: C.red,
     bg: [[150, 8, 0], [56, 2, 0], [8, 0, 0]], neb: [C.red, C.lemon, C.orange],
-    col: { kick: C.red, bas: C.lemon, tik: C.lemon, klap: C.orange, perc: C.red, akkoord: C.orange, textuur: C.lemon, spanning: C.red, diepte: C.orange } },
+    col: { kick: C.red, bas: C.lemon, tik: C.lemon, klap: C.orange, perc: C.red, akkoord: C.orange, textuur: C.lemon, spanning: C.red, diepte: C.orange, melodie: C.hot } },
   schranz: { spine: 'laser', rims: [C.lime, C.pink, C.mint, C.pink], bolt: C.pink, glow: C.lime,
     bg: [[0, 48, 14], [0, 16, 6], [0, 2, 1]], neb: [C.lime, C.pink, C.mint],
-    col: { kick: C.pink, bas: C.lime, tik: C.lime, klap: C.hot, perc: C.mint, akkoord: C.pink, textuur: C.lime, spanning: C.pink, diepte: C.mint } },   // fluorgroen met knalroze als tegenhanger
+    col: { kick: C.pink, bas: C.lime, tik: C.lime, klap: C.hot, perc: C.mint, akkoord: C.pink, textuur: C.lime, spanning: C.pink, diepte: C.mint, melodie: C.cyan } },   // fluorgroen met knalroze als tegenhanger
   drill: { spine: 'ribbon', rims: [C.cyan, C.pink, C.silver, C.cyan], bolt: C.cyan, glow: C.cyan,
     bg: [[0, 44, 92], [0, 12, 34], [0, 1, 6]], neb: [C.pink, C.cyan, C.lemon],
-    col: { kick: C.pink, bas: C.cyan, tik: C.lemon, klap: C.pink, perc: C.cyan, akkoord: C.pink, textuur: C.cyan, spanning: C.lemon, diepte: C.cobalt } },
+    col: { kick: C.pink, bas: C.cyan, tik: C.lemon, klap: C.pink, perc: C.cyan, akkoord: C.pink, textuur: C.cyan, spanning: C.lemon, diepte: C.cobalt, melodie: C.lemon } },
 };
 const LK = () => STYLE[T.dir];
 const SEED_FORMS = ['beads', 'dots', 'pyramid', 'knot', 'coil', 'lens', 'torus', 'shard', 'drop', 'stack', 'urchin'];
@@ -717,7 +805,7 @@ function thAt(x) {
   return prev ? prev[1] : 7;
 }
 // thuisplek per soort in de cel: [x t.o.v. breedte, y t.o.v. hoogte, 1 = op de buis / 0 = zwevend / 2 = onder de hars]
-const HOME = { kick: [-.42, 0, 1], akkoord: [.32, 0, 1], bas: [0, 0, 1], klap: [0, -.64, 0], tik: [.46, -.6, 0], perc: [-.22, .62, 0], textuur: [.12, -.04, 2], spanning: [-.5, -.66, 0], diepte: [-.08, .42, 0] };
+const HOME = { kick: [-.42, 0, 1], akkoord: [.32, 0, 1], bas: [0, 0, 1], klap: [0, -.64, 0], tik: [.46, -.6, 0], perc: [-.22, .62, 0], textuur: [.12, -.04, 2], spanning: [-.5, -.66, 0], diepte: [-.08, .42, 0], melodie: [.2, -.5, 0] };
 const homeOf = l => (l.type === 'perc' && l.seed) ? [.44, .6, 0] : HOME[l.type];
 const isMoving = l => drag && drag.layer === l && drag.mode === 'move' && drag.moved;
 function physics(dt, pt) {
@@ -1020,6 +1108,15 @@ function drSeed(g, r, t, p, L, lv) {
     }
   }
 }
+function drMoon(g, r, t, p, e, c) {   // melodie: een glanzende sikkel met een vonkje dat eromheen danst
+  g.save(); g.rotate(-.6 + Math.sin(t * .9) * .15);
+  const gr = g.createRadialGradient(-r * .2, -r * .2, 0, 0, 0, r * .7);
+  gr.addColorStop(0, rgba(mixc(c, W3, .6))); gr.addColorStop(.5, rgba(c)); gr.addColorStop(1, rgba(mixc(c, K3, .55)));
+  g.beginPath(); g.arc(0, 0, r * .62, 0, TAU); g.moveTo(r * .3 + r * .5, -r * .14); g.arc(r * .3, -r * .14, r * .5, 0, TAU, true);
+  g.fillStyle = gr; g.fill('evenodd'); g.restore();
+  const a = t * 2.2 + p * 3, dr = r * (.78 + p * .15);
+  g.beginPath(); g.arc(Math.cos(a) * dr, Math.sin(a) * dr * .7, r * (.1 + p * .06), 0, TAU); g.fillStyle = rgba(mixc(c, W3, .7), .9); g.fill();
+}
 function drDeep(g, r, t, p, e, c) {   // diepte: donkere glanzende kern met trage, ademende lichtringen
   for (let i = 3; i >= 1; i--) {
     const rr = r * (.55 + i * .22) * (1 + Math.sin(t * 1.3 - i) * .03 + p * .08 * (4 - i) / 3);
@@ -1049,6 +1146,7 @@ function drawElem(g, l, x, y, opt = {}) {
     case 'textuur': drGrid(g, r, t, p, e, c, lv); break;
     case 'spanning': drSpire(g, r, t, p, e, c, lv); break;
     case 'diepte': drDeep(g, r, t, p, e, c); break;
+    case 'melodie': drMoon(g, r, t, p, e, c); break;
   }
   g.restore();
 }
@@ -1290,7 +1388,7 @@ const ui = { touched: false, playState() {}, syncTop() {}, hint() {}, status() {
 
 // ---------- sterrenstelsel: de vormen zweven in banen rond de sliert (geen plank) ----------
 let gal = [], galBand = 120, spineSY = 300, galRot = 0;
-const GAL_SIZE = { kick: 58, spanning: 52, diepte: 50, klap: 46, bas: 42, akkoord: 38, perc: 34, textuur: 34, tik: 30 };   // knallers groot, tikjes klein
+const GAL_SIZE = { melodie: 34, kick: 58, spanning: 52, diepte: 50, klap: 46, bas: 42, akkoord: 38, perc: 34, textuur: 34, tik: 30 };   // knallers groot, tikjes klein
 const START_SIZE = { kick: .68, spanning: .7, klap: .62, bas: .58, diepte: .6 };
 const galMap = new Map();
 const trayLayers = new Map();
@@ -1390,12 +1488,12 @@ function fatTrack() {
     O(S(8, [['kick', .4, .25], ['bas', .45, .3], ['tik', .4, .3], ['textuur', .4, .3], ['diepte', .45, .2]]), 2),
     S(16, [['kick', .62, .4], ['bas', .62, .45], ['tik', .55, .4], ['klap', .45, .4], ['perc', .45, .35, p1], ['akkoord', .3, .25], ['diepte', .5, .25]]),
     O(S(8, [['akkoord', .75, .15], ['textuur', .7, .35], ['diepte', .65, .2], maybe(['tik', .2, .15], .6)]), 1),
-    S(8, [['spanning', .95, .7], ['akkoord', .55, .3], ['textuur', .5, .4], ['tik', .45, .4], ['bas', .35, .4]]),
-    S(16, [['kick', 1, .7], ['bas', 1, .78], ['tik', .9, .6], ['klap', .9, .65], ['perc', .8, .55, p2 || null], ['akkoord', .5, .55], ['diepte', .75, .4]]),
+    S(8, [['spanning', .95, .7], ['melodie', .3, .3], ['akkoord', .55, .3], ['textuur', .5, .4], ['tik', .45, .4], ['bas', .35, .4]]),
+    S(16, [['kick', 1, .7], ['bas', 1, .78], ['tik', .9, .6], ['klap', .9, .65], ['perc', .8, .55, p2 || null], ['akkoord', .5, .55], ['diepte', .75, .4], ['melodie', .4, .4]]),
     O(S(16, [['kick', .95, .65], ['bas', .9, .85], ['tik', .85, .7], ['klap', .8, .7], ['perc', .7, .6, p1], ['textuur', .45, .55], ['diepte', .7, .45]]), 2),
     S(4, [['textuur', .7, .5], ['akkoord', .6, .2], ['diepte', .6, .2]]),
     S(4, [['spanning', 1, .9], ['klap', .7, .8], ['tik', .7, .7], ['bas', .5, .6]]),
-    S(16, [['kick', 1, .8], ['bas', 1, .9], ['tik', 1, .75], ['klap', 1, .8], ['perc', .9, .7, p2 || p1], ['akkoord', .6, .7], ['diepte', .85, .5]]),
+    S(16, [['kick', 1, .8], ['bas', 1, .9], ['tik', 1, .75], ['klap', 1, .8], ['perc', .9, .7, p2 || p1], ['akkoord', .6, .7], ['diepte', .85, .5], ['melodie', .75, .6]]),
     O(S(8, [['textuur', .6, .3], ['akkoord', .4, .15], ['diepte', .5, .15], ['tik', .25, .2]]), 2),
   ];
 }
@@ -1650,6 +1748,8 @@ function build() {
     <ul>
       <li><b>Linksonder</b> (altijd in beeld): de ronde knop = spelen / pauze / verder waar je was (de groene boog laat zien hoe ver je was); het streepje met pijl ernaast = terug naar het begin. Ook het beeldje met de gele sprieten aan het begin van de lijn is een speel/pauze-knop, en met de tijdlijn onderaan spring je naar een plek. Tikken op cellen en vormen start niets: dat werkt alleen op de vormen zelf (een tik = even horen).</li>
       <li><b>De lichtstreep rechts</b>: het karakter van het hele nummer. Sleep het bolletje omlaag = zoet (mooie volle akkoorden, zacht, meer galm, het beeld wordt warm en wazig) of omhoog = rauw (verzadigd, korrelig, scherp, alle vormen worden stekeliger). Het midden is de standaard.</li>
+      <li><b>Middelste muisknop</b> op een bel haalt de hele bel weg (ongedaan maken kan).</li>
+      <li><b>Melodie</b> (de glanzende sikkel met het vonkje): een korte, hoge melodielijn. Elk genre zijn eigen klank; groter = drukkere lijn.</li>
       <li><b>Diepte</b> (de donkere kern met lichtringen): een zuivere sub en een warm, breed bed eronder. Maakt het geheel voller en volwassener.</li>
       <li><b>Overgangen</b>: sleep een cel over de vorige heen. Hoe verder over elkaar, hoe korter en punchier de overgang; ze klinken dan samen en de nieuwe neemt het over.</li>
       <li><b>Tik op een zwevende vorm</b>: je hoort een andere variant van dat geluid (andere toon, harder of zachter, bij koraal een ander ritme). Sleep hem dan in de sliert: die variant gaat mee.</li>
@@ -1765,7 +1865,7 @@ function preview(l) {
   const b = newPlayBus(), D = DIR(), t = ac.currentTime + .02, v = (.35 + .65 * l.size) * TYPES[l.type].gain, c = clamp(l.edge + (rawOf() - .5) * .7, 0, 1), p = l.pitch || 0, r0 = D.root;
   ({ kick: () => INST.kick(b, t, v, c, p, D), klap: () => INST[D.snare](b, t, v, c), tik: () => INST.hat(b, t, v, c, false, D),
      bas: () => INST.bass(b, t, r0 + p, v, c, D, stepDur() * 2, false, 0), perc: () => INST.perc(b, t, v, c, p, D.perc),
-     akkoord: () => INST.chord(b, t, chordOf(D).map(x => r0 + 36 + x + p), .5, v * .5, c, 'stab'), textuur: () => INST.bed(b, t, 1, v, c, D, false), spanning: () => INST.impact(b, t, v), diepte: () => INST.depth(b, t, r0 + p - (r0 > 33 ? 12 : 0), 1.2, v, c) })[l.type]();
+     akkoord: () => INST.chord(b, t, chordOf(D).map(x => r0 + 36 + x + p), .5, v * .5, c, 'stab'), textuur: () => INST.bed(b, t, 1, v, c, D, false), spanning: () => INST.impact(b, t, v), melodie: () => INST.lead(b, t, r0 + 48 + p, .3, v, c, D, 0), diepte: () => INST.depth(b, t, r0 + p - (r0 > 33 ? 12 : 0), 1.2, v, c) })[l.type]();
   pulse(l, t, .8); setTimeout(() => b.kill(), 1800);
 }
 
@@ -1838,7 +1938,13 @@ function onDown(e) {
   }
   if (sx > W - 90 && sy > H - 90) { cornerDown(); return; }
   if (listen.on) { e.preventDefault(); tapIn(); return; }
-  if (e.button === 1) { e.preventDefault(); if (rec.state !== 'rec') stopPlay(); return; }
+  if (e.button === 1) {   // middelste knop: op een bel = hele bel weg (terug te halen met ongedaan maken), elders = stop
+    e.preventDefault(); if (rec.state === 'rec') return;
+    const h = pick(sx, sy), sec = h && (h.sec || (h.layer && T.sections.find(x => x.layers.includes(h.layer))));
+    if (sec && !locked(sec)) { change(() => { T.sections = T.sections.filter(x => x !== sec); }); blip((b, t) => INST.impact(b, t, .5)); }
+    else if (!sec) stopPlay();
+    return;
+  }
   const u = pickUI(sx, sy);
   if (u && u.rec) { if (e.button === 0) recClick(); return; }
   if (rec.state === 'rec') return;
