@@ -1038,19 +1038,11 @@ function drawSpine(g, x0, x1, t, z) {
     glowLine(() => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); }, [255, 255, 255], 1 / z, 6);
   }
 }
-function drawHead(g, hx, hy, now, z) {   // kopje: een liggend totem-beeldje dat met de lijn meeloopt (roze schijf, blok, bontkraag, glimbol, gele zigzag-sprieten)
-  const r = 40, beat = 60 / T.bpm, ph = ((now % beat) + beat) % beat / beat, pul = Math.pow(1 - ph, 3) * (play ? 1 : .25);
+function drawHead(g, hx, hy, now, z) {   // kopje: bontkraag, glimbol en gele zigzag-sprieten, liggend met de lijn mee
+  const r = 28, beat = 60 / T.bpm, ph = ((now % beat) + beat) % beat / beat, pul = Math.pow(1 - ph, 3) * (play ? 1 : .25);
   const DARK = [58, 26, 26], PINK = [255, 40, 110], YEL = [255, 236, 0];
   g.save(); g.translate(hx, hy); g.rotate(-Math.PI / 2);   // 'omhoog' wijst nu naar links, weg van de sliert
-  const x = 0, y = r * .62;
-  // roze schijf
-  const dy = y - r * .62, pg = g.createLinearGradient(0, dy - r * .2, 0, dy + r * .2); pg.addColorStop(0, rgba(mixc(PINK, W3, .35))); pg.addColorStop(1, rgba(mixc(PINK, K3, .25)));
-  g.beginPath(); g.ellipse(x, dy + r * .06, r * 1.08, r * .18, 0, 0, TAU); g.fillStyle = rgba(mixc(PINK, K3, .35)); g.fill();
-  g.beginPath(); g.ellipse(x, dy, r * 1.08, r * .16, 0, 0, TAU); g.fillStyle = pg; g.fill();
-  // stokje en blok
-  const dg = (x0, y0, w, h) => { const lg = g.createLinearGradient(x0, 0, x0 + w, 0); lg.addColorStop(0, rgba(mixc(DARK, W3, .18))); lg.addColorStop(1, rgba(mixc(DARK, K3, .4))); return lg; };
-  g.fillStyle = dg(x - r * .1, 0, r * .2); g.fillRect(x - r * .1, y - r * 1.05, r * .2, r * .45);
-  g.beginPath(); g.roundRect(x - r * .3, y - r * 1.42, r * .6, r * .42, r * .08); g.fillStyle = dg(x - r * .3, 0, r * .6); g.fill();
+  const x = 0, y = r * 1.5;   // de lijn begint direct na de bontkraag
   // roze bontkraag
   g.save(); g.lineCap = 'round';
   for (let i = 0; i < 34; i++) { const q = Math.PI * (.05 + .9 * i / 33), w = Math.sin(now * 3 + i * 1.7) * .12, L = r * (.28 + ((i * 13) % 7) / 7 * .16) * (1 + pul * .25);
@@ -1067,7 +1059,7 @@ function drawHead(g, hx, hy, now, z) {   // kopje: een liggend totem-beeldje dat
   // drie gele zigzag-sprieten, die op de tel oplichten
   g.save(); g.lineCap = 'round'; g.lineJoin = 'round'; g.shadowColor = rgba(YEL); g.shadowBlur = 4 + pul * 18;
   for (const [ang, amp] of [[-.42, 1], [.02, .25], [.4, 1]]) {
-    const L = r * 2.3 * (1 + pul * .08), n = 14, ux = Math.sin(ang), uy = -Math.cos(ang), nx = -uy, ny = ux, bx = x + ux * R * .7, by = cy + uy * R * .7;
+    const L = r * 2.3 * clamp(.4 + T.sections.length * .1, .45, 1) * (1 + pul * .08), n = Math.round(14 * clamp(.4 + T.sections.length * .1, .45, 1)), ux = Math.sin(ang), uy = -Math.cos(ang), nx = -uy, ny = ux, bx = x + ux * R * .7, by = cy + uy * R * .7;
     g.beginPath(); g.moveTo(bx, by);
     for (let i = 1; i <= n; i++) { const d = L * i / n, o = (i % 2 ? 1 : -1) * r * .07 * amp; g.lineTo(bx + ux * d + nx * o, by + uy * d + ny * o); }
     g.strokeStyle = rgba(YEL); g.lineWidth = 2.6 / z; g.stroke(); }
@@ -1230,11 +1222,11 @@ function draw(g, W, H, cam, now, pt, lowFx, sc, withUI) {
 const cam = { uz: 1, pan: null, py: 0, sx: null };
 let frameDt = 0;
 function camFor(W, H, now, forExport) {
-  const cy = .5, span = layoutW + 380, fitW = W * .9 / Math.max(span, 260), fillH = H * (forExport ? .52 : .44) / (Math.max(70, maxRy) * 2.2);
+  const cy = .5, span = layoutW + 300, fitW = W * .9 / Math.max(span, 260), fillH = H * (forExport ? .52 : .44) / (Math.max(70, maxRy) * 2.2);
   const base = Math.min(fillH, Math.max(fitW, fillH * .8), T.sections.length < 3 ? fitW : Infinity), zoom = base * (forExport ? 1 : cam.uz);
-  const lo = headX() - 240 + W * .4 / zoom, hi = tailX() + 70 - W * .4 / zoom, fits = lo >= hi;
+  const lo = headX() - 160 + W * .4 / zoom, hi = tailX() + 70 - W * .4 / zoom, fits = lo >= hi;
   const pp = playPos(now);
-  let x = (headX() - 170 + tailX()) / 2, y = 0;   // ruimte links voor het totem-kopje
+  let x = (headX() - 100 + tailX()) / 2, y = 0;   // ruimte links voor het totem-kopje
   if (!fits) x = pp ? clamp(phX(pp), lo, hi) : hi;
   if (forExport) return { x, y, zoom, base, cy, fits };
   const handPan = drag && (drag.kind === 'pan' || drag.kind === 'strip' || drag.kind === 'pinch');
@@ -1708,7 +1700,7 @@ function hitL(l, s, p) {
 const PICK_ORDER = [l => l.type !== 'bas' && l.type !== 'textuur', l => l.type === 'bas', l => l.type === 'textuur'];
 function pick(sx, sy, skip) {
   const p = toWorld(sx, sy);
-  { const hx = headX(), hy = spineY(hx, lastPt); if (Math.abs(p.y - hy) < 60 && p.x < hx + 30 && p.x > hx - 210) return { head: true, p }; }
+  { const hx = headX(), hy = spineY(hx, lastPt); if (Math.abs(p.y - hy) < 45 && p.x < hx + 20 && p.x > hx - 130) return { head: true, p }; }
   if (p.x > tailX() - 10 && p.x < tailX() + 62 && Math.abs(p.y) < 46) return { tail: true, p };
   for (const f of PICK_ORDER) for (let i = T.sections.length - 1; i >= 0; i--) {
     const s = T.sections[i];
