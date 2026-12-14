@@ -1386,6 +1386,20 @@ function removeVersion(v) {
   versions = versions.filter(x => x !== v); try { localStorage.setItem('bp-versies', JSON.stringify(versions)); } catch (e) {}
 }
 // ---------- overzicht van het hele nummer onderaan, alleen als het buiten beeld loopt ----------
+function stepAtX(wx) {          // wereld-x op de sliert → stap in het nummer
+  let acc = 0;
+  for (let i = 0; i < T.sections.length; i++) {
+    const s = T.sections[i], v = vis.sec(s), n = secSteps(s);
+    if (wx < v.x + v.rx || i === T.sections.length - 1) { const f = clamp((wx - (v.x - v.rx)) / (v.rx * 2), 0, .999); return acc + Math.floor(f * n); }
+    acc += n;
+  }
+  return 0;
+}
+function seekTo(wx) {             // tijdlijn: naar die plek springen
+  const st = stepAtX(wx);
+  if (play) startPlay(0, null, st); else pausedAt = st;
+  cam.pan = wx; cam.py = 0;
+}
 function stripGeom() { const w = Math.min(W * .46, 520); return { x0: (W - w) / 2, w, y: BOTY() - 70 }; }
 const stripMap = (wx, sg) => sg.x0 + clamp((wx - headX()) / (tailX() - headX() || 1), 0, 1) * sg.w;
 const stripUnmap = (sx, sg) => headX() + clamp((sx - sg.x0) / sg.w, 0, 1) * (tailX() - headX());
@@ -1562,7 +1576,7 @@ function build() {
   root.innerHTML = `<canvas id="bwCv"></canvas><div id="bwHelp" hidden><div class="in">
     <h4>Hoe het werkt</h4>
     <ul>
-      <li>Het nummer is de buis die van links naar rechts door de doorschijnende cellen (ballen) loopt. Elke cel is een stuk van het nummer; hoe breder, hoe langer. Een lang nummer loopt buiten beeld, zoals een set: de streep onderaan toont het geheel (klik of sleep erop om te kijken).</li>
+      <li>Het nummer is de buis die van links naar rechts door de doorschijnende cellen (ballen) loopt. Elke cel is een stuk van het nummer; hoe breder, hoe langer. Een lang nummer loopt buiten beeld, zoals een set: de streep onderaan is de tijdlijn van het geheel: klik of sleep erop om naar die plek te springen (de lichtlijn laat zien waar je bent).</li>
       <li>De lichte kraal die over de buis reist en de lichtzuil in de cel laten zien waar je in het nummer bent.</li>
       <li>Om de sliert zweven vormen in een sterrenstelsel. Sleep er een op een cel: hij kleeft vast. Laat hem los naast de sliert: een nieuwe cel. Laat hem los in de ruimte: niets.</li>
       <li><b>Pak een vorm vast en rek hem uit.</b> Omhoog = groter en voller, omlaag = kleiner en zachter, naar rechts = harder en stekeliger, naar links = ronder. Laat los en hij veert terug.</li>
@@ -1913,7 +1927,8 @@ function onUp(e) {
   if (sel && d.layer === sel.layer) sel.until = performance.now() + SEL_MS;
   if (d.kind === 'raw') { afterChange(); return; }
   if (d.kind === 'grow') { l2ring(d.layer); afterChange(); return; }
-  if (d.kind === 'egg' || d.kind === 'strip' || d.done) return;
+  if (d.kind === 'strip') { seekTo(stripUnmap(sxy(e)[0], stripGeom())); return; }
+  if (d.kind === 'egg' || d.done) return;
   if (d.kind === 'tail') { if (!d.moved) cycleDir(); return; }
   if (d.kind === 'ver') { if (!d.moved) loadVersion(d.v); return; }
   if (d.kind === 'locked' && d.moved) return;
