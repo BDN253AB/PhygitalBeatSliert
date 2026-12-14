@@ -94,6 +94,10 @@ const DIRS = {
 };
 const DIR_ORDER = ['rollend', 'zwoel', 'techno', 'house'];
 // akkoorden: bewust niet zoet — clusters, kwarten en halve tonen
+const SWEET = { rollend: [0, 3, 7, 10, 14], zwoel: [0, 3, 7, 10, 17], techno: [0, 3, 7, 12], house: [0, 4, 7, 11, 14] };
+const rawOf = () => (T && T.raw !== undefined ? T.raw : .5);
+// zoet (links/onder) = mooie volle akkoorden · rauw = clusters en halve tonen
+const chordOf = D => rawOf() < .38 ? SWEET[Object.keys(DIRS).find(k => DIRS[k] === D) || 'rollend'] : D.chord;
 DIRS.rollend.chord = [0, 1, 7, 12]; DIRS.zwoel.chord = [0, 3, 6, 13]; DIRS.techno.chord = [0, 7, 13]; DIRS.house.chord = [0, 5, 10, 15];
 
 /* ================= 3. elementen ================= */
@@ -153,13 +157,18 @@ function audio() {
   out = ac.createGain();
   glue.connect(lim); lim.connect(trim); trim.connect(clip); clip.connect(out); out.connect(ac.destination);
   audio.meter = ac.createAnalyser(); audio.meter.fftSize = 2048; out.connect(audio.meter);   // uitgangsniveau (ook handig om te testen)
-  const ten = ac.createBiquadFilter(); ten.type = 'highpass'; ten.frequency.value = 10; ten.Q.value = .9; ten.connect(glue); audio.ten = ten;   // spanningsfilter voor de climax
+  const ten = ac.createBiquadFilter(); ten.type = 'highpass'; ten.frequency.value = 10; ten.Q.value = .9; audio.ten = ten;
+  // karakter van het geheel: zoet ↔ rauw (verzadiging, korrel, toon)
+  const rawSh = ac.createWaveShaper(), tone = ac.createBiquadFilter(), shelf = ac.createBiquadFilter();
+  rawSh.oversample = '2x'; tone.type = 'lowpass'; tone.Q.value = .5; shelf.type = 'highshelf'; shelf.frequency.value = 2800;
+  ten.connect(rawSh); rawSh.connect(tone); tone.connect(shelf); shelf.connect(glue);
+  audio.rawSh = rawSh; audio.tone = tone; audio.shelf = shelf;   // spanningsfilter voor de climax
   drumBus = ac.createGain(); drumBus.connect(ten);
   duckG = ac.createGain(); musicBus = ac.createGain(); musicBus.connect(duckG); duckG.connect(ten);   // muziek pompt mee op de kick
   // galm: zelfgemaakte impulsrespons
   const conv = ac.createConvolver(), len = ac.sampleRate * 2.6, ir = ac.createBuffer(2, len, ac.sampleRate);
   for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
-  conv.buffer = ir; revIn = ac.createGain(); const revOut = ac.createGain(); revOut.gain.value = .32;
+  conv.buffer = ir; revIn = ac.createGain(); const revOut = ac.createGain(); revOut.gain.value = .32; audio.revOut = revOut;
   const revHp = ac.createBiquadFilter(); revHp.type = 'highpass'; revHp.frequency.value = 220;
   const revLp = ac.createBiquadFilter(); revLp.type = 'lowpass'; revLp.frequency.value = 3000;
   revIn.connect(revHp); revHp.connect(conv); conv.connect(revLp); revLp.connect(revOut); revOut.connect(glue);
@@ -170,8 +179,21 @@ function audio() {
   audio.dl = dl;
   noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
   const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  applyRaw(true);
   setInterval(tick, 25);
   return ac;
+}
+let rawApplied = -1;
+function applyRaw(force) {
+  if (!ac || !audio.rawSh) return;
+  const r = rawOf(); if (!force && Math.abs(r - rawApplied) < .01) return; rawApplied = r;
+  const n = 2048, c = new Float32Array(n), drive = .7 + r * r * 9, steps = r > .6 ? Math.round(lerp(48, 7, (r - .6) / .4)) : 0, k = Math.tanh(drive);
+  for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; let y = Math.tanh(drive * x) / k; if (steps) y = Math.round(y * steps) / steps; c[i] = y * (1 - r * .45); }
+  audio.rawSh.curve = c;
+  const t = ac.currentTime;
+  audio.tone.frequency.setTargetAtTime(r < .5 ? lerp(4200, 17000, r * 2) : 18000, t, .05);
+  audio.shelf.gain.setTargetAtTime(r < .5 ? lerp(-5, 0, r * 2) : (r - .5) * 14, t, .05);
+  audio.revOut.gain.setTargetAtTime(.32 + (.5 - r) * .36, t, .1);
 }
 // per afspeelbeurt een eigen poort, zodat stoppen meteen stil is (ook wat al ingepland stond)
 function newPlayBus() {
@@ -419,7 +441,7 @@ function scheduleStep(abs, t, sd) {
   if (at.local === 0 && at.i > 0 && has(T.sections[at.i - 1], 'spanning')) { INST.drop(B, t, T.sections[at.i - 1].layers.find(l => l.type === 'spanning').size); flashAt = t; }
   // textuur-bed: start aan het begin van de cel, of meteen als je midden in de cel begint te spelen
   for (const L of sec.layers) {
-    const c = L.edge, v = (.35 + .65 * L.size) * TYPES[L.type].gain, p = L.pitch || 0, lv = level(L.size);
+    const c = clamp(L.edge + (rawOf() - .5) * .7, 0, 1), v = (.35 + .65 * L.size) * TYPES[L.type].gain, p = L.pitch || 0, lv = level(L.size);
     const pat = D.pat[L.type], ch = pat ? pat[lv][s] : '.';
     const hit = (time, vel) => { pulse(L, time, vel); };
     switch (L.type) {
@@ -458,7 +480,7 @@ function scheduleStep(abs, t, sd) {
         } else if (ch !== '.') { INST.perc(B, tt, v, c, p, ch); hit(tt, .7); }
         break;
       case 'akkoord': {
-        const notes = D.chord.map(x => root + 24 + x + p);
+        const notes = chordOf(D).map(x => root + 24 + x + p);
         if (ch === 'p' && s === 0) { INST.chord(B, tt, notes, sd * 16, v * .55, c, D.pad === 'stab' ? 'pad' : D.pad); hit(tt, .5); }
         else if (ch === 's') { INST.chord(B, tt, notes.map(x => x + 12), sd * 1.6, v * .5, c, 'stab'); hit(tt, .8); }
         break;
@@ -526,7 +548,7 @@ function starter() {
 function sanitize(d) {
   if (!d || !Array.isArray(d.sections)) return null;
   const dir = DIRS[d.dir] ? d.dir : 'rollend';
-  const t = { v: 1, dir, bpm: DIRS[dir].bpms.includes(d.bpm) ? d.bpm : DIRS[dir].bpm, sections: [] };
+  const t = { v: 1, dir, bpm: DIRS[dir].bpms.includes(d.bpm) ? d.bpm : DIRS[dir].bpm, raw: d.raw === undefined ? .5 : clamp(+d.raw || 0, 0, 1), sections: [] };
   for (const s of d.sections.slice(0, 64)) {
     if (!s || !Array.isArray(s.layers)) continue;
     const bars = [2, 4, 8, 16].includes(s.bars) ? s.bars : 8;
@@ -964,7 +986,7 @@ function drSeed(g, r, t, p, L, lv) {
 function drawElem(g, l, x, y, opt = {}) {
   const lv = vis.layer(l);
   const r = (opt.r || radius(l)) * (.3 + .7 * (1 - Math.pow(1 - lv.spawn, 3))) * (1 + lv.pulse * .12);
-  const c = opt.col || colOf(l), t = lv.tt, p = lv.pulse, e = l.edge;
+  const c = opt.col || colOf(l), t = lv.tt, p = lv.pulse, e = clamp(l.edge + (rawOf() - .5) * .7, 0, 1);
   const d = Math.hypot(lv.stx, lv.sty);
   g.save(); g.translate(x + lv.stx * .45, y + lv.sty * .45);
   if (d > .5) { const a = Math.atan2(lv.sty, lv.stx), s = 1 + Math.min(1.9, d / (r * 1.8)); g.rotate(a); g.scale(s, 1 / Math.sqrt(s)); g.rotate(-a); }
@@ -1169,7 +1191,8 @@ function draw(g, W, H, cam, now, pt, lowFx, sc, withUI) {
   if (fl) { g.globalCompositeOperation = 'lighter'; g.fillStyle = rgba(mixc(LK().glow, W3, .4), fl * .6); g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
   const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .3, W / 2, H / 2, Math.hypot(W, H) * .62);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.6)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
-  if (!lowFx) { g.globalCompositeOperation = 'overlay'; g.globalAlpha = .4; g.fillStyle = grain(g); g.fillRect(0, 0, W, H); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+  { const r = rawOf(); if (r < .45) { g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,150,190,${(.45 - r) * .22})`; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; } }
+  if (!lowFx) { g.globalCompositeOperation = 'overlay'; g.globalAlpha = .2 + rawOf() * .55; g.fillStyle = grain(g); g.fillRect(0, 0, W, H); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
   if (withUI) drawUI(g, W, H, pt, now);
 }
 
@@ -1246,7 +1269,7 @@ function localVersions() { try { const a = JSON.parse(localStorage.getItem('bp-v
 function saveVersion() {
   const v = { t: JSON.stringify(T), dir: T.dir, createdAt: Date.now() };
   verFx = performance.now() / 1000;
-  blip((b, t) => { INST.chord(b, t, DIR().chord.map(x => DIR().root + 36 + x), .7, .22, .3, 'stab'); INST.rim(b, t, .6); });
+  blip((b, t) => { INST.chord(b, t, chordOf(DIR()).map(x => DIR().root + 36 + x), .7, .22, .3, 'stab'); INST.rim(b, t, .6); });
   if (db) { db.collection('versies').add(v).catch(() => {}); return; }
   const list = localVersions(); list.unshift({ id: nid('v'), ...v }); try { localStorage.setItem('bp-versies', JSON.stringify(list.slice(0, 30))); } catch (e) {}
   versions = list.slice(0, 30);
@@ -1289,6 +1312,8 @@ function togglePause() {
 }
 function restartPlay() { if (rec.state === 'rec') return; pausedAt = null; cam.pan = null; startPlay(0); }
 const ppPos = () => [42, H - 36], rsPos = () => [92, H - 36];
+const rawGeom = () => ({ x: W - 26, y0: H * .36, y1: H * .64 });   // boven = rauw, onder = zoet
+function setRawFromY(sy) { const g = rawGeom(); T.raw = Math.round(clamp((g.y1 - sy) / (g.y1 - g.y0), 0, 1) * 100) / 100; applyRaw(); }
 function loadFat() {
   fatSeen = true; try { localStorage.setItem('bp-meteoor', '1'); } catch (e) {}
   if (T.sections.length) saveVersion();
@@ -1423,6 +1448,18 @@ function drawUI(g, W, H, pt, now) {
     g.beginPath(); g.roundRect(va - 3, sg.y - 10, vb - va + 6, 20, 10); g.fillStyle = `rgba(255,255,255,${.06 + hv * .06})`; g.fill(); g.lineWidth = 1; g.strokeStyle = `rgba(255,255,255,${.35 + hv * .3})`; g.stroke();
     const pp = playPos(now); if (pp) { const x = stripMap(phX(pp), sg); ball(g, x, sg.y, 3.5, [120, 200, 255]); }
   }
+  { // zoet ↔ rauw: lichtstreep met een vorm die van rond naar stekelig verandert
+    const rg = rawGeom(), r = rawOf(), y = lerp(rg.y1, rg.y0, r), hv = (hoverUI && hoverUI.raw) || (drag && drag.kind === 'raw') ? 1 : 0;
+    const lg = g.createLinearGradient(0, rg.y0, 0, rg.y1); lg.addColorStop(0, `rgba(255,90,60,${.5 + hv * .3})`); lg.addColorStop(1, `rgba(255,170,210,${.5 + hv * .3})`);
+    g.beginPath(); g.roundRect(rg.x - 2, rg.y0, 4, rg.y1 - rg.y0, 2); g.fillStyle = lg; g.fill();
+    g.beginPath(); g.arc(rg.x, rg.y1 + 10, 3.5, 0, TAU); g.fillStyle = 'rgba(255,190,220,.8)'; g.fill();              // zoet: rond
+    g.beginPath(); for (let i = 0; i < 10; i++) { const q = i / 10 * TAU, rr = i % 2 ? 2 : 6; g.lineTo(rg.x + Math.cos(q) * rr, rg.y0 - 10 + Math.sin(q) * rr); } g.closePath(); g.fillStyle = 'rgba(255,110,70,.85)'; g.fill();   // rauw: stekelig
+    const R = 11 * (1 + hv * .2), col = mixc([255, 170, 210], [255, 80, 50], r), n = 14, sp = r * r * .9;
+    const gr = g.createRadialGradient(rg.x, y, 0, rg.x, y, R * 2.6); gr.addColorStop(0, rgba(col, .35 + hv * .25)); gr.addColorStop(1, rgba(col, 0));
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(rg.x, y, R * 2.6, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over';
+    g.beginPath(); for (let i = 0; i <= n * 2; i++) { const q = i / (n * 2) * TAU + pt * (.3 + r), rr = R * (i % 2 ? 1 - sp * .55 : 1 + sp * .5) * (1 + (r > .6 ? (Math.random() - .5) * .12 * r : 0)); i ? g.lineTo(rg.x + Math.cos(q) * rr, y + Math.sin(q) * rr) : g.moveTo(rg.x + Math.cos(q) * rr, y + Math.sin(q) * rr); }
+    g.closePath(); const bg2 = g.createRadialGradient(rg.x - R * .3, y - R * .35, 0, rg.x, y, R * 1.3); bg2.addColorStop(0, rgba(mixc(col, W3, .7))); bg2.addColorStop(.5, rgba(col)); bg2.addColorStop(1, rgba(mixc(col, K3, .5))); g.fillStyle = bg2; g.fill();
+  }
   for (const d of dirDots()) {   // stijlbolletjes
     const st = STYLE[d.k], cur = d.k === T.dir, hv = hoverUI && hoverUI.dir && hoverUI.dir.k === d.k ? 1 : 0, r = (cur ? 10 : 7) * (1 + hv * .2);
     const gr = g.createRadialGradient(d.x, d.y, 0, d.x, d.y, r * 2.4); gr.addColorStop(0, rgba(st.glow, cur ? .35 : .12 + hv * .2)); gr.addColorStop(1, rgba(st.glow, 0));
@@ -1454,6 +1491,7 @@ function pickUI(sx, sy) {
   const [fx, fy] = fatPos(); if (Math.hypot(sx - fx, sy - fy) < 26) return { fat: true };
   { const [a, b] = ppPos(); if (Math.hypot(sx - a, sy - b) < 26) return { pp: true }; }
   for (const d of dirDots()) if (Math.hypot(sx - d.x, sy - d.y) < 14) return { dir: d };
+  { const rg = rawGeom(); if (Math.abs(sx - rg.x) < 22 && sy > rg.y0 - 18 && sy < rg.y1 + 18) return { raw: true }; }
   { const [a, b] = rsPos(); if (Math.hypot(sx - a, sy - b) < 20) return { rs: true }; }
   for (const c of verGeom()) if (Math.abs(sx - c.x) < c.rx + 3 && Math.abs(sy - c.y) < c.ry + 5) return { ver: c.v };
   if (!curCam.fits && T.sections.length) { const sg = stripGeom(); if (Math.abs(sy - sg.y) < 14 && sx > sg.x0 - 10 && sx < sg.x0 + sg.w + 10) return { strip: true }; }
@@ -1484,6 +1522,7 @@ function build() {
     <h4>Spelen, bewaren, opnieuw</h4>
     <ul>
       <li><b>Linksonder</b> (altijd in beeld): de ronde knop = spelen / pauze / verder waar je was (de groene boog laat zien hoe ver je was); het streepje met pijl ernaast = terug naar het begin. Ook: de lens aan het begin van de buis, en tik op een cel om vanaf daar te spelen.</li>
+      <li><b>De lichtstreep rechts</b>: het karakter van het hele nummer. Sleep het bolletje omlaag = zoet (mooie volle akkoorden, zacht, meer galm, het beeld wordt warm en wazig) of omhoog = rauw (verzadigd, korrelig, scherp, alle vormen worden stekeliger). Het midden is de standaard.</li>
       <li><b>De vier gekleurde bolletjes onderaan</b>: tik er een om van stijl te wisselen (rollend · zwoel · techno · house); de ruimte kleurt mee vanaf dat bolletje. Het kristal aan het eind: tikken = volgende stijl, vasthouden = ander tempo (alleen gangbare bpm's).</li>
       <li>Het flesje linksboven: deze stand bewaren. Ernaast verschijnen druppels: tik er een om die versie terug te halen; vasthouden haalt de druppel weg.</li>
       <li>Je begint met een lege sliert. Het ronde pijltje helemaal linksboven: opnieuw leeg beginnen. Je huidige nummer wordt eerst automatisch als druppel bewaard.</li>
@@ -1578,10 +1617,10 @@ function removeLayer(l) {
 }
 function preview(l) {
   if (play || !ac) return;
-  const b = newPlayBus(), D = DIR(), t = ac.currentTime + .02, v = (.35 + .65 * l.size) * TYPES[l.type].gain, c = l.edge, p = l.pitch || 0, r0 = D.root;
+  const b = newPlayBus(), D = DIR(), t = ac.currentTime + .02, v = (.35 + .65 * l.size) * TYPES[l.type].gain, c = clamp(l.edge + (rawOf() - .5) * .7, 0, 1), p = l.pitch || 0, r0 = D.root;
   ({ kick: () => INST.kick(b, t, v, c, p, D), klap: () => INST[D.snare](b, t, v, c), tik: () => INST.hat(b, t, v, c, false, D),
      bas: () => INST.bass(b, t, r0 + p, v, c, D, stepDur() * 2, false, 0), perc: () => INST.perc(b, t, v, c, p, D.perc),
-     akkoord: () => INST.chord(b, t, D.chord.map(x => r0 + 36 + x + p), .5, v * .5, c, 'stab'), textuur: () => INST.bed(b, t, 1, v, c, D, false), spanning: () => INST.impact(b, t, v) })[l.type]();
+     akkoord: () => INST.chord(b, t, chordOf(D).map(x => r0 + 36 + x + p), .5, v * .5, c, 'stab'), textuur: () => INST.bed(b, t, 1, v, c, D, false), spanning: () => INST.impact(b, t, v) })[l.type]();
   pulse(l, t, .8); setTimeout(() => b.kill(), 1800);
 }
 
@@ -1650,6 +1689,7 @@ function onDown(e) {
     if (u.fat) { loadFat(); return; }
     if (u.pp) { togglePause(); return; }
     if (u.dir) { setDir(u.dir.k, u.dir.x, u.dir.y); return; }
+    if (u.raw) { audio(); pushUndoOnce(); drag = { kind: 'raw', id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: true }; setRawFromY(sy); return; }
     if (u.rs) { restartPlay(); return; }
     if (u.strip) { drag = { kind: 'strip', id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: true }; cam.pan = stripUnmap(sx, stripGeom()); cam.py = 0; return; }
     const it = u.gal; if (!it) return;
@@ -1698,6 +1738,7 @@ function onMove(e) {
     return;
   }
   if (drag.id !== e.pointerId) return;
+  if (drag.kind === 'raw') { setRawFromY(sy); return; }
   if (drag.kind === 'strip') { cam.pan = stripUnmap(sx, stripGeom()); cam.py = 0; return; }
   if (drag.kind === 'held') return;
   if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > (drag.touch ? 11 : 5)) {
@@ -1753,6 +1794,7 @@ function onUp(e) {
   clearTimeout(drag.hold);
   const d = drag; drag = null; cv.style.cursor = 'default';
   if (e.pointerType === 'touch') ptr.on = false;
+  if (d.kind === 'raw') { afterChange(); return; }
   if (d.kind === 'egg' || d.kind === 'strip' || d.done) return;
   if (d.kind === 'tail') { if (!d.moved) cycleDir(); return; }
   if (d.kind === 'ver') { if (!d.moved) loadVersion(d.v); return; }
@@ -1957,7 +1999,7 @@ function open() {
   if (!raf) { lastPt = 0; raf = requestAnimationFrame(frame); }
 }
 function close() { if (!root || rec.state === 'rec') return; stopPlay(); isOpen = false; root.hidden = true; }
-T = { v: 1, dir: 'rollend', bpm: 160, sections: [] };   // je begint met een lege sliert
+T = { v: 1, dir: 'rollend', bpm: 160, raw: .5, sections: [] };   // je begint met een lege sliert
 function outLevel() {
   if (!audio.meter) return 0; const a = new Float32Array(audio.meter.fftSize); audio.meter.getFloatTimeDomainData(a);
   let m = 0; for (const x of a) m = Math.max(m, Math.abs(x)); return m;
