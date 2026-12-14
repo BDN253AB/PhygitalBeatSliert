@@ -1038,19 +1038,11 @@ function drawSpine(g, x0, x1, t, z) {
     glowLine(() => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); }, [255, 255, 255], 1 / z, 6);
   }
 }
-function drawHead(g, x, y, now, z) {   // kopje: een totem-beeldje (melkbol, roze schijf, blok, bontkraag, glimbol, gele zigzag-sprieten)
-  const r = 50, beat = 60 / T.bpm, ph = ((now % beat) + beat) % beat / beat, pul = Math.pow(1 - ph, 3) * (play ? 1 : .25), gl = LK().glow;
-  const DARK = [58, 26, 26], PINK = [255, 40, 110], COP = [196, 104, 62], YEL = [255, 236, 0];
-  shadow(g, x + 7, y + r * 1.05, r * 1.3, r * .35, .2);
-  // koperen kantwerk-schijf eronder
-  g.save(); g.strokeStyle = rgba(COP, .85); g.lineWidth = 1.3 / z;
-  for (const k of [1, .72, .45]) { g.beginPath(); g.ellipse(x, y + r * .95, r * 1.35 * k, r * .3 * k, 0, 0, TAU); g.stroke(); }
-  for (let i = 0; i < 18; i++) { const q = i / 18 * TAU, q2 = q + TAU / 36; g.beginPath(); g.moveTo(x + Math.cos(q) * r * .6, y + r * .95 + Math.sin(q) * r * .13); g.lineTo(x + Math.cos(q2) * r * 1.35, y + r * .95 + Math.sin(q2) * r * .3); g.stroke(); }
-  g.restore();
-  // melkachtige bol die op de tel oplicht
-  const bg = g.createRadialGradient(x - r * .3, y - r * .1, 0, x, y + r * .2, r * .95);
-  bg.addColorStop(0, 'rgba(255,255,255,.98)'); bg.addColorStop(.6, rgba(mixc([240, 236, 230], gl, pul * .35), .9)); bg.addColorStop(1, rgba(mixc([200, 196, 205], gl, pul * .5), .75));
-  g.save(); g.shadowColor = rgba(gl, .9); g.shadowBlur = 10 + pul * 30; g.beginPath(); g.arc(x, y + r * .2, r * .88, 0, TAU); g.fillStyle = bg; g.fill(); g.restore();
+function drawHead(g, hx, hy, now, z) {   // kopje: een liggend totem-beeldje dat met de lijn meeloopt (roze schijf, blok, bontkraag, glimbol, gele zigzag-sprieten)
+  const r = 40, beat = 60 / T.bpm, ph = ((now % beat) + beat) % beat / beat, pul = Math.pow(1 - ph, 3) * (play ? 1 : .25);
+  const DARK = [58, 26, 26], PINK = [255, 40, 110], YEL = [255, 236, 0];
+  g.save(); g.translate(hx, hy); g.rotate(-Math.PI / 2);   // 'omhoog' wijst nu naar links, weg van de sliert
+  const x = 0, y = r * .62;
   // roze schijf
   const dy = y - r * .62, pg = g.createLinearGradient(0, dy - r * .2, 0, dy + r * .2); pg.addColorStop(0, rgba(mixc(PINK, W3, .35))); pg.addColorStop(1, rgba(mixc(PINK, K3, .25)));
   g.beginPath(); g.ellipse(x, dy + r * .06, r * 1.08, r * .18, 0, 0, TAU); g.fillStyle = rgba(mixc(PINK, K3, .35)); g.fill();
@@ -1079,6 +1071,7 @@ function drawHead(g, x, y, now, z) {   // kopje: een totem-beeldje (melkbol, roz
     g.beginPath(); g.moveTo(bx, by);
     for (let i = 1; i <= n; i++) { const d = L * i / n, o = (i % 2 ? 1 : -1) * r * .07 * amp; g.lineTo(bx + ux * d + nx * o, by + uy * d + ny * o); }
     g.strokeStyle = rgba(YEL); g.lineWidth = 2.6 / z; g.stroke(); }
+  g.restore();
   g.restore();
 }
 function drawTail(g, x, y, t, z) {
@@ -1237,11 +1230,11 @@ function draw(g, W, H, cam, now, pt, lowFx, sc, withUI) {
 const cam = { uz: 1, pan: null, py: 0, sx: null };
 let frameDt = 0;
 function camFor(W, H, now, forExport) {
-  const cy = .5, span = layoutW + 200, fitW = W * .9 / Math.max(span, 260), fillH = H * (forExport ? .52 : .44) / (Math.max(70, maxRy) * 2.2);
-  const base = Math.min(fillH, Math.max(fitW, fillH * .8)), zoom = base * (forExport ? 1 : cam.uz);
-  const lo = headX() - 70 + W * .4 / zoom, hi = tailX() + 70 - W * .4 / zoom, fits = lo >= hi;
+  const cy = .5, span = layoutW + 380, fitW = W * .9 / Math.max(span, 260), fillH = H * (forExport ? .52 : .44) / (Math.max(70, maxRy) * 2.2);
+  const base = Math.min(fillH, Math.max(fitW, fillH * .8), T.sections.length < 3 ? fitW : Infinity), zoom = base * (forExport ? 1 : cam.uz);
+  const lo = headX() - 240 + W * .4 / zoom, hi = tailX() + 70 - W * .4 / zoom, fits = lo >= hi;
   const pp = playPos(now);
-  let x = (headX() + tailX()) / 2, y = 0;
+  let x = (headX() - 170 + tailX()) / 2, y = 0;   // ruimte links voor het totem-kopje
   if (!fits) x = pp ? clamp(phX(pp), lo, hi) : hi;
   if (forExport) return { x, y, zoom, base, cy, fits };
   const handPan = drag && (drag.kind === 'pan' || drag.kind === 'strip' || drag.kind === 'pinch');
@@ -1715,7 +1708,7 @@ function hitL(l, s, p) {
 const PICK_ORDER = [l => l.type !== 'bas' && l.type !== 'textuur', l => l.type === 'bas', l => l.type === 'textuur'];
 function pick(sx, sy, skip) {
   const p = toWorld(sx, sy);
-  { const hx = headX(), hy = spineY(hx, lastPt); if (Math.abs(p.x - hx) < 55 && p.y < hy + 60 && p.y > hy - 200) return { head: true, p }; }
+  { const hx = headX(), hy = spineY(hx, lastPt); if (Math.abs(p.y - hy) < 60 && p.x < hx + 30 && p.x > hx - 210) return { head: true, p }; }
   if (p.x > tailX() - 10 && p.x < tailX() + 62 && Math.abs(p.y) < 46) return { tail: true, p };
   for (const f of PICK_ORDER) for (let i = T.sections.length - 1; i >= 0; i--) {
     const s = T.sections[i];
