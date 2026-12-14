@@ -642,10 +642,18 @@ const vis = {
   },
 };
 const radius = l => (8 + 44 * Math.pow(l.size, 1.35)) * TYPES[l.type].k * (l.seed && l.seed.from ? seedLook(l.seed.from).scale : 1);
+function hueRot(c, deg) {          // kleur over het kleurenwiel draaien
+  const a = deg * Math.PI / 180, co = Math.cos(a), si = Math.sin(a), [r, g, b] = c;
+  const m = [.213 + co * .787 - si * .213, .715 - co * .715 - si * .715, .072 - co * .072 + si * .928,
+    .213 - co * .213 + si * .143, .715 + co * .285 + si * .140, .072 - co * .072 - si * .283,
+    .213 - co * .213 - si * .787, .715 - co * .715 + si * .715, .072 + co * .928 + si * .072];
+  return [r * m[0] + g * m[1] + b * m[2], r * m[3] + g * m[4] + b * m[5], r * m[6] + g * m[7] + b * m[8]].map(v => clamp(Math.round(v), 0, 255));
+}
+const varK = l => (l.pitch || 0) * (['kick', 'klap', 'spanning'].includes(l.type) ? 2 : 1);   // hoe ver een variant van de basis af zit
 function colOf(l) {
   const lv = vis.layer(l); let c = LK().col[l.type];
   c = mixc(c, lv.cj < 0 ? K3 : W3, Math.abs(lv.cj));
-  if (l.pitch) c = mixc(c, l.pitch > 0 ? W3 : K3, Math.min(.4, Math.abs(l.pitch) * .03));
+  if (l.pitch) c = hueRot(c, varK(l) * 13);
   return c;
 }
 
@@ -992,6 +1000,7 @@ function drawElem(g, l, x, y, opt = {}) {
   g.save(); g.translate(x + lv.stx * .45, y + lv.sty * .45);
   if (d > .5) { const a = Math.atan2(lv.sty, lv.stx), s = 1 + Math.min(1.9, d / (r * 1.8)); g.rotate(a); g.scale(s, 1 / Math.sqrt(s)); g.rotate(-a); }
   if (opt.alpha) g.globalAlpha = opt.alpha;
+  if (l.pitch) g.rotate(varK(l) * .2);   // variant: gedraaid (en een andere kleur), vorm blijft rond
   switch (l.type) {
     case 'kick': drGear(g, r, t, p, e, c, opt.n || 1 + level(l.size)); break;
     case 'bas': drHose(g, r, t, p, e, c, opt.span || r * 1.2, lv.ph[0], opt.loops || 1 + level(l.size) * .75); break;
@@ -1228,7 +1237,7 @@ let drag = null, isOpen = false, hover = null, hoverUI = null;
 const ui = { touched: false, playState() {}, syncTop() {}, hint() {}, status() {} };
 
 // ---------- sterrenstelsel: de vormen zweven in banen rond de sliert (geen plank) ----------
-let gal = [], galBand = 120, spineSY = 300;
+let gal = [], galBand = 120, spineSY = 300, galRot = 0;
 const galMap = new Map();
 const trayLayers = new Map();
 function trayLayer(key, type, seed) {
@@ -1252,24 +1261,28 @@ function galItem(key, kind, extra) {
 }
 const inSpace = sy => Math.abs(sy - spineSY) > galBand + 30;
 function updateGalaxy(dt, pt) {
-  const seen = new Set(), uniq = seedList.filter(id => { const f = seedLook(id).form; if (seen.has(f)) return false; seen.add(f); return true; });   // elke vorm maar één keer
-  const keys = [...TYPE_ORDER.map(t => 'type:' + t), ...uniq.map(id => 'seed:' + id), 'egg'];
+  const seen = new Set(), uniq = seedList.filter(id => { const f = seedLook(id).form; if (f === 'drop' || seen.has(f)) return false; seen.add(f); return true; });   // elke vorm maar één keer
+  const tk = TYPE_ORDER.map(t => 'type:' + t), sk = uniq.map(id => 'seed:' + id), keys = [];
+  for (let i = 0; i < Math.max(tk.length, sk.length); i++) { if (tk[i]) keys.push(tk[i]); if (sk[i]) keys.push(sk[i]); }   // om en om, gelijk verdeeld
   gal = keys.map(k => k === 'egg' ? galItem(k, 'egg', {}) : k.startsWith('type:') ? galItem(k, 'type', { type: k.slice(5) }) : galItem(k, 'seed', { id: k.slice(5) }));
   spineSY = H * curCam.cy - curCam.y * curCam.zoom;
   galBand = Math.min(H * .34, Math.max(60, maxRy * curCam.zoom * 1.05 + 14));
   const top = Math.max(0, spineSY - galBand - 30 - SAFE.t), bot = Math.max(0, BOTY() - 92 - (spineSY + galBand));
+  galRot += dt * .035;
+  gal.forEach((it, i) => { it.slot = i; });
   for (const it of gal) {
     const held = (hoverUI && hoverUI.gal === it) || (drag && drag.src === it);
     it.hov += ((held ? 1 : 0) - it.hov) * Math.min(1, dt * 10);
-    if (!held) it.th += dt * .05 * (1.35 - it.ring * .6);
-    const base = it.kind === 'type' ? 21 : it.kind === 'egg' ? 13 : 15 * seedLook(it.id).scale;
+    it.ring = (it.slot % 3) / 2; it.depth = .8 + (it.slot % 2) * .25;
+    if (!held) { const tgt = galRot + it.slot / gal.length * TAU; let d = ((tgt - it.th) % TAU + TAU * 1.5) % TAU - Math.PI; it.th += d * Math.min(1, dt * 1.5); }
+    const base = it.kind === 'type' ? 21 : it.kind === 'egg' ? 13 : 15 * Math.max(.95, seedLook(it.id).scale);
     it.r = base * it.depth * (1 + it.hov * .3);
-    const Rx = W * (.3 + it.ring * .2), s = Math.sin(it.th), room = s < 0 ? top : bot;
-    it.x = W / 2 + Math.cos(it.th) * Rx;
+    const Rx = W * (.26 + it.ring * .14), s = Math.sin(it.th), room = s < 0 ? top : bot;
+    it.x = clamp(W / 2 + Math.cos(it.th) * Rx, it.r + 14 + SAFE.l, W - it.r - 56 - SAFE.r);
     const off = it.r * .8 + Math.abs(s) * Math.max(0, room - it.r * 1.8);
     it.y = spineSY + (s < 0 ? -1 : 1) * (galBand + off) + Math.sin(pt * .6 + it.wob) * 4;
   }
-  gal.sort((a, b) => a.depth - b.depth);
+  gal = [...gal].sort((a, b) => a.depth - b.depth);
 }
 // ---------- tussendoor bewaren: versies als kleine harsdruppels linksboven ----------
 let versions = [], verFx = -9;
@@ -1431,7 +1444,7 @@ function drawUI(g, W, H, pt, now) {
     const lv = vis.layer(l); lv.spawn = 1; lv.tt = pt * .45 + lv.ph[0];
     const col = it.kind === 'type' ? LK().col[it.type] : seedLook(it.id).a;
     if (!lowFx) { const R = it.r * 2.2, gr = g.createRadialGradient(it.x, it.y, 0, it.x, it.y, R); gr.addColorStop(0, rgba(col, .16 + it.hov * .25)); gr.addColorStop(1, rgba(col, 0)); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(it.x, it.y, R, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over'; }
-    drawElem(g, l, it.x, it.y, { r: it.type === 'textuur' ? it.r * .7 : it.r, n: 1, span: it.r * 1.2, loops: 1, col: it.kind === 'type' ? LK().col[it.type] : null, alpha: a });
+    drawElem(g, l, it.x, it.y, { r: it.type === 'textuur' ? it.r * .7 : it.r, n: 1, span: it.r * 1.2, loops: 1, col: it.kind === 'type' ? hueRot(LK().col[it.type], varK(l) * 13) : null, alpha: a });
   }
   // flesje: tussendoor bewaren · druppels: eerdere versies
   const [vx, vy] = vialPos(), vh = hoverUI && hoverUI.vial ? 1 : 0, vf = clamp(1 - (performance.now() / 1000 - verFx) / .6, 0, 1);
