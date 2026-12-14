@@ -1653,11 +1653,16 @@ function resize() {
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
 }
 function restartIfPlaying() { if (play) { const pp = playPos(ac.currentTime); startPlay(pp ? pp.i : 0); } }
+// stijl of tempo omgooien zonder opnieuw te beginnen: speel door vanaf de volgende tel
+const curStep = () => play ? Math.max(play.startStep, play.startStep + (ac.currentTime - play.t0) / stepDur()) : null;
+function swapKeepPlaying(fn) {
+  const st = curStep(); fn();
+  if (st !== null) startPlay(0, null, Math.ceil(st / 4) * 4);
+}
 function setDir(key, x, y) {
   if (key === T.dir) return;
   Object.assign(bgState, { from: T.dir, t: performance.now() / 1000, x, y });
-  change(() => { T.dir = key; T.bpm = DIR().bpm; });
-  restartIfPlaying();
+  swapKeepPlaying(() => change(() => { T.dir = key; T.bpm = DIR().bpm; }));
   blip((b, t) => INST.impact(b, t, .5));
 }
 function cycleDir() {
@@ -1820,7 +1825,7 @@ function onDown(e) {
   const base = { id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false, wx: hit.p.x, wy: hit.p.y, p0: hit.p, camX: curCam.x, camY: curCam.y, touch: e.pointerType === 'touch' };
   if (hit.tail) {        // tik: andere richting · vasthouden: ander tempo
     const d = { ...base, kind: 'tail' };
-    d.hold = setTimeout(() => { if (drag !== d || d.moved) return; d.done = true; const o = DIR().bpms; change(() => { T.bpm = o[(o.indexOf(T.bpm) + 1) % o.length]; }); restartIfPlaying(); blip((b, t) => INST.rim(b, t, .7)); }, 550);
+    d.hold = setTimeout(() => { if (drag !== d || d.moved) return; d.done = true; const o = DIR().bpms; swapKeepPlaying(() => change(() => { T.bpm = o[(o.indexOf(T.bpm) + 1) % o.length]; })); blip((b, t) => INST.rim(b, t, .7)); }, 550);
     drag = d; return;
   }
   if (hit.layer && e.pointerType === 'touch') sel = { layer: hit.layer, until: performance.now() + SEL_MS, t0: performance.now() };
