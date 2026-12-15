@@ -96,6 +96,7 @@ const DIR_ORDER = ['downtempo', 'reggaeton', 'schranz', 'drill'];
 // fills aan het eind van elke 4e maat: per genre een eigen gereedschapskist
 const FILLS = { downtempo: ['tom', 'gap', 'chop', 'tom'], reggaeton: ['roll', 'chop', 'gap', 'hatroll'], schranz: ['roll', 'gap', 'tom', 'hatroll'], drill: ['hatroll', 'gap', 'chop', 'hatroll'] };
 const PERC_KINDS = ['r', 'm', 'k', 'h', 'c', 'b', 'g', 't', 'w'];
+const TIK_KINDS = [null, 'crack', 'tight', 'metal', 'shaker', 'ride', 'trash', 'crack'];   // 0 = die van het genre
 // zoet = mooie volle akkoorden · rauw = clusters en halve tonen
 const SWEET = { downtempo: [0, 3, 7, 10, 14], reggaeton: [0, 3, 7, 10], schranz: [0, 3, 7, 12], drill: [0, 3, 7, 10] };
 const rawOf = () => (T && T.raw !== undefined ? T.raw : .5);
@@ -111,7 +112,7 @@ function vD(D, L) {
   if (L.type === 'kick') o.kick = { ...D.kick, dec: D.kick.dec * K, f0: D.kick.f0 * F, sw: D.kick.sw * (n % 2 ? 1.8 : .7), drive: (D.kick.drive || 0) + [0, .5, 0, 1, .2, 0, .8, .3][n] };
   if (L.type === 'klap') o.snare = cyc(['snare', 'clap', 'dembow', 'wood'], D.snare, n);
   if (L.type === 'bas') o.bass = cyc(['808', 'roll', 'rumble', 'pluck', 'round'], D.bass, n);
-  if (L.type === 'tik') { o.hatKind = cyc(['metal', 'tight', 'shaker', 'ride', 'trash'], D.hatKind || 'metal', n); o.hatF = D.hatF * [1, .8, 1.2, .9, 1.1, .75, 1.3, .95][n]; }
+  if (L.type === 'tik') { o.hatKind = TIK_KINDS[n] || D.hatKind; o.hatF = D.hatF * [1, 1.1, 1.2, .9, 1.1, .75, 1, 1.3][n]; }
   if (L.type === 'perc') o.perc = cyc(PERC_KINDS, D.perc, n);
   if (L.type === 'akkoord') { o.pad = cyc(['warm', 'dark', 'stab'], D.pad, n); o.stab = cyc(['stab', 'strum', 'keys'], D.stab || 'stab', n); o.sweet = [[0, 3, 7, 10, 14], [0, 4, 7, 11], [0, 5, 7, 12], [0, 3, 7, 12, 15], [0, 2, 7, 10], [0, 4, 9, 14], [0, 3, 10, 17], [0, 7, 14, 19]][n]; }
   if (L.type === 'textuur') o.tex = cyc(['rumble', 'vinyl', 'noise', 'air'], D.tex, n);
@@ -128,7 +129,7 @@ DIRS.drill.chord = [0, 3, 6, 13];
 const TYPES = {
   kick:    { name: 'Hart · kick',       hue: 6,   sat: 78, lit: 44, k: 1.15, gain: 1 },
   bas:     { name: 'Bas',               hue: 282, sat: 62, lit: 36, k: 1.1,  gain: .78 },
-  tik:     { name: 'Tikken · hats',     hue: 52,  sat: 85, lit: 62, k: .72,  gain: .5 },
+  tik:     { name: 'Tikken · hats',     hue: 52,  sat: 85, lit: 62, k: .72,  gain: .58 },
   klap:    { name: 'Klap · snare',      hue: 330, sat: 80, lit: 56, k: .9,   gain: .62 },
   perc:    { name: 'Percussie',         hue: 165, sat: 66, lit: 50, k: .85,  gain: .5 },
   akkoord: { name: 'Akkoorden · sfeer', hue: 205, sat: 70, lit: 58, k: 1.2,  gain: .24 },
@@ -308,6 +309,10 @@ const INST = {
     if (kind === 'shaker') {         // schudder: zachte aanzet, korrelig
       const d = open ? .16 : .05 + (1 - c) * .03;
       g = noiseHit(B.drum, t + .004, vv * .55, 'bandpass', 5200 * rate, d, 1.3); noiseHit(B.drum, t, vv * .25, 'highpass', 8000, .012, .7);
+    } else if (kind === 'crack') {   // knal-hat: harde aanzet, helder en droog — snijdt overal doorheen
+      const d = open ? .26 : .045 + (1 - c) * .02;
+      g = INST.metal(B.drum, t, vv * .85, rate * 1.15, 'highpass', 6800, .8, d, .0005);
+      noiseHit(B.drum, t, vv * .7, 'highpass', 7200, d * .9, .9); noiseHit(B.drum, t, vv * .45, 'bandpass', 3600, .012, 2.5);   // de tik voorop
     } else if (kind === 'tight') {   // strak tikje
       const d = open ? .2 : .016 + (1 - c) * .01;
       g = INST.metal(B.drum, t, vv * .5, rate * 1.1, 'highpass', 8500, .7, d); noiseHit(B.drum, t, vv * .35, 'highpass', 9500, d * .8, .7);
@@ -1670,8 +1675,10 @@ const ui = { touched: false, playState() {}, syncTop() {}, hint() {}, status() {
 
 // ---------- sterrenstelsel: de vormen zweven in banen rond de sliert (geen plank) ----------
 let gal = [], galBand = 120, spineSY = 300, galRot = 0;
-const GAL_SIZE = { melodie: 34, kick: 58, spanning: 52, diepte: 50, klap: 46, bas: 42, akkoord: 38, perc: 34, textuur: 34, tik: 30 };   // knallers groot, tikjes klein
-const START_SIZE = { kick: .68, spanning: .7, klap: .62, bas: .58, diepte: .6 };
+const GAL_SIZE = { melodie: 34, kick: 58, spanning: 52, diepte: 50, klap: 46, bas: 42, akkoord: 38, perc: 34, textuur: 34, tik: 40 };   // knallers groot, tikjes klein
+const START_SIZE = { kick: .68, spanning: .7, klap: .62, bas: .58, diepte: .6, tik: .6 };
+// extra vormen in de ruimte met een vaste eigen klank: kick hard/vervormd (3), kick lange boem (5), knal-hat (1), open knal-hat (7)
+const GAL_EXTRA = ['kick:3', 'kick:5', 'tik:1', 'tik:7'];
 const galMap = new Map();
 const trayLayers = new Map();
 function trayLayer(key, type, seed) {
@@ -1680,8 +1687,8 @@ function trayLayer(key, type, seed) {
   return l;
 }
 const VAR_PITCH = [0, -5, 3, 7, -3, 5, -7, 2], VAR_EDGE = [.3, .12, .55, .22, .75, .4, .18, .62];
-function varLayer(type, n) {          // n-de variant van een soort: andere toonhoogte, hardheid, en bij perc een ander ritme
-  const l = trayLayer(type, type, null);
+function varLayer(type, n, key = type) {          // n-de variant van een soort: andere toonhoogte, hardheid, en bij perc een ander ritme
+  const l = trayLayer(key, type, null);
   l.pitch = ['kick', 'klap', 'spanning'].includes(type) ? Math.round(VAR_PITCH[n % 8] / 2) : VAR_PITCH[n % 8];
   l.edge = VAR_EDGE[n % 8]; l.vr = n % 8;
   const ids = seedList.filter(id => seeds.get(id) && seeds.get(id).steps);
@@ -1696,9 +1703,15 @@ function galItem(key, kind, extra) {
 const inSpace = sy => Math.abs(sy - spineSY) > galBand + 30;
 function updateGalaxy(dt, pt) {
   const seen = new Set(), uniq = seedList.filter(id => { const f = seedLook(id).form; if (f === 'drop' || seen.has(f)) return false; seen.add(f); return true; });   // elke vorm maar één keer
-  const tk = TYPE_ORDER.map(t => 'type:' + t), sk = uniq.map(id => 'seed:' + id), keys = [];
+  const tk = [...TYPE_ORDER, ...GAL_EXTRA].map(t => 'type:' + t), sk = uniq.map(id => 'seed:' + id), keys = [];
   for (let i = 0; i < Math.max(tk.length, sk.length); i++) { if (tk[i]) keys.push(tk[i]); if (sk[i]) keys.push(sk[i]); }   // om en om, gelijk verdeeld
-  gal = keys.map(k => k === 'egg' ? galItem(k, 'egg', {}) : k.startsWith('type:') ? galItem(k, 'type', { type: k.slice(5) }) : galItem(k, 'seed', { id: k.slice(5) }));
+  gal = keys.map(k => {
+    if (k === 'egg') return galItem(k, 'egg', {});
+    if (!k.startsWith('type:')) return galItem(k, 'seed', { id: k.slice(5) });
+    const [type, v] = k.slice(5).split(':'), it = galItem(k, 'type', { type, tkey: k.slice(5), var: +v || 0 });
+    if (!it.init) { it.init = true; varLayer(type, it.var, it.tkey); }
+    return it;
+  });
   spineSY = H * curCam.cy - curCam.y * curCam.zoom;
   galBand = Math.min(H * .34, Math.max(60, maxRy * curCam.zoom * 1.05 + 14));
   const top = Math.max(0, spineSY - galBand - 30 - SAFE.t), bot = Math.max(0, BOTY() - 92 - (spineSY + galBand));
@@ -1924,7 +1937,7 @@ function drawUI(g, W, H, pt, now) {
       spec(g, it.x - r * .3, it.y - r * .45, r * .12, r * .22, .3, .9);
       continue;
     }
-    const l = it.kind === 'type' ? trayLayer(it.type, it.type, null) : trayLayer('s:' + it.id, 'perc', { from: it.id });
+    const l = it.kind === 'type' ? trayLayer(it.tkey || it.type, it.type, null) : trayLayer('s:' + it.id, 'perc', { from: it.id });
     const lv = vis.layer(l); lv.spawn = 1; lv.tt = pt * .45 + lv.ph[0];
     const col = it.kind === 'type' ? LK().col[it.type] : seedLook(it.id).a;
     if (!lowFx) { const R = it.r * 2.2, gr = g.createRadialGradient(it.x, it.y, 0, it.x, it.y, R); gr.addColorStop(0, rgba(col, .16 + it.hov * .25)); gr.addColorStop(1, rgba(col, 0)); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(it.x, it.y, R, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over'; }
@@ -2230,7 +2243,7 @@ function removeLayer(l) {
 function preview(l) {
   if (play || !ac) return;
   const b = newPlayBus(), D = vD(DIR(), l), t = ac.currentTime + .02, v = (.35 + .65 * l.size) * TYPES[l.type].gain, c = clamp(l.edge + (rawOf() - .5) * .7, 0, 1), p = l.pitch || 0, r0 = D.root;
-  ({ kick: () => INST.kick(b, t, v, c, p, D), klap: () => INST[D.snare](b, t, v, c), tik: () => INST.hat(b, t, v, c, false, D),
+  ({ kick: () => INST.kick(b, t, v, c, p, D), klap: () => INST[D.snare](b, t, v, c), tik: () => { const sd = stepDur(); for (let i = 0; i < 4; i++) INST.hat(b, t + i * sd, v * (i % 2 ? .6 : 1), c, i === 3, D); },   // een kort loopje: zo hoor je hoe hij klinkt
      bas: () => INST.bass(b, t, r0 + p, v, c, D, stepDur() * 2, false, 0), perc: () => INST.perc(b, t, v, c, p, D.perc),
      akkoord: () => INST.chord(b, t, chordOf(D).map(x => r0 + 36 + x + p), .5, v * .5, c, 'stab'), textuur: () => INST.bed(b, t, 1, v, c, D, false), spanning: () => INST.impact(b, t, v), melodie: () => INST.lead(b, t, r0 + 48 + p, .3, v, c, D, 0), diepte: () => INST.depth(b, t, r0 + p - (r0 > 33 ? 12 : 0), 1.2, v, c) })[l.type]();
   pulse(l, t, .8); setTimeout(() => b.kill(), 1800);
@@ -2341,7 +2354,7 @@ function onDown(e) {
     const it = u.gal; if (!it) return;
     if (e.pointerType === 'touch' && selOn()) { selFlash(); return; }
     if (it.kind === 'egg') { drag = { kind: 'egg', src: it, id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false, hold: setTimeout(startListen, 550) }; return; }
-    const tl = it.kind === 'type' ? varLayer(it.type, it.var || 0) : null;
+    const tl = it.kind === 'type' ? varLayer(it.type, it.var || 0, it.tkey || it.type) : null;
     const fake = tl ? { ...newLayer(it.type, START_SIZE[it.type] || .5, tl.edge, tl.seed), pitch: tl.pitch, vr: tl.vr } : newLayer('perc', .5, .3, seeds.get(it.id));
     drag = { kind: 'new', fake, src: it, id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false, overCanvas: false, wx: 0, wy: 0 };
     return;
@@ -2541,7 +2554,7 @@ function onUp(e) {
   if (d.kind === 'locked' && d.moved) return;
   if (!d.moved) {
     if (d.kind === 'new') {
-      if (d.src && d.src.kind === 'type') { d.src.var = ((d.src.var || 0) + 1) % 8; const tl = varLayer(d.src.type, d.src.var); vis.layer(tl).pulse = 1; preview(tl); }
+      if (d.src && d.src.kind === 'type') { d.src.var = ((d.src.var || 0) + 1) % 8; const tl = varLayer(d.src.type, d.src.var, d.src.tkey || d.src.type); vis.layer(tl).pulse = 1; preview(tl); }
       else preview(d.fake);
       return;
     }
