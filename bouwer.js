@@ -1389,7 +1389,7 @@ function camFor(W, H, now, forExport) {
   let x = (headX() - 100 + tailX()) / 2, y = 0;   // ruimte links voor het totem-kopje
   if (!fits) x = pp ? clamp(phX(pp), lo, hi) : hi;
   if (forExport) {
-    const ez = Math.min(zoom, W / 560), elo = headX() - 160 + W * .4 / ez, ehi = tailX() + 70 - W * .4 / ez, efit = elo >= ehi;
+    const ez = Math.min(zoom * 1.3, W / 430), elo = headX() - 160 + W * .4 / ez, ehi = tailX() + 70 - W * .4 / ez, efit = elo >= ehi;
     let ex = efit ? x : pp ? clamp(phX(pp), elo, ehi) : clamp(curCam && isFinite(curCam.x) ? curCam.x : ehi, elo, ehi);
     return { x: ex, y, zoom: ez, base, cy, fits: efit };
   }
@@ -2349,7 +2349,6 @@ function frame() {
     else lv.pulse = .5 + .3 * Math.sin(pt * 20);
   }
   draw(g2, W, H, curCam, now, pt, lowFx, dpr, true);
-  if (rec.state === 'rec' && exportG) draw(exportG, 720, 1280, camFor(720, 1280, now, true), now, pt, false, 1, false);
   raf = requestAnimationFrame(frame);
 }
 
@@ -2370,11 +2369,14 @@ function exportVideo() {
   const mime = pickMime(); if (!mime) { rec.bad = performance.now() / 1000; return; }
   audio(); if (listen.on) stopListen();
   const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm', secs = totalSteps() * stepDur();
-  const ec = document.createElement('canvas'); ec.width = 720; ec.height = 1280;   // staand, telefoonformaat exportG = ec.getContext('2d');
+  const ec = document.createElement('canvas'); ec.width = 720; ec.height = 1280;   // staand, telefoonformaat
+  ec.style.cssText = 'position:fixed;left:-9999px;top:0;width:72px;height:128px;pointer-events:none;opacity:0'; document.body.appendChild(ec);   // sommige browsers filmen alleen een canvas dat in de pagina hangt
+  exportG = ec.getContext('2d');
   const vs = ec.captureStream(30), ad = ac.createMediaStreamDestination(); out.connect(ad); recDest = ad;
   const stream = new MediaStream([...vs.getVideoTracks(), ...ad.stream.getAudioTracks()]);
   let mr, cancelled = false;
-  function cleanup() { exportG = null; try { out.disconnect(ad); } catch (x) {} vs.getTracks().forEach(t => t.stop()); }
+  let painter = 0;
+  function cleanup() { clearInterval(painter); ec.remove(); exportG = null; try { out.disconnect(ad); } catch (x) {} vs.getTracks().forEach(t => t.stop()); }
   try { mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6e6, audioBitsPerSecond: 192000 }); }
   catch (err) { cleanup(); rec.bad = performance.now() / 1000; return; }
   const chunks = []; mr.ondataavailable = ev => { if (ev.data && ev.data.size) chunks.push(ev.data); };
@@ -2387,7 +2389,9 @@ function exportVideo() {
     rec.name = `nummer-${T.dir}-${T.bpm}bpm-${new Date().toISOString().slice(0, 10)}.${ext}`;
     rec.state = 'ask';
   };
+  const paint = () => { if (!exportG) return; const n = ac.currentTime, q = performance.now() / 1000; try { draw(exportG, 720, 1280, camFor(720, 1280, n, true), n, q, false, 1, false); } catch (x) {} };
   mr.start(1000);
+  painter = setInterval(paint, 1000 / 30);   // 30 beeldjes per seconde, ook als het scherm even hapert
   if (!play) startPlay(0, null, pausedAt);   // opnemen begint waar je bent
 }
 async function saveVideo() {
@@ -2430,11 +2434,18 @@ function setDb(d) {
   else try { db.collection('versies').orderBy('createdAt', 'desc').limit(30).onSnapshot(snap => { versions = snap.docs.map(x => ({ id: x.id, ...(typeof x.data === 'function' ? x.data() : x.data) })); }, () => {}); } catch (e) {}
   if (!db) {
     loaded = false;
-    try { const t = sanitize(JSON.parse(localStorage.getItem('bp-nummer') || 'null')); if (t && t.sections.length && !ui.touched) { T = t; vis.L.clear(); vis.S.clear(); } } catch (e) {}
+    try {   // je begint altijd met een lege sliert (downtempo); je vorige nummer staat als druppel bij het flesje
+      const t = sanitize(JSON.parse(localStorage.getItem('bp-nummer') || 'null'));
+      if (t && t.sections.length) {
+        const js = JSON.stringify(t), list = localVersions();
+        if (!list.some(v => v.t === js)) { list.unshift({ id: nid('v'), t: js, dir: t.dir, createdAt: Date.now() }); localStorage.setItem('bp-versies', JSON.stringify(list.slice(0, 30))); versions = list.slice(0, 30); }
+        localStorage.removeItem('bp-nummer');
+      }
+    } catch (e) {}
     return;
   }
   db.doc('nummers/werk').get().then(snap => {
-    if (snap.exists) { const t = sanitize(snap.data()); if (t && t.sections.length && !ui.touched) { T = t; vis.L.clear(); vis.S.clear(); } }
+    // niet terugzetten: je begint altijd met een lege, paarse sliert (eerdere versies staan bij het flesje)
     loaded = true;
   }).catch(() => {});
 }
