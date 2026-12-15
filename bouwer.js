@@ -1769,6 +1769,8 @@ function camFor(W, H, now, forExport) {
     return { x: ex, y, zoom: ez, base, cy, fits: efit };
   }
   const handPan = drag && (drag.kind === 'pan' || drag.kind === 'strip' || drag.kind === 'pinch');
+  if (fits && !handPan && cam.pan !== null) { cam.sx = cam.pan; cam.pan = null; }   // alles past: los laten, glijdt terug naar het midden
+  if (!handPan) cam.py += (0 - cam.py) * Math.min(1, frameDt * 3);                  // hoogte veert terug: de lijn blijft in het midden
   if (pp && !fits && cam.pan !== null && !handPan) {          // tikken op een cel: beeld blijft staan tot het licht de rand bereikt
     if (Math.abs(phX(pp) - cam.pan) * zoom > W * .3) { cam.sx = cam.pan; cam.pan = null; cam.py = 0; }
   }
@@ -1776,7 +1778,8 @@ function camFor(W, H, now, forExport) {
   if (pp && !fits && cam.pan === null && cam.sx !== null && isFinite(cam.sx)) {   // meelopen met speling: niet steeds centreren
     x = clamp(phX(pp) + W * .06 / zoom, lo, hi);   // de lijn loopt mee, net links van het midden
   }
-  if (cam.pan !== null) { x = cam.pan; y = cam.py; cam.sx = x; }
+  y = cam.py;
+  if (cam.pan !== null) { x = cam.pan; cam.sx = x; }
   else { if (cam.sx === null || !isFinite(cam.sx)) cam.sx = x; const k = 1 - Math.exp(-frameDt * (pp ? 9 : 5)); cam.sx += (x - cam.sx) * k; x = cam.sx; }   // spelend: strak en vloeiend achter de lijn
   // zoom glijdt zacht mee (geen sprongen als er een cel bijkomt); bij openen een rustige inzoom
   if (!cam.zs || !isFinite(cam.zs)) cam.zs = zoom * .62;
@@ -2623,7 +2626,7 @@ function onMove(e) {
     return;
   }
   if (drag && drag.kind === 'pinch') {
-    if (pointers.size >= 2) { const [a, b] = [...pointers.values()]; cam.uz = clamp(drag.uz0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / drag.d0, .35, 3); if (cam.pan === null) { cam.pan = curCam.x; cam.py = curCam.y; } }
+    if (pointers.size >= 2) { const [a, b] = [...pointers.values()]; cam.uz = clamp(drag.uz0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / drag.d0, .35, 3); }
     return;
   }
   ptr.x = sx; ptr.y = sy; ptr.on = e.pointerType !== 'touch' || !!drag;
@@ -2784,10 +2787,8 @@ function onWheel(e) {
   const hit = pick(sx, sy);
   if (e.ctrlKey || (!hit.layer && !hit.sec && !hit.tail && !hit.head)) {
     if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { cam.pan = curCam.x + e.deltaX / curCam.zoom; cam.py = curCam.y; return; }
-    const before = toWorld(sx, sy);
-    cam.uz = clamp(cam.uz * Math.exp(-e.deltaY * .0015), .35, 3);
-    const nz = curCam.base * cam.uz;
-    cam.pan = before.x - (sx - W / 2) / nz; cam.py = before.y - (sy - H * curCam.cy) / nz;
+    cam.uz = clamp(cam.uz * Math.exp(-e.deltaY * .0015), .35, 3);   // zoomen vanuit het midden: het beeld blijft gecentreerd
+    if (!play && cam.pan === null) cam.sx = curCam.x;
     return;
   }
   const key = hit.layer || hit.sec || (hit.tail ? cam : rec);
