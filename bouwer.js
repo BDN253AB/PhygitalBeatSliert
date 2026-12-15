@@ -214,7 +214,9 @@ function audio() {
   // echo (gestippelde achtste)
   dlyIn = ac.createGain(); const dl = ac.createDelay(2), fb = ac.createGain(), lp = ac.createBiquadFilter(), dOut = ac.createGain();
   fb.gain.value = .38; lp.type = 'lowpass'; lp.frequency.value = 3200; dOut.gain.value = .3; dl.delayTime.value = .3;
-  dlyIn.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(dOut); dOut.connect(glue);
+  dlyIn.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(dOut);
+  { const pl = ac.createStereoPanner(), pr = ac.createStereoPanner(), dl2 = ac.createDelay(1), d2 = ac.createGain();   // stereo: pingpong-echo
+    pl.pan.value = -.7; pr.pan.value = .7; d2.gain.value = .3; dOut.connect(pl); pl.connect(glue); lp.connect(dl2); dl2.connect(d2); d2.connect(pr); pr.connect(glue); audio.dl2 = dl2; }
   audio.dl = dl;
   {   // metaal: zes vals gestemde blokgolven door elkaar, één keer berekend; hats en bekkens spelen dit af (licht voor telefoons)
     const sr = ac.sampleRate, n = Math.round(sr * .8); metalBuf = ac.createBuffer(1, n, sr); const md = metalBuf.getChannelData(0), fs = [205.3, 304.4, 369.6, 522.7, 540, 800].map(f => f * 2.1);
@@ -243,12 +245,18 @@ function applyRaw(force) {
 // per afspeelbeurt een eigen poort, zodat stoppen meteen stil is (ook wat al ingepland stond)
 function newPlayBus() {
   const parts = [drumBus, musicBus, revIn, dlyIn].map(dest => { const g = ac.createGain(); g.connect(dest); return g; });
-  const [drum, music, rev, dly] = parts;
-  return { drum, music, rev, dly, kill(at) {
+  const [drum, music, rev, dly] = parts, side = new Map();
+  const at = (kind, x) => {          // een bus die een beetje links of rechts staat
+    const k = kind + Math.round(x * 10); let b = side.get(k);
+    if (!b) { const g = ac.createGain(), pn = ac.createStereoPanner(); pn.pan.value = x; g.connect(pn); pn.connect(kind === 'drum' ? drum : music); parts.push(g); b = { ...bus, [kind]: g }; side.set(k, b); }
+    return b;
+  };
+  const bus = { drum, music, rev, dly, at, kill(at) {
     const t = Math.max(ac.currentTime, at || 0);
     parts.forEach(p => { p.gain.cancelScheduledValues(t); p.gain.setValueAtTime(1, t); p.gain.setTargetAtTime(0, t, .012); });
     setTimeout(() => parts.forEach(p => { try { p.disconnect(); } catch (x) {} }), 600 + (t - ac.currentTime) * 1000);
   } };
+  return bus;
 }
 function noiseHit(dest, t, v, type, f, dur, q = 1) {
   const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
@@ -370,6 +378,24 @@ const INST = {
     g.connect(B.music); const rs = ac.createGain(); rs.gain.value = .5; g.connect(rs); rs.connect(B.rev); g.connect(B.dly);
     noiseHit(B.music, t, v * .25, 'highpass', 3000, .05, .7);   // de h van hey
     [o, o2].forEach(x => { x.start(t); x.stop(t + dur + .03); });
+  },
+  shout(B, t, v = 1) {   // per genre een eigen kreet: hey! · uh · ah-ah · oh
+    const D = DIR(), r = D.root + D.prog[0];
+    if (T.dir === 'reggaeton') { const W = B.at('music', -.35), E = B.at('music', .35);   // een groepje dat 'hey' roept, links en rechts
+      INST.chop(W, t, r + 24, .42 * v, 'e', .26); INST.chop(E, t + .012, r + 31, .32 * v, 'e', .24); INST.chop(B, t + .02, r + 36, .22 * v, 'e', .22); }
+    else if (T.dir === 'drill') { INST.chop(B, t, r + 12, .55 * v, 'u', .32); INST.chop(B, t + .01, r + 24, .18 * v, 'o', .28); }   // laag gegrom
+    else if (T.dir === 'schranz') { const sd = stepDur(); INST.chop(B.at('music', -.4), t, r + 31, .38 * v, 'a', .13); INST.chop(B.at('music', .4), t + sd * 2, r + 31, .38 * v, 'a', .13); }   // ah-ah, links-rechts
+    else { const g = B.at('music', 0); INST.chop(g, t, r + 31, .26 * v, 'o', .8); INST.chop(B.at('music', .3), t + .03, r + 38, .12 * v, 'u', .9); }   // downtempo: zacht 'oh' in de galm
+  },
+  // slot: laatste klap, een akkoord dat lang uitklinkt en het geluid dat langzaam dichtgaat
+  ending(B, t) {
+    const D = DIR(), r = D.root + D.prog[0], k = D.kick;
+    INST.kick(B, t, 1, .4, 0, D);
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(34, t + 1.4);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.7, t + .01); g.gain.exponentialRampToValueAtTime(.0008, t + 2.4); o.connect(g); g.connect(B.drum); o.start(t); o.stop(t + 2.5);
+    INST.chord(B, t, (SWEET[T.dir] || SWEET.downtempo).map(x => r + 36 + x), 3.6, .42, .35, 'warm');
+    INST.crash(B, t, .55); noiseHit(B.rev, t, .45, 'bandpass', 900, 3.2, .7);
+    const f = audio.sweep.frequency; f.cancelScheduledValues(t); f.setValueAtTime(20000, t + .05); f.exponentialRampToValueAtTime(260, t + 3.4); f.setValueAtTime(20000, t + 4.3);
   },
   bird(B, t, v) {
     for (let i = 0; i < 2 + (Math.random() * 3 | 0); i++) { const s = t + i * (.07 + Math.random() * .05), f = 2600 + Math.random() * 1400; tone(B.rev, s, 'sine', f, f * (1.2 + Math.random() * .3), .06, .05 * v); tone(B.music, s, 'sine', f, f * 1.25, .05, .025 * v); }
@@ -657,13 +683,14 @@ function secsAt(abs) { const st = secStarts(), out = [], N = T.sections.length; 
 function stepToSec(abs) { const a = secsAt(abs); return a.length ? a[a.length - 1] : null; }   // de nieuwste cel telt voor de afspeelkop
 function startPlay(fromSec = 0, onEnd = null, fromStep = null, atT = null, keepCam = false) {
   audio(); stopPlay(true, keepCam, atT);
+  if (audio.sweep) { const f = audio.sweep.frequency; f.cancelScheduledValues(ac.currentTime); f.setValueAtTime(20000, ac.currentTime); }   // na een slot meteen weer open
   if (!T.sections.length) return;
   let start = fromSec > 0 ? (secStarts()[fromSec] || 0) : 0;
   if (fromStep !== null) { start = clamp(fromStep - fromStep % 4, 0, Math.max(0, totalSteps() - 1)); }
   pausedAt = null;
   const t0 = atT !== null && atT > ac.currentTime + .02 ? atT : ac.currentTime + .08;
   play = { bus: newPlayBus(), startStep: start, endStep: totalSteps(), step: start, nextT: t0, t0, prevHz: {}, onEnd, started: new Set() };
-  audio.dl.delayTime.setValueAtTime(stepDur() * 3, ac.currentTime);
+  audio.dl.delayTime.setValueAtTime(stepDur() * 3, ac.currentTime); if (audio.dl2) audio.dl2.delayTime.setValueAtTime(stepDur(), ac.currentTime);
   ui.playState(true);
 }
 function stopPlay(silent, keepCam, at) {
@@ -682,7 +709,8 @@ function tick() {
     if (play.step >= play.endStep) {           // einde van het nummer
       const p = play, endAt = p.nextT;
       play = null;
-      setTimeout(() => { p.bus.kill(); if (!play) ui.playState(false); if (p.onEnd) p.onEnd(true); if (!play && rec.state === 'rec' && rec.finish) rec.finish(); }, Math.max(0, (endAt - ac.currentTime) * 1000) + 1800);
+      INST.ending(p.bus, endAt); flashAt = endAt;   // een echt slot: laatste klap en uitklinken
+      setTimeout(() => { p.bus.kill(); if (!play) ui.playState(false); if (p.onEnd) p.onEnd(true); if (!play && rec.state === 'rec' && rec.finish) rec.finish(); }, Math.max(0, (endAt - ac.currentTime) * 1000) + 4600);
       return;
     }
     scheduleStep(play.step, play.nextT, sd);
@@ -723,6 +751,9 @@ function scheduleSec(at, abs, t, sd, handedOver) {
   if (fill === 'chop' && s === 14 && (has(sec, 'klap') || has(sec, 'melodie'))) INST.chop(B, tt, D.root + 48 + (T.dir === 'downtempo' ? 7 : 0), .32, T.dir === 'downtempo' ? 'u' : 'e', T.dir === 'downtempo' ? .5 : .2);
   // overgang: klap/inslag aan het begin van een nieuwe cel (niet bij de eerste)
   if (at.local === 0 && at.i > 0 && !has(T.sections[at.i - 1], 'spanning') && (sec.layers.some(l => l.type === 'kick') || has(T.sections[at.i - 1], 'textuur'))) INST.impact(B, t, .8);   // na een climax doet de val dat al
+  // kreet: vlak voor de klap ('hey!' … stilte … boem), en bij de inzet van de finale
+  if (has(sec, 'spanning') && next && at.local === at.nl - 8 && fx !== 'fake') INST.shout(B, t);
+  if (fx === 'up' && at.local === 0) INST.shout(B, t + sd * 2, .8);
   // na een climax: de val
   if (at.local === 0 && at.i > 0 && has(T.sections[at.i - 1], 'spanning')) { INST.drop(B, t, T.sections[at.i - 1].layers.find(l => l.type === 'spanning').size); flashAt = t; }
   // textuur-bed: start aan het begin van de cel, of meteen als je midden in de cel begint te spelen
@@ -761,7 +792,8 @@ function scheduleSec(at, abs, t, sd, handedOver) {
         if (ch !== '.') {
           const vel = v * (ch === 'o' ? .45 : ch === 'X' ? 1.2 : .8) * (.85 + Math.random() * .25);
           const roll = (fill === 'hatroll' && s >= 12 && s % 2 === 0) || (D.rolls && lv > 0 && bar % 2 === 1 && (s === 6 || s === 14) && rngFrom(sec.id + bar + s)() < .7);   // drill: stotterende rolls
-          if (roll) INST.hatRoll(B, tt, sd, vel, c, D, (bar + s) % 3 ? 3 : 4); else INST.hat(B, tt, vel, c, ch === 'O', D);
+          const HB = B.at('drum', ch === 'O' ? -.2 : roll ? .4 : .28);   // stereo: hats iets rechts
+          if (roll) INST.hatRoll(HB, tt, sd, vel, c, D, (bar + s) % 3 ? 3 : 4); else INST.hat(HB, tt, vel, c, ch === 'O', D);
           hit(tt, ch === 'o' ? .3 : .6);
         }
         break;
@@ -779,9 +811,9 @@ function scheduleSec(at, abs, t, sd, handedOver) {
           const i = L.seed.steps.indexOf(idx);
           if (i >= 0 && Math.floor((i + 1) * keep) > Math.floor(i * keep)) {
             const pc = D.perc === 'h' ? (i % 3 ? 'h' : 'c') : D.perc;
-            INST.perc(B, tt, v * (i === 0 ? 1 : .8), c, p, pc); hit(tt, .8);
+            INST.perc(B.at('drum', i % 2 ? .5 : -.5), tt, v * (i === 0 ? 1 : .8), c, p, pc); hit(tt, .8);
           }
-        } else if (ch !== '.') { INST.perc(B, tt, v, c, p, ch); hit(tt, .7); }
+        } else if (ch !== '.') { INST.perc(B.at('drum', s % 8 < 4 ? -.45 : .45), tt, v, c, p, ch); hit(tt, .7); }   // stereo: percussie heen en weer
         break;
       case 'akkoord': {
         const notes = chordOf(D).map(x => root + 24 + x + p);
