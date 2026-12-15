@@ -178,9 +178,10 @@ function audio() {
   const glue = ac.createDynamicsCompressor();
   glue.threshold.value = -18; glue.ratio.value = 3; glue.attack.value = .012; glue.release.value = .22;
   const lim = ac.createDynamicsCompressor();
-  lim.threshold.value = -4; lim.ratio.value = 20; lim.attack.value = .002; lim.release.value = .08;
+  lim.threshold.value = -7; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .001; lim.release.value = .09;
+  glue.knee.value = 8;
   const clip = ac.createWaveShaper(); clip.curve = curve(1.3); clip.oversample = '2x';
-  const trim = ac.createGain(); trim.gain.value = .6;
+  const trim = ac.createGain(); trim.gain.value = .74;
   out = ac.createGain();
   glue.connect(lim); lim.connect(trim); trim.connect(clip); clip.connect(out); out.connect(ac.destination);
   audio.meter = ac.createAnalyser(); audio.meter.fftSize = 2048; out.connect(audio.meter);   // uitgangsniveau (ook handig om te testen)
@@ -228,12 +229,12 @@ let rawApplied = -1;
 function applyRaw(force) {
   if (!ac || !audio.rawSh) return;
   const r = rawOf(); if (!force && Math.abs(r - rawApplied) < .01) return; rawApplied = r;
-  const n = 2048, c = new Float32Array(n), drive = .7 + r * r * 9, steps = r > .6 ? Math.round(lerp(48, 7, (r - .6) / .4)) : 0, k = Math.tanh(drive);
-  for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; let y = Math.tanh(drive * x) / k; if (steps) y = Math.round(y * steps) / steps; c[i] = y * (1 - r * .45); }
+  const n = 2048, c = new Float32Array(n), drive = .7 + r * r * 5.5, steps = r > .7 ? Math.round(lerp(64, 16, (r - .7) / .3)) : 0, k = Math.tanh(drive);
+  for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; let y = Math.tanh(drive * x) / k; if (steps) y = Math.round(y * steps) / steps; c[i] = y * (1 - r * .5); }
   audio.rawSh.curve = c;
   const t = ac.currentTime;
   audio.tone.frequency.setTargetAtTime(r < .5 ? lerp(4200, 17000, r * 2) : 18000, t, .05);
-  audio.shelf.gain.setTargetAtTime(r < .5 ? lerp(-5, 0, r * 2) : (r - .5) * 14, t, .05);
+  audio.shelf.gain.setTargetAtTime(r < .5 ? lerp(-5, 0, r * 2) : (r - .5) * 9, t, .05);
   audio.revOut.gain.setTargetAtTime(.32 + (.5 - r) * .36, t, .1);
 }
 // per afspeelbeurt een eigen poort, zodat stoppen meteen stil is (ook wat al ingepland stond)
@@ -626,9 +627,9 @@ const INST = {
     o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(27, t + 1.3);
     g.gain.setValueAtTime(.8 * (.5 + v * .5), t); g.gain.exponentialRampToValueAtTime(.0008, t + 1.9);
     o.connect(sh); sh.connect(g); g.connect(B.drum); o.start(t); o.stop(t + 2);
-    noiseHit(B.drum, t, .5 * (.5 + v * .5), 'highpass', 3200, 1.9, .5); noiseHit(B.rev, t, .7, 'bandpass', 1100, 2.6, .6);
-    INST.crash(B, t, .8); INST.sweepDown(B, t + .05, 60 / bpm() * 4, .8);
-    duck(t, .85, .45);
+    noiseHit(B.drum, t, .38 * (.5 + v * .5), 'highpass', 3200, 1.9, .5); noiseHit(B.rev, t, .5, 'bandpass', 1100, 2.6, .6);
+    INST.crash(B, t, .62); INST.sweepDown(B, t + .05, 60 / bpm() * 4, .8);
+    duck(t, .9, .5);   // de muziek maakt even plaats voor de boem
   },
   impact(B, t, v) {
     if (metalBuf) INST.crash(B, t, v);
@@ -1352,12 +1353,16 @@ function drawElem(g, l, x, y, opt = {}) {
   const P = lv.pulse, ty = l.type, sinceHit = lv.hitAt ? performance.now() / 1000 - lv.hitAt : 9;
   const grow = ty === 'kick' ? .3 : ty === 'klap' ? .22 : ty === 'akkoord' || ty === 'diepte' ? .12 : ty === 'tik' ? .1 : .14;
   const r = (opt.r || radius(l)) * (.3 + .7 * (1 - Math.pow(1 - lv.spawn, 3))) * (1 + P * grow);
-  const c = opt.col || colOf(l), t = lv.tt, p = lv.pulse, e = clamp(l.edge + (rawOf() - .5) * .7, 0, 1);
+  const rw = rawOf(), c = opt.col || colOf(l), t = lv.tt, p = lv.pulse, e = clamp(l.edge + (rw - .5) * 1.1, 0, 1), rough = Math.max(0, rw - .55) / .45;
   const d = Math.hypot(lv.stx, lv.sty);
   g.save(); g.translate(x + lv.stx * .45, y + lv.sty * .45);
   if (d > .5) { const a = Math.atan2(lv.sty, lv.stx), s = 1 + Math.min(1.9, d / (r * 1.8)); g.rotate(a); g.scale(s, 1 / Math.sqrt(s)); g.rotate(-a); }
   if (opt.alpha) g.globalAlpha = opt.alpha;
   if (l.pitch) g.rotate(varK(l) * .2);
+  if (rough > 0 && !opt.still) {   // rauw: schokt en scheeft mee op de klap, alsof het beeld ook overstuurt
+    const j = rough * (2 + P * 9), q = Math.floor(performance.now() / 70) + (lv.hits || 0) * 7;
+    g.translate(Math.sin(q * 12.9898) * j, Math.sin(q * 78.233) * j); g.transform(1, 0, Math.sin(q * 3.1) * rough * P * .35, 1, 0, 0);
+  }
   // elk vormpje beweegt zoals het klinkt
   if (P > .02 && !opt.still) {
     if (ty === 'bas') { const w = Math.sin(sinceHit * 22) * P * .16; g.scale(1 + w, 1 - w); }                 // deint mee met de toon
