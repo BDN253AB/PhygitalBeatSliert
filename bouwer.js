@@ -54,7 +54,7 @@ const DIRS = {
   },
   reggaeton: {
     name: 'Reggaeton', from: 'dembow: vier-op-de-vloer met de boem-tsjik-klap, rubberen 808',
-    bpms: [90, 95, 100], bpm: 95, root: 33, prog: [0, -4, 3, -2], swing: 0, hue: 30,
+    bpms: [90, 95, 100], bpm: 95, root: 30, prog: [0, -4, 3, -2], swing: 0, hue: 30,
     kick: { f0: 120, f1: 48, sw: .06, dec: .45, drive: .2 }, bass: '808', snare: 'dembow', hatF: 8800, hatG: 1, hatKind: 'tight', perc: 'r', pad: 'stab', stab: 'keys', tex: 'air',
     pat: {
       kick: ['x.......x.......', 'x...x...x...x...', 'x...x...x...x...'],
@@ -80,7 +80,7 @@ const DIRS = {
   },
   drill: {
     name: 'Drill', from: 'duister en hoekig: glijdende 808, halftime-snare, stotterende hats',
-    bpms: [140, 142, 144], bpm: 142, root: 32, prog: [0, 0, 1, 0], swing: 0, hue: 200,
+    bpms: [140, 142, 144], bpm: 142, root: 31, prog: [0, 0, 1, -1], swing: 0, hue: 200,
     kick: { f0: 100, f1: 40, sw: .06, dec: .6, drive: .3 }, bass: '808', glide: .14, snare: 'snare', hatF: 8000, hatG: 1, hatKind: 'metal', rolls: 1, perc: 'r', pad: 'dark', tex: 'rumble',
     pat: {
       kick: ['x.........x.....', 'x......x..x.....', 'x..x...x.....x..'],
@@ -98,7 +98,7 @@ const FILLS = { downtempo: ['tom', 'gap', 'chop', 'tom'], reggaeton: ['roll', 'c
 const PERC_KINDS = ['r', 'm', 'k', 'h', 'c', 'b', 'g', 't', 'w'];
 const TIK_KINDS = [null, 'crack', 'tight', 'metal', 'shaker', 'ride', 'trash', 'crack'];   // 0 = die van het genre
 // zoet = mooie volle akkoorden · rauw = clusters en halve tonen
-const SWEET = { downtempo: [0, 3, 7, 10, 14], reggaeton: [0, 3, 7, 10], schranz: [0, 3, 7, 12], drill: [0, 3, 7, 10] };
+const SWEET = { downtempo: [0, 3, 7, 10, 14], reggaeton: [0, 3, 7, 12, 15], schranz: [0, 3, 7, 12], drill: [0, 7, 8, 15] };   // reggaeton: warme volle mineur · drill: kale kwint met de duistere kleine sext
 const rawOf = () => (T && T.raw !== undefined ? T.raw : .5);
 const chordOf = D => rawOf() < .7 ? (D.sweet || SWEET[T.dir] || SWEET.downtempo) : D.chord;
 // variant: per tik een ander instrument binnen dezelfde soort (andere kick, andere snare, andere bas …)
@@ -120,9 +120,9 @@ function vD(D, L) {
   vdCache.set(key, o); return o;
 }
 DIRS.downtempo.mel = ['0.......2.......', '0...2.3.4.......', '4.3.2...0.2.3...']; DIRS.downtempo.scale = [0, 3, 5, 7, 10]; DIRS.downtempo.lead = 'flute';
-DIRS.downtempo.chord = [0, 5, 10, 14]; DIRS.reggaeton.mel = ['0..2..3.....2...', '0..2..3.4..3.2..', '4..3..2.0..2.3.4']; DIRS.reggaeton.scale = [0, 2, 3, 5, 7, 8, 10]; DIRS.reggaeton.lead = 'tune';
+DIRS.downtempo.chord = [0, 5, 10, 14]; DIRS.reggaeton.mel = ['0..2..4.........', '4..3..2.0..2..4.', '7..6..4.3..4.67.']; DIRS.reggaeton.scale = [0, 2, 3, 5, 7, 8, 10]; DIRS.reggaeton.lead = 'tune';
 DIRS.reggaeton.chord = [0, 3, 7, 10]; DIRS.schranz.mel = ['0...0...0...0...', '0.0.1.0.0.0.3.0.', '0010300201030020']; DIRS.schranz.scale = [0, 1, 3, 7]; DIRS.schranz.lead = 'acid';
-DIRS.schranz.chord = [0, 1, 7]; DIRS.drill.mel = ['0.......5.......', '0..3..5.6...5...', '0.3.5.6.0.6.5.3.']; DIRS.drill.scale = [0, 2, 3, 5, 7, 8, 11]; DIRS.drill.lead = 'glide';
+DIRS.schranz.chord = [0, 1, 7]; DIRS.drill.mel = ['0.....1.....0...', '4..5..4..1..0...', '7..6..5..4..5.1.']; DIRS.drill.scale = [0, 1, 3, 5, 7, 8, 11]; DIRS.drill.lead = 'bell';
 DIRS.drill.chord = [0, 3, 6, 13];
 
 /* ================= 3. elementen ================= */
