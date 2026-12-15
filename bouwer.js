@@ -96,7 +96,25 @@ const DIR_ORDER = ['downtempo', 'reggaeton', 'schranz', 'drill'];
 // zoet = mooie volle akkoorden · rauw = clusters en halve tonen
 const SWEET = { downtempo: [0, 3, 7, 10, 14], reggaeton: [0, 3, 7, 10], schranz: [0, 3, 7, 12], drill: [0, 3, 7, 10] };
 const rawOf = () => (T && T.raw !== undefined ? T.raw : .5);
-const chordOf = D => rawOf() < .7 ? SWEET[Object.keys(DIRS).find(k => DIRS[k] === D) || 'downtempo'] : D.chord;
+const chordOf = D => rawOf() < .7 ? (D.sweet || SWEET[T.dir] || SWEET.downtempo) : D.chord;
+// variant: per tik een ander instrument binnen dezelfde soort (andere kick, andere snare, andere bas …)
+const cyc = (list, cur, n) => list[((list.indexOf(cur) < 0 ? 0 : list.indexOf(cur)) + n) % list.length];
+const vdCache = new Map();
+function vD(D, L) {
+  const n = L.vr || 0; if (!n) return D;
+  const key = T.dir + L.type + n; let o = vdCache.get(key); if (o) return o;
+  o = Object.create(D);
+  const K = [1, 1.8, .55, 1.35, .75, 2.2, .65, 1.5][n], F = [1, .75, 1.45, 1.1, .65, 1.25, 1.7, .85][n];
+  if (L.type === 'kick') o.kick = { ...D.kick, dec: D.kick.dec * K, f0: D.kick.f0 * F, sw: D.kick.sw * (n % 2 ? 1.8 : .7), drive: (D.kick.drive || 0) + [0, .5, 0, 1, .2, 0, .8, .3][n] };
+  if (L.type === 'klap') o.snare = cyc(['snare', 'clap', 'dembow'], D.snare, n);
+  if (L.type === 'bas') o.bass = cyc(['808', 'roll', 'rumble', 'pluck'], D.bass, n);
+  if (L.type === 'tik') { o.hatF = D.hatF * [1, .5, 1.4, .7, 1.25, .6, 1.6, .85][n]; o.hatG = D.hatG * [1, 1.3, .8, 1.2, .9, 1.4, .8, 1.1][n]; }
+  if (L.type === 'perc') o.perc = cyc(['r', 'm', 'k', 'h', 'c'], D.perc, n);
+  if (L.type === 'akkoord') { o.pad = cyc(['warm', 'dark', 'stab'], D.pad, n); o.sweet = [[0, 3, 7, 10, 14], [0, 4, 7, 11], [0, 5, 7, 12], [0, 3, 7, 12, 15], [0, 2, 7, 10], [0, 4, 9, 14], [0, 3, 10, 17], [0, 7, 14, 19]][n]; }
+  if (L.type === 'textuur') o.tex = cyc(['rumble', 'vinyl', 'noise', 'air'], D.tex, n);
+  if (L.type === 'melodie') o.lead = cyc(['bell', 'pluck', 'acid', 'glide'], D.lead, n);
+  vdCache.set(key, o); return o;
+}
 DIRS.downtempo.mel = ['0.......2...1...', '0..2..3.4...2...', '4.3.2..04.3.2.1.']; DIRS.downtempo.scale = [0, 3, 5, 7, 10]; DIRS.downtempo.lead = 'bell';
 DIRS.downtempo.chord = [0, 5, 10, 14]; DIRS.reggaeton.mel = ['0.....2.......1.', '0..2..3.4..3..2.', '0.2.3.4.5.4.3.2.']; DIRS.reggaeton.scale = [0, 2, 3, 5, 7, 8, 10]; DIRS.reggaeton.lead = 'pluck';
 DIRS.reggaeton.chord = [0, 3, 7, 10]; DIRS.schranz.mel = ['0...0...0...0...', '0.0.1.0.0.0.3.0.', '0010300201030020']; DIRS.schranz.scale = [0, 1, 3, 7]; DIRS.schranz.lead = 'acid';
@@ -481,23 +499,23 @@ function secSteps(s) { return s.bars * 16; }
 const ovOf = (i) => i > 0 ? Math.min(T.sections[i].ov || 0, Math.floor(Math.min(T.sections[i].bars, T.sections[i - 1].bars) / 2)) : 0;
 function secStarts() { const st = []; let acc = 0; T.sections.forEach((s, i) => { acc -= ovOf(i) * 16; st.push(acc); acc += secSteps(s); }); return st; }
 function totalSteps() { const st = secStarts(), n = T.sections.length; return n ? st[n - 1] + secSteps(T.sections[n - 1]) : 0; }
-function secsAt(abs) { const st = secStarts(), out = []; T.sections.forEach((s, i) => { if (abs >= st[i] && abs < st[i] + secSteps(s)) out.push({ i, local: abs - st[i], start: st[i] }); }); return out; }
+function secsAt(abs) { const st = secStarts(), out = [], N = T.sections.length; T.sections.forEach((s, i) => { if (abs >= st[i] && abs < st[i] + secSteps(s)) out.push({ i, local: abs - st[i], start: st[i], nl: i + 1 < N ? st[i + 1] - st[i] : secSteps(s) }); }); return out; }   // nl = waar (lokaal) de volgende cel begint
 function stepToSec(abs) { const a = secsAt(abs); return a.length ? a[a.length - 1] : null; }   // de nieuwste cel telt voor de afspeelkop
-function startPlay(fromSec = 0, onEnd = null, fromStep = null) {
-  audio(); stopPlay(true);
+function startPlay(fromSec = 0, onEnd = null, fromStep = null, atT = null, keepCam = false) {
+  audio(); stopPlay(true, keepCam);
   if (!T.sections.length) return;
   let start = fromSec > 0 ? (secStarts()[fromSec] || 0) : 0;
   if (fromStep !== null) { start = clamp(fromStep - fromStep % 4, 0, Math.max(0, totalSteps() - 1)); }
   pausedAt = null;
-  const t0 = ac.currentTime + .08;
+  const t0 = atT !== null && atT > ac.currentTime + .02 ? atT : ac.currentTime + .08;
   play = { bus: newPlayBus(), startStep: start, endStep: totalSteps(), step: start, nextT: t0, t0, prevHz: {}, onEnd, started: new Set() };
   audio.dl.delayTime.setValueAtTime(stepDur() * 3, ac.currentTime);
   ui.playState(true);
 }
-function stopPlay(silent) {
+function stopPlay(silent, keepCam) {
   if (!play) return;
   play.bus.kill(); const cb = play.onEnd; play = null;
-  if (curCam && !curCam.fits && cam.pan === null) { cam.pan = curCam.x; cam.py = curCam.y; }
+  if (!keepCam && curCam && !curCam.fits && cam.pan === null) { cam.pan = curCam.x; cam.py = curCam.y; }
   if (audio.ten) { audio.ten.frequency.cancelScheduledValues(ac.currentTime); audio.ten.frequency.setTargetAtTime(10, ac.currentTime, .04); }
   if (!silent) ui.playState(false);
   if (cb && !silent) cb(false);
@@ -509,7 +527,7 @@ function tick() {
     if (play.step >= play.endStep) {           // einde van het nummer
       const p = play, endAt = p.nextT;
       play = null;
-      setTimeout(() => { p.bus.kill(); if (!play) ui.playState(false); if (p.onEnd) p.onEnd(true); }, Math.max(0, (endAt - ac.currentTime) * 1000) + 1800);
+      setTimeout(() => { p.bus.kill(); if (!play) ui.playState(false); if (p.onEnd) p.onEnd(true); if (!play && rec.state === 'rec' && rec.finish) rec.finish(); }, Math.max(0, (endAt - ac.currentTime) * 1000) + 1800);
       return;
     }
     scheduleStep(play.step, play.nextT, sd);
@@ -524,7 +542,7 @@ function scheduleStep(abs, t, sd) {
   });
 }
 function scheduleSec(at, abs, t, sd, handedOver) {
-  const D = DIR(), sec = T.sections[at.i], next = T.sections[at.i + 1] || null;
+  const DD = DIR(), D = DD, sec = T.sections[at.i], next = T.sections[at.i + 1] || null;
   const s = at.local % 16, bar = (at.local / 16) | 0, lastBar = bar === sec.bars - 1;
   const barAbs = ((abs) / 16) | 0;
   const sw = s % 2 ? sd * D.swing * .45 : 0, tt = t + sw;
@@ -537,18 +555,20 @@ function scheduleSec(at, abs, t, sd, handedOver) {
   // textuur-bed: start aan het begin van de cel, of meteen als je midden in de cel begint te spelen
   for (const L of sec.layers) {
     if (handedOver(L) && L.type !== 'textuur') continue;
+    const D = vD(DD, L);
     const c = clamp(L.edge + (rawOf() - .5) * .7, 0, 1), v = (.35 + .65 * L.size) * TYPES[L.type].gain, p = L.pitch || 0, lv = level(L.size);
     const pat = D.pat[L.type], ch = pat ? pat[lv][s] : '.';
     const hit = (time, vel) => { pulse(L, time, vel); };
     switch (L.type) {
       case 'kick':
-        if (lastBar && next && s >= 14) break;               // de kick valt even weg voor de volgende cel
-        if (has(sec, 'spanning') && at.local >= secSteps(sec) * .75) break;   // stilte voor de climax
+        if (next && at.local >= at.nl - 2 && at.local < at.nl) break;   // de kick valt even weg vlak voor de volgende cel (ook bij overlap)
+        if (has(sec, 'spanning') && at.local >= at.nl * .75) break;   // stilte voor de climax
         if (ch !== '.') { INST.kick(B, tt, v * (ch === 'o' ? .55 : 1), c, p, D); hit(tt, 1); }
         break;
       case 'klap':
-        if (lastBar && next && L.size > .45 && s >= 8) {     // roffel naar de volgende cel
-          if (s % 2 === 0 || s >= 12) { INST[D.snare](B, tt, v * (.35 + (s - 8) / 8 * .7), c); hit(tt, .7); }
+        if (next && L.size > .45 && at.local >= at.nl - 8 && at.local < at.nl) {     // roffel precies naar het begin van de volgende cel
+          const k = at.local - (at.nl - 8);
+          if (k % 2 === 0 || k >= 4) { INST[D.snare](B, tt, v * (.35 + k / 8 * .7), c); hit(tt, .7); }
           break;
         }
         if (ch === 'x') { INST[D.snare](B, tt, v, c); hit(tt, 1); }
@@ -582,7 +602,8 @@ function scheduleSec(at, abs, t, sd, handedOver) {
         break;
       }
       case 'spanning': {                                     // climax-opbouw over de hele cel
-        const n = secSteps(sec), u = at.local / n;
+        const n = at.nl, u = at.local / n;   // bij overlap: de climax is eerder klaar, precies op de inzet van de volgende cel
+        if (at.local >= n) break;
         if (at.local === 0 || abs === play.startStep) {
           const T1 = t + (n - at.local) * sd, top = 300 + L.size * 1500 + c * 800;
           const f = audio.ten.frequency; f.cancelScheduledValues(t); f.setValueAtTime(Math.max(10, f.value), t); f.exponentialRampToValueAtTime(top, T1 - .02); f.setValueAtTime(10, T1);
@@ -596,7 +617,7 @@ function scheduleSec(at, abs, t, sd, handedOver) {
           og.gain.setValueAtTime(.0001, t); og.gain.exponentialRampToValueAtTime(.13 * v, T1 - .01); og.gain.setValueAtTime(0, T1);
           o.connect(of); of.connect(og); og.connect(B.music); og.connect(B.dly); o.start(t); o.stop(T1 + .02);
         }
-        if (D === DIRS.schranz) {                            // denderende trein: rails, diesel, hoorn
+        if (T.dir === 'schranz') {                            // denderende trein: rails, diesel, hoorn
           if (at.local === 0 || abs === play.startStep) INST.rumble(B, t, t + (n - at.local) * sd, v);
           const gap = u < .33 ? 8 : u < .66 ? 4 : 2;
           if (s % gap === 0 || (gap > 2 && s % gap === 1)) INST.clack(B, tt, v * (.5 + u * .7));
@@ -626,7 +647,7 @@ function scheduleSec(at, abs, t, sd, handedOver) {
         const key = L.id + ':' + at.i;
         if (!play.started.has(key) && (at.local === 0 || abs === play.startStep)) {
           play.started.add(key);
-          const restSteps = secSteps(sec) - at.local;
+          const restSteps = (next ? Math.min(secSteps(sec), at.nl) : secSteps(sec)) - at.local;
           INST.bed(B, t, restSteps * sd, v, c, D, !!next);
           hit(t, .6);
         }
@@ -648,7 +669,7 @@ function playPos(now) {     // waar de afspeelkop nu is: [cel-index, fractie]
 }
 
 /* ================= 6. ketting: model, opslag, ongedaan maken ================= */
-function newLayer(type, size = .5, edge = .3, seed = null) { return { id: nid('l'), type, size, edge, pitch: 0, seed }; }
+function newLayer(type, size = .5, edge = .3, seed = null) { return { id: nid('l'), type, size, edge, pitch: 0, seed, vr: 0 }; }
 function newSection(bars = 8, layers = []) { return { id: nid('s'), bars, layers }; }
 function starter() {
   const S = (bars, ls) => newSection(bars, ls.map(([t, s, e]) => newLayer(t, s, e)));
@@ -672,7 +693,7 @@ function sanitize(d) {
     const bars = [2, 4, 8, 16].includes(s.bars) ? s.bars : 8;
     const layers = s.layers.filter(l => l && TYPES[l.type]).slice(0, 12).map(l => ({
       id: String(l.id || nid('l')), type: l.type, size: clamp(+l.size || .5, .1, 1), edge: clamp(+l.edge || 0, 0, 1),
-      pitch: clamp(Math.round(+l.pitch || 0), -12, 12),
+      pitch: clamp(Math.round(+l.pitch || 0), -12, 12), vr: clamp(Math.round(+l.vr || 0), 0, 7),
       seed: l.seed && Array.isArray(l.seed.steps) ? { steps: l.seed.steps.map(Number).filter(n => n >= 0 && n < 32), from: String(l.seed.from || '') } : null,
     }));
     t.sections.push({ id: String(s.id || nid('s')), bars, layers, lock: !!s.lock, ov: clamp(Math.round(+s.ov || 0), 0, 8) });
@@ -1367,17 +1388,21 @@ function camFor(W, H, now, forExport) {
   const pp = playPos(now);
   let x = (headX() - 100 + tailX()) / 2, y = 0;   // ruimte links voor het totem-kopje
   if (!fits) x = pp ? clamp(phX(pp), lo, hi) : hi;
-  if (forExport) return { x, y, zoom, base, cy, fits };
+  if (forExport) {
+    const ez = Math.min(zoom, W / 560), elo = headX() - 160 + W * .4 / ez, ehi = tailX() + 70 - W * .4 / ez, efit = elo >= ehi;
+    let ex = efit ? x : pp ? clamp(phX(pp), elo, ehi) : clamp(curCam && isFinite(curCam.x) ? curCam.x : ehi, elo, ehi);
+    return { x: ex, y, zoom: ez, base, cy, fits: efit };
+  }
   const handPan = drag && (drag.kind === 'pan' || drag.kind === 'strip' || drag.kind === 'pinch');
   if (pp && !fits && cam.pan !== null && !handPan) {          // tikken op een cel: beeld blijft staan tot het licht de rand bereikt
-    if (Math.abs(phX(pp) - cam.pan) * zoom > W * .4) { cam.sx = cam.pan; cam.pan = null; cam.py = 0; }
+    if (Math.abs(phX(pp) - cam.pan) * zoom > W * .3) { cam.sx = cam.pan; cam.pan = null; cam.py = 0; }
   }
   if (!pp && !fits && cam.pan === null && cam.sx !== null && isFinite(cam.sx)) x = clamp(cam.sx, lo, hi);   // stil: blijf waar je kijkt, niet naar het eind springen
   if (pp && !fits && cam.pan === null && cam.sx !== null && isFinite(cam.sx)) {   // meelopen met speling: niet steeds centreren
-    const m = W * .28 / zoom, px = phX(pp); x = clamp(clamp(cam.sx, px - m, px + m), lo, hi);
+    const m = W * .08 / zoom, px = phX(pp) + W * .06 / zoom; x = clamp(clamp(cam.sx, px - m, px + m), lo, hi);   // kraal net links van het midden, kleine speling
   }
   if (cam.pan !== null) { x = cam.pan; y = cam.py; cam.sx = x; }
-  else { if (cam.sx === null || !isFinite(cam.sx)) cam.sx = x; cam.sx += (x - cam.sx) * Math.min(1, frameDt * 3.5); x = cam.sx; }
+  else { if (cam.sx === null || !isFinite(cam.sx)) cam.sx = x; cam.sx += (x - cam.sx) * Math.min(1, frameDt * 5); x = cam.sx; }
   return { x, y, zoom, base, cy, fits };
 }
 
@@ -1401,7 +1426,7 @@ const VAR_PITCH = [0, -5, 3, 7, -3, 5, -7, 2], VAR_EDGE = [.3, .12, .55, .22, .7
 function varLayer(type, n) {          // n-de variant van een soort: andere toonhoogte, hardheid, en bij perc een ander ritme
   const l = trayLayer(type, type, null);
   l.pitch = ['kick', 'klap', 'spanning'].includes(type) ? Math.round(VAR_PITCH[n % 8] / 2) : VAR_PITCH[n % 8];
-  l.edge = VAR_EDGE[n % 8];
+  l.edge = VAR_EDGE[n % 8]; l.vr = n % 8;
   const ids = seedList.filter(id => seeds.get(id) && seeds.get(id).steps);
   l.seed = type === 'perc' && n > 0 && ids.length ? seeds.get(ids[(n - 1) % ids.length]) : null;
   return l;
@@ -1475,12 +1500,30 @@ function loadVersion(v) {
   blip((b, at) => INST.impact(b, at, .4));
 }
 // een vet nummer, door de bouwer zelf gemaakt: intro, groove, opbouw, climax, drop, break, tweede climax, laatste drop, outro
-function fatTrack() {
+function fatTrack(mode = 0) {   // 0 = gemiddeld, 1 = kort, 2 = lang
   const r = Math.random, j = (v, a = .08) => clamp(v + (r() - .5) * 2 * a, .1, 1);
   const sd = () => seedList.length ? seeds.get(seedList[Math.floor(r() * seedList.length)]) || null : null;
   const S = (bars, ls) => newSection(bars, ls.filter(Boolean).map(([t, sz, e, seed]) => newLayer(t, j(sz), j(e, .1), seed || null)));
   const p1 = sd(), p2 = sd(), maybe = (x, k = .5) => r() < k ? x : null;
   const O = (sec, ov) => { sec.ov = ov; return sec; };
+  const drop = (m) => S(16, [['kick', 1, .75], ['bas', 1, .82], ['tik', .95, .65], ['klap', .9, .7], ['perc', .8, .6, p2 || p1], ['akkoord', .55, .6], ['diepte', .8, .45], ['melodie', m, .5]]);
+  if (mode === 1) return [   // kort: snel ter zake, één flinke climax
+    S(4, [['textuur', .25, .15], ['akkoord', .3, .1], ['diepte', .2, .1], ['tik', .15, .15]]),
+    S(4, [['kick', .5, .3], ['bas', .5, .35], ['tik', .45, .3], ['akkoord', .35, .2], ['diepte', .4, .2]]),
+    S(4, [['spanning', 1, .8], ['melodie', .3, .3], ['akkoord', .55, .3], ['tik', .5, .4], ['bas', .35, .4]]),
+    drop(.7),
+    O(S(4, [['textuur', .5, .3], ['akkoord', .4, .15], ['diepte', .5, .15]]), 1),
+  ];
+  if (mode === 0) return [   // gemiddeld: rustige opbouw, break, climax, twee drops
+    S(4, [['textuur', .22, .15], ['akkoord', .22, .1], ['diepte', .15, .1]]),
+    S(8, [['akkoord', .35, .2], ['tik', .3, .25], ['bas', .3, .2], ['diepte', .3, .15], p1 ? ['perc', .3, .3, p1] : null]),
+    O(S(8, [['kick', .55, .3], ['bas', .55, .4], ['tik', .5, .35], ['klap', .4, .35], ['textuur', .35, .3], ['diepte', .45, .2]]), 1),
+    S(4, [['akkoord', .7, .15], ['textuur', .65, .35], ['diepte', .6, .2], ['tik', .2, .15]]),
+    S(8, [['spanning', .95, .75], ['melodie', .3, .3], ['akkoord', .55, .3], ['textuur', .5, .4], ['tik', .45, .4], ['bas', .35, .4]]),
+    drop(.45),
+    O(S(8, [['kick', .95, .7], ['bas', .95, .85], ['tik', .9, .7], ['klap', .85, .75], ['perc', .7, .6, p1], ['diepte', .75, .45], ['melodie', .8, .6]]), 2),
+    S(4, [['textuur', .5, .3], ['akkoord', .4, .15], ['diepte', .45, .15], ['tik', .2, .2]]),
+  ];
   return [   // rustige opbouw in korte cellen (niet uitgerekt), met overlappende overgangen en een volle diepte-laag
     S(8, [['textuur', .22, .15], ['akkoord', .22, .1], ['diepte', .15, .1]]),
     O(S(4, [['textuur', .3, .2], ['akkoord', .3, .12], ['tik', .12, .15], ['diepte', .2, .12]]), 1),
@@ -1500,19 +1543,20 @@ function fatTrack() {
 let fatSeen = (() => { try { return localStorage.getItem('bp-meteoor') === '1'; } catch (e) { return false; } })();
 // pauze / verder en terug naar het begin (vaste knopjes linksonder, altijd in beeld)
 function togglePause() {
-  if (rec.state === 'rec') return;
   if (play) { const st = Math.floor(play.startStep + Math.max(0, ac.currentTime - play.t0) / stepDur()); stopPlay(); pausedAt = st < totalSteps() ? st : null; }
   else startPlay(0, null, pausedAt);
 }
-function restartPlay() { if (rec.state === 'rec') return; pausedAt = null; cam.pan = null; startPlay(0); }
+function restartPlay() { pausedAt = null; cam.pan = null; startPlay(0); }
 const ppPos = () => [40 + SAFE.l, BOTY() - 40], rsPos = () => [88 + SAFE.l, BOTY() - 40];
 const rawGeom = () => ({ x: W - 26 - SAFE.r, y0: H * .36, y1: H * .64 });   // boven = rauw, onder = zoet
 function setRawFromY(sy) { const g = rawGeom(); T.raw = Math.round(clamp((g.y1 - sy) / (g.y1 - g.y0), 0, 1) * 100) / 100; applyRaw(); }
+let fatIdx = -1;   // komeet: 1e tik gemiddeld, 2e kort, 3e lang, dan weer rond
 function loadFat() {
+  fatIdx = (fatIdx + 1) % 3;
   fatSeen = true; try { localStorage.setItem('bp-meteoor', '1'); } catch (e) {}
   if (T.sections.length) saveVersion();
   stopPlay(true);
-  change(() => { T.sections = fatTrack(); });
+  change(() => { T.sections = fatTrack(fatIdx); });
   cam.pan = null; cam.sx = null; cam.uz = 1;
   startPlay(0);
 }
@@ -1557,13 +1601,14 @@ function stripGeom() { const w = Math.min(W * .46, 520); return { x0: (W - w) / 
 const stripMap = (wx, sg) => sg.x0 + clamp((wx - headX()) / (tailX() - headX() || 1), 0, 1) * sg.w;
 const stripUnmap = (sx, sg) => headX() + clamp((sx - sg.x0) / sg.w, 0, 1) * (tailX() - headX());
 
+const recHide = () => rec.state === 'rec';
 const rec = { state: 'idle', t0: 0, secs: 1, blob: null, name: '', cancel: null, bad: -9 };
 const recPos = () => [W - 40 - SAFE.r, TOPY()];
 function drawUI(g, W, H, pt, now) {
   g.save();
   if (ptr.on) { const R = drag ? 120 : 80, gc = mixc(LK().glow, W3, .4), gr = g.createRadialGradient(ptr.x, ptr.y, 0, ptr.x, ptr.y, R);
     gr.addColorStop(0, rgba(gc, drag ? .24 : .1)); gr.addColorStop(1, rgba(gc, 0)); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(ptr.x, ptr.y, R, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over'; }
-  if (T.sections.length) {
+  if (T.sections.length && !recHide()) {
     const [px, py] = ppPos(), [qx, qy] = rsPos(), h1 = hoverUI && hoverUI.pp ? 1 : 0, h2 = hoverUI && hoverUI.rs ? 1 : 0;
     const beat = 60 / T.bpm, ph = ((now % beat) + beat) % beat / beat, pu = play ? Math.pow(1 - ph, 3) : 0, gc = LK().glow;
     const R = 20 * (1 + h1 * .1);
@@ -1577,14 +1622,14 @@ function drawUI(g, W, H, pt, now) {
     const a = .55 + h2 * .4; g.fillStyle = `rgba(255,255,255,${a})`;                        // terug naar het begin
     g.fillRect(qx - 9, qy - 8, 3.5, 16); g.beginPath(); g.moveTo(qx + 8, qy - 8); g.lineTo(qx - 4, qy); g.lineTo(qx + 8, qy + 8); g.closePath(); g.fill();
   }
-  { // rond pijltje: opnieuw beginnen met een lege sliert
+  if (!recHide()) { // rond pijltje: opnieuw beginnen met een lege sliert
     const [ex, ey] = emptyPos(), hv = hoverUI && hoverUI.empty ? 1 : 0, r = 11 * (1 + hv * .15), a0 = -Math.PI * .35 + hv * Math.sin(pt * 6) * .2, a1 = a0 + Math.PI * 1.65;
     g.beginPath(); g.arc(ex, ey, r, a0, a1); g.lineWidth = 3.2; g.lineCap = 'round'; g.strokeStyle = `rgba(255,255,255,${.55 + hv * .4})`; g.stroke();
     const hx = ex + Math.cos(a1) * r, hy = ey + Math.sin(a1) * r, tx = -Math.sin(a1), ty = Math.cos(a1);
     g.beginPath(); g.moveTo(hx + tx * 6, hy + ty * 6); g.lineTo(hx - ty * 5 - tx * 1, hy + tx * 5 - ty * 1); g.lineTo(hx + ty * 5 - tx * 1, hy - tx * 5 - ty * 1); g.closePath();
     g.fillStyle = `rgba(255,255,255,${.55 + hv * .4})`; g.fill();
   }
-  { // meteoor: een vet gegenereerd nummer
+  if (!recHide()) { // meteoor: een vet gegenereerd nummer
     const [fx, fy] = fatPos(), hv = hoverUI && hoverUI.fat ? 1 : 0, beat = 60 / T.bpm, ph = ((now % beat) + beat) % beat / beat, pu = Math.pow(1 - ph, 4);
     const r = 11 * (1 + hv * .18 + pu * .12), gc = mixc(LK().glow, [255, 170, 40], .55);
     if (!fatSeen) {   // knipperende cirkel: hier begint het
@@ -1600,7 +1645,7 @@ function drawUI(g, W, H, pt, now) {
     for (let i = 0; i < 7; i++) { const q = i / 7 * TAU + pt * .6, L = r * (1.35 + .25 * Math.sin(pt * 5 + i)); g.beginPath(); g.moveTo(fx + Math.cos(q) * r * .9, fy + Math.sin(q) * r * .9); g.lineTo(fx + Math.cos(q) * L, fy + Math.sin(q) * L); g.lineWidth = 1.6; g.strokeStyle = rgba(mixc(gc, W3, .5), .85); g.stroke(); }
   }
   // zwevende vormen
-  for (const it of gal) {
+  for (const it of recHide() ? [] : gal) {
     const a = clamp(.5 + (it.depth - .62) / .55 * .5, .5, 1) * (drag && drag.src === it ? .5 : 1);
     if (it.kind === 'egg') {
       const on = listen.on, fl = on ? Math.max(0, 1 - (performance.now() - listen.last) / 250) : 0, r = it.r;
@@ -1617,6 +1662,11 @@ function drawUI(g, W, H, pt, now) {
     const col = it.kind === 'type' ? LK().col[it.type] : seedLook(it.id).a;
     if (!lowFx) { const R = it.r * 2.2, gr = g.createRadialGradient(it.x, it.y, 0, it.x, it.y, R); gr.addColorStop(0, rgba(col, .16 + it.hov * .25)); gr.addColorStop(1, rgba(col, 0)); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(it.x, it.y, R, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over'; }
     drawElem(g, l, it.x, it.y, { r: it.type === 'textuur' ? it.r * .7 : it.r, n: 1, span: it.r * 1.2, loops: 1, col: it.kind === 'type' ? hueRot(LK().col[it.type], varK(l) * 13) : null, alpha: a });
+  }
+  if (!recHide()) {
+  if (fatIdx >= 0) {   // welke komeet-lengte: 1, 2 of 3 stipjes (gemiddeld, kort, lang)
+    const [fx, fy] = fatPos(), n = [2, 1, 3][fatIdx];
+    for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(fx - 8 + k * 8, fy + 22, 2.4, 0, TAU); g.fillStyle = k < n ? 'rgba(255,255,255,.9)' : 'rgba(255,255,255,.2)'; g.fill(); }
   }
   // flesje: tussendoor bewaren · druppels: eerdere versies
   const [vx, vy] = vialPos(), vh = hoverUI && hoverUI.vial ? 1 : 0, vf = clamp(1 - (performance.now() / 1000 - verFx) / .6, 0, 1);
@@ -1664,6 +1714,7 @@ function drawUI(g, W, H, pt, now) {
       ball(g, x, sg.y, 4, [255, 255, 255]);
     }
   }
+  }
   if (selOn()) {
     const l = sel.layer, v = vis.layer(l), x = (v.x - curCam.x) * curCam.zoom + W / 2, y = (v.y - curCam.y) * curCam.zoom + H * curCam.cy;
     const nowp = performance.now(), left = (sel.until - nowp) / SEL_MS, R = radius(l) * curCam.zoom + 12, fl = sel.flash ? Math.max(0, 1 - (nowp - sel.flash) / 350) : 0;
@@ -1695,22 +1746,42 @@ function drawUI(g, W, H, pt, now) {
   // discobal: video opnemen
   const [rx, ry] = recPos(), shake = performance.now() / 1000 - rec.bad < .5 ? Math.sin(pt * 60) * 3 : 0;
   const rl = trayLayer('rec', 'tik', null); rl.edge = 1; const rlv = vis.layer(rl); rlv.spawn = 1; rlv.tt = pt;
-  if (rec.state !== 'idle') {
+  if (rec.state === 'rec') {
     const c = rec.state === 'rec' ? [255, 60, 80] : [255, 196, 60], a = .35 + .25 * Math.sin(pt * (rec.state === 'rec' ? 6 : 3));
     const gr = g.createRadialGradient(rx, ry, 0, rx, ry, 42); gr.addColorStop(0, rgba(c, a)); gr.addColorStop(1, rgba(c, 0));
     g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(rx, ry, 42, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over';
   }
   rlv.pulse = rec.state === 'rec' ? .6 : 0;
-  drawElem(g, rl, rx + shake, ry + (rec.state === 'done' ? Math.sin(pt * 5) * 3 : 0), { r: 15 });
+  drawElem(g, rl, rx + shake, ry, { r: 15 });
   if (rec.state === 'rec') {
     const f = clamp((performance.now() - rec.t0) / 1000 / rec.secs, 0, 1);
     g.beginPath(); g.arc(rx, ry, 22, -Math.PI / 2, -Math.PI / 2 + f * TAU); g.lineWidth = 3; g.lineCap = 'round'; g.strokeStyle = rgba(C.pink, .9); g.stroke();
   }
+  for (let i = liveFx.length - 1; i >= 0; i--) {   // live meegespeeld: een ring waar je tikte
+    const F = liveFx[i], e = (pt - F.t) / (F.hold ? 1.2 : .6); if (e >= 1) { liveFx.splice(i, 1); continue; }
+    const R = (F.big ? 30 : 20) + e * (F.rew ? 140 : 80);
+    g.beginPath(); g.arc(F.x, F.y, R, 0, TAU); g.lineWidth = (F.big ? 5 : 3) * (1 - e); g.strokeStyle = rgba(F.c, .8 * (1 - e)); g.stroke();
+  }
+  if (rec.state === 'ask') {   // na het opnemen: bewaren (vinkje) of weggooien (kruis)
+    g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, W, H);
+    const q = askGeom(), bob = Math.sin(pt * 4) * 3;
+    ball(g, q.a[0], q.a[1] + bob, q.r, C.lime); ball(g, q.b[0], q.b[1] - bob, q.r * .8, C.red);
+    g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = 'rgba(255,255,255,.95)';
+    g.lineWidth = q.r * .16; g.beginPath(); g.moveTo(q.a[0] - q.r * .35, q.a[1] + bob); g.lineTo(q.a[0] - q.r * .08, q.a[1] + q.r * .28 + bob); g.lineTo(q.a[0] + q.r * .38, q.a[1] - q.r * .3 + bob); g.stroke();
+    const k = q.r * .28; g.lineWidth = q.r * .13; g.beginPath(); g.moveTo(q.b[0] - k, q.b[1] - k - bob); g.lineTo(q.b[0] + k, q.b[1] + k - bob); g.moveTo(q.b[0] + k, q.b[1] - k - bob); g.lineTo(q.b[0] - k, q.b[1] + k - bob); g.stroke();
+  }
   g.restore();
 }
+function askGeom() { const r = Math.min(46, W * .1); return { r, a: [W / 2 - r * 1.6, H / 2], b: [W / 2 + r * 1.6, H / 2] }; }
 function pickUI(sx, sy) {
+  if (rec.state === 'ask') { const q = askGeom(); if (Math.hypot(sx - q.a[0], sy - q.a[1]) < q.r + 8) return { ask: 'save' }; if (Math.hypot(sx - q.b[0], sy - q.b[1]) < q.r + 8) return { ask: 'no' }; return { block: true }; }
   const [rx, ry] = recPos();
   if (Math.hypot(sx - rx, sy - ry) < 26) return { rec: true };
+  if (recHide()) {   // tijdens opnemen: alleen stijl en karakter, de rest is weg
+    for (const d of dirDots()) if (Math.hypot(sx - d.x, sy - d.y) < 20) return { dir: d };
+    const rg = rawGeom(); if (Math.abs(sx - rg.x) < 22 && sy > rg.y0 - 18 && sy < rg.y1 + 18) return { raw: true };
+    return null;
+  }
   const [vx, vy] = vialPos(); if (Math.hypot(sx - vx, sy - vy) < 22) return { vial: true };
   const [ex, ey] = emptyPos(); if (Math.hypot(sx - ex, sy - ey) < 19) return { empty: true };
   const [fx, fy] = fatPos(); if (Math.hypot(sx - fx, sy - fy) < 26) return { fat: true };
@@ -1748,6 +1819,9 @@ function build() {
     <ul>
       <li><b>Linksonder</b> (altijd in beeld): de ronde knop = spelen / pauze / verder waar je was (de groene boog laat zien hoe ver je was); het streepje met pijl ernaast = terug naar het begin. Ook het beeldje met de gele sprieten aan het begin van de lijn is een speel/pauze-knop, en met de tijdlijn onderaan spring je naar een plek. Tikken op cellen en vormen start niets: dat werkt alleen op de vormen zelf (een tik = even horen).</li>
       <li><b>De lichtstreep rechts</b>: het karakter van het hele nummer. Sleep het bolletje omlaag = zoet (mooie volle akkoorden, zacht, meer galm, het beeld wordt warm en wazig) of omhoog = rauw (verzadigd, korrelig, scherp, alle vormen worden stekeliger). Het midden is de standaard.</li>
+      <li><b>Live meespelen</b> terwijl hij speelt, in de lege ruimte: tik = extra kick, veeg omhoog/omlaag = snare, veeg opzij = bas, vasthouden = break (drums even weg), heen en weer schudden = een maat terugspoelen. Alles valt precies op de maat.</li>
+      <li><b>Komeet</b>: 1e tik = gemiddeld nummer, 2e = kort, 3e = lang (de stipjes eronder laten zien welke).</li>
+      <li><b>Opnemen</b> (discobal): neemt staand telefoonformaat op vanaf waar je bent. Tijdens het opnemen verdwijnt alles eromheen, maar je kunt de vormen, de stijl en zoet ↔ rauw nog veranderen. Nog een keer drukken = stoppen; dan kies je vinkje (bewaren) of kruis (weggooien).</li>
       <li><b>Middelste muisknop</b> op een bel haalt de hele bel weg (ongedaan maken kan).</li>
       <li><b>Melodie</b> (de glanzende sikkel met het vonkje): een korte, hoge melodielijn. Elk genre zijn eigen klank; groter = drukkere lijn.</li>
       <li><b>Diepte</b> (de donkere kern met lichtringen): een zuivere sub en een warm, breed bed eronder. Maakt het geheel voller en volwassener.</li>
@@ -1812,8 +1886,11 @@ function restartIfPlaying() { if (play) { const pp = playPos(ac.currentTime); st
 // stijl of tempo omgooien zonder opnieuw te beginnen: speel door vanaf de volgende tel
 const curStep = () => play ? Math.max(play.startStep, play.startStep + (ac.currentTime - play.t0) / stepDur()) : null;
 function swapKeepPlaying(fn) {
-  const st = curStep(); fn();
-  if (st !== null) startPlay(0, null, Math.ceil(st / 4) * 4);
+  if (!play) { fn(); return; }
+  const p = play, sdo = stepDur(); let target = Math.ceil(curStep() / 4) * 4, tAt = p.t0 + (target - p.startStep) * sdo;
+  while (tAt < ac.currentTime + .05) { target += 4; tAt += 4 * sdo; }   // op de volgende tel van het lopende raster: geen hapering
+  const onEnd = p.onEnd; fn();
+  startPlay(0, onEnd, target, tAt, true);
 }
 function setDir(key, x, y) {
   if (key === T.dir) return;
@@ -1854,15 +1931,15 @@ function pick(sx, sy, skip) {
 function insertIndex(wx) { let i = 0; for (const s of T.sections) { if (wx > vis.sec(s).x) i++; } return i; }
 function addLayerTo(sec, type, seed, from) {
   const ex = sec.layers.find(l => l.type === type);
-  if (ex) { ex.size = clamp(ex.size + .15, .1, 1); if (seed) ex.seed = seed; if (from) { ex.pitch = from.pitch || 0; ex.edge = from.edge; } vis.layer(ex).pulse = 1; return ex; }
-  const l = newLayer(type, from && from.size ? from.size : START_SIZE[type] || .5, from ? from.edge : .3, seed); if (from) l.pitch = from.pitch || 0; sec.layers.push(l); return l;
+  if (ex) { ex.size = clamp(ex.size + .15, .1, 1); if (seed) ex.seed = seed; if (from) { ex.pitch = from.pitch || 0; ex.edge = from.edge; ex.vr = from.vr || 0; } vis.layer(ex).pulse = 1; return ex; }
+  const l = newLayer(type, from && from.size ? from.size : START_SIZE[type] || .5, from ? from.edge : .3, seed); if (from) { l.pitch = from.pitch || 0; l.vr = from.vr || 0; } sec.layers.push(l); return l;
 }
 function removeLayer(l) {
   change(() => { for (const s of T.sections) { const i = s.layers.indexOf(l); if (i >= 0) s.layers.splice(i, 1); } T.sections = T.sections.filter(s => s.layers.length); });
 }
 function preview(l) {
   if (play || !ac) return;
-  const b = newPlayBus(), D = DIR(), t = ac.currentTime + .02, v = (.35 + .65 * l.size) * TYPES[l.type].gain, c = clamp(l.edge + (rawOf() - .5) * .7, 0, 1), p = l.pitch || 0, r0 = D.root;
+  const b = newPlayBus(), D = vD(DIR(), l), t = ac.currentTime + .02, v = (.35 + .65 * l.size) * TYPES[l.type].gain, c = clamp(l.edge + (rawOf() - .5) * .7, 0, 1), p = l.pitch || 0, r0 = D.root;
   ({ kick: () => INST.kick(b, t, v, c, p, D), klap: () => INST[D.snare](b, t, v, c), tik: () => INST.hat(b, t, v, c, false, D),
      bas: () => INST.bass(b, t, r0 + p, v, c, D, stepDur() * 2, false, 0), perc: () => INST.perc(b, t, v, c, p, D.perc),
      akkoord: () => INST.chord(b, t, chordOf(D).map(x => r0 + 36 + x + p), .5, v * .5, c, 'stab'), textuur: () => INST.bed(b, t, 1, v, c, D, false), spanning: () => INST.impact(b, t, v), melodie: () => INST.lead(b, t, r0 + 48 + p, .3, v, c, D, 0), diepte: () => INST.depth(b, t, r0 + p - (r0 > 33 ? 12 : 0), 1.2, v, c) })[l.type]();
@@ -1917,7 +1994,7 @@ function onDown(e) {
   audio();
   if (e.pointerType === 'touch' && pointers.size === 0) selClear = null;
   const [sx, sy] = sxy(e); pointers.set(e.pointerId, [sx, sy]);
-  if (pointers.size === 2 && !listen.on && rec.state !== 'rec') {
+  if (pointers.size === 2 && !listen.on) {
     const [a, b] = [...pointers.values()], d0 = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
     selClear = null;
     if (selOn() && !locked(T.sections.find(s => s.layers.includes(sel.layer))) && !(drag && drag.layer && drag.layer !== sel.layer)) {
@@ -1939,15 +2016,15 @@ function onDown(e) {
   if (sx > W - 90 && sy > H - 90) { cornerDown(); return; }
   if (listen.on) { e.preventDefault(); tapIn(); return; }
   if (e.button === 1) {   // middelste knop: op een bel = hele bel weg (terug te halen met ongedaan maken), elders = stop
-    e.preventDefault(); if (rec.state === 'rec') return;
+    e.preventDefault();
     const h = pick(sx, sy), sec = h && (h.sec || (h.layer && T.sections.find(x => x.layers.includes(h.layer))));
     if (sec && !locked(sec)) { change(() => { T.sections = T.sections.filter(x => x !== sec); }); blip((b, t) => INST.impact(b, t, .5)); }
     else if (!sec) stopPlay();
     return;
   }
   const u = pickUI(sx, sy);
+  if (rec.state === 'ask') { if (u && u.ask && e.button === 0) { if (u.ask === 'save') saveVideo(); else { rec.state = 'idle'; rec.blob = null; } } return; }
   if (u && u.rec) { if (e.button === 0) recClick(); return; }
-  if (rec.state === 'rec') return;
   if (u) {
     e.preventDefault();
     if (u.ver) {
@@ -1970,7 +2047,7 @@ function onDown(e) {
     if (e.pointerType === 'touch' && selOn()) { selFlash(); return; }
     if (it.kind === 'egg') { drag = { kind: 'egg', src: it, id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false, hold: setTimeout(startListen, 550) }; return; }
     const tl = it.kind === 'type' ? varLayer(it.type, it.var || 0) : null;
-    const fake = tl ? { ...newLayer(it.type, START_SIZE[it.type] || .5, tl.edge, tl.seed), pitch: tl.pitch } : newLayer('perc', .5, .3, seeds.get(it.id));
+    const fake = tl ? { ...newLayer(it.type, START_SIZE[it.type] || .5, tl.edge, tl.seed), pitch: tl.pitch, vr: tl.vr } : newLayer('perc', .5, .3, seeds.get(it.id));
     drag = { kind: 'new', fake, src: it, id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false, overCanvas: false, wx: 0, wy: 0 };
     return;
   }
@@ -2007,12 +2084,58 @@ function onDown(e) {
     d.hold = setTimeout(() => { if (drag !== d || d.moved) return; d.done = true; d.kind = 'held'; toggleLock(d.sec); }, 650);
     return;
   }
+  if (play && !hit.layer && !hit.sec) {   // tijdens het spelen is de lege ruimte een instrument: tik = kick, veeg = snare/bas, vasthouden = break, schudden = terugspoelen
+    const d = { ...base, kind: 'live', t0: performance.now(), x0: sx, y0: sy, lx: sx, ldx: 0, flips: [] };
+    d.hold = setTimeout(() => { if (drag === d && !d.moved && !d.shook) { d.brk = true; liveBreak(true, sx, sy); } }, 420);
+    drag = d; return;
+  }
   drag = { ...base, kind: 'pan' };
+}
+// ---------- live meespelen ----------
+const liveFx = [];
+function liveGrid(ahead = 1) {   // eerstvolgende zestiende op het lopende raster
+  const sd = stepDur(), k = Math.max(0, Math.ceil((ac.currentTime + .012 - play.t0) / sd)) + (ahead - 1);
+  return { t: play.t0 + k * sd, step: play.startStep + k, sd };
+}
+function liveHit(kind, x, y) {
+  if (!play) return;
+  const D = DIR(), B = play.bus, g = liveGrid(), root = D.root + D.prog[((g.step / 16) | 0) % D.prog.length], c = clamp(.45 + (rawOf() - .5) * .7, 0, 1);
+  if (kind === 'kick') INST.kick(B, g.t, .95, c, 0, D);
+  else if (kind === 'klap') INST[D.snare](B, g.t, .9, c);
+  else INST.bass(B, g.t, root, .85, c, D, g.sd * 2, true, 0);
+  liveFx.push({ x, y, t: performance.now() / 1000, c: LK().col[kind === 'bas' ? 'bas' : kind], big: kind === 'kick' });
+}
+function liveBreak(on, x, y) {
+  if (!play) return;
+  const p = play.bus.drum.gain, t = ac.currentTime;
+  p.cancelScheduledValues(t); p.setTargetAtTime(on ? 0 : 1, t, on ? .02 : .01);
+  if (on) liveFx.push({ x, y, t: performance.now() / 1000, c: W3, hold: true });
+}
+function liveRewind(x, y) {
+  if (!play) return;
+  const p = play, sd = stepDur(); let tgt = Math.ceil(curStep() / 4) * 4, tAt = p.t0 + (tgt - p.startStep) * sd;
+  while (tAt < ac.currentTime + .09) { tgt += 4; tAt += 4 * sd; }
+  const B = p.bus, t = ac.currentTime, o = ac.createOscillator(), og = ac.createGain();   // bandje dat terugspoelt
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(70, tAt);
+  og.gain.setValueAtTime(.12, t); og.gain.exponentialRampToValueAtTime(.001, tAt); o.connect(og); og.connect(B.music); o.start(t); o.stop(tAt + .02);
+  noiseHit(B.music, t, .25, 'bandpass', 2500, tAt - t + .02, 2);
+  startPlay(0, p.onEnd, Math.max(0, tgt - 16), tAt, true);
+  liveFx.push({ x, y, t: performance.now() / 1000, c: mixc(LK().glow, W3, .4), rew: true });
 }
 function onMove(e) {
   if (!isOpen) return;
   const [sx, sy] = sxy(e);
   if (pointers.has(e.pointerId)) pointers.set(e.pointerId, [sx, sy]);
+  if (drag && drag.kind === 'live' && drag.id === e.pointerId) {   // schudden = terugspoelen
+    const dx = sx - drag.lx;
+    if (Math.abs(dx) > 6) {
+      const sg = Math.sign(dx), n = performance.now();
+      if (drag.ldx && sg !== drag.ldx) { drag.flips = drag.flips.filter(q => n - q < 650); drag.flips.push(n); if (drag.flips.length >= 3) { drag.flips = []; drag.shook = true; liveRewind(sx, sy); } }
+      drag.ldx = sg; drag.lx = sx;
+    }
+    if (!drag.moved && Math.hypot(sx - drag.x0, sy - drag.y0) > 10) { drag.moved = true; if (!drag.brk) clearTimeout(drag.hold); }
+    return;
+  }
   if (drag && drag.kind === 'pinchL') {
     if (pointers.size >= 2) {
       const [a, b] = [...pointers.values()], k = Math.hypot(a[0] - b[0], a[1] - b[1]) / drag.d0, l = drag.layer;
@@ -2099,6 +2222,15 @@ function onUp(e) {
   const d = drag; drag = null; cv.style.cursor = 'default';
   if (e.pointerType === 'touch') ptr.on = false;
   if (sel && d.layer === sel.layer) sel.until = performance.now() + SEL_MS;
+  if (d.kind === 'live') {
+    const [ux, uy] = sxy(e), dist = Math.hypot(ux - d.x0, uy - d.y0), dur = performance.now() - d.t0;
+    if (d.brk) liveBreak(false);
+    else if (!d.shook) {
+      if (dist < 12 && dur < 380) liveHit('kick', ux, uy);
+      else if (dist > 45 && dur < 600) liveHit(Math.abs(uy - d.y0) > Math.abs(ux - d.x0) ? 'klap' : 'bas', ux, uy);
+    }
+    return;
+  }
   if (d.kind === 'raw') { afterChange(); return; }
   if (d.kind === 'grow') { l2ring(d.layer); afterChange(); return; }
   if (d.kind === 'strip') { seekTo(stripUnmap(sxy(e)[0], stripGeom())); return; }
@@ -2217,7 +2349,7 @@ function frame() {
     else lv.pulse = .5 + .3 * Math.sin(pt * 20);
   }
   draw(g2, W, H, curCam, now, pt, lowFx, dpr, true);
-  if (rec.state === 'rec' && exportG) draw(exportG, 1280, 720, camFor(1280, 720, now, true), now, pt, false, 1, false);
+  if (rec.state === 'rec' && exportG) draw(exportG, 720, 1280, camFor(720, 1280, now, true), now, pt, false, 1, false);
   raf = requestAnimationFrame(frame);
 }
 
@@ -2231,15 +2363,14 @@ function pickMime() {
 }
 function recClick() {
   if (rec.state === 'idle') exportVideo();
-  else if (rec.state === 'rec') { if (rec.cancel) rec.cancel(); }
-  else saveVideo();
+  else if (rec.state === 'rec') { if (rec.finish) rec.finish(); }
 }
 function exportVideo() {
   if (!T.sections.length) { rec.bad = performance.now() / 1000; return; }
   const mime = pickMime(); if (!mime) { rec.bad = performance.now() / 1000; return; }
-  audio(); stopPlay(true); if (listen.on) stopListen();
+  audio(); if (listen.on) stopListen();
   const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm', secs = totalSteps() * stepDur();
-  const ec = document.createElement('canvas'); ec.width = 1280; ec.height = 720; exportG = ec.getContext('2d');
+  const ec = document.createElement('canvas'); ec.width = 720; ec.height = 1280;   // staand, telefoonformaat exportG = ec.getContext('2d');
   const vs = ec.captureStream(30), ad = ac.createMediaStreamDestination(); out.connect(ad); recDest = ad;
   const stream = new MediaStream([...vs.getVideoTracks(), ...ad.stream.getAudioTracks()]);
   let mr, cancelled = false;
@@ -2248,15 +2379,16 @@ function exportVideo() {
   catch (err) { cleanup(); rec.bad = performance.now() / 1000; return; }
   const chunks = []; mr.ondataavailable = ev => { if (ev.data && ev.data.size) chunks.push(ev.data); };
   rec.state = 'rec'; rec.t0 = performance.now(); rec.secs = secs + 1.8;
-  rec.cancel = () => { cancelled = true; stopPlay(); try { mr.stop(); } catch (x) {} cleanup(); rec.state = 'idle'; };
+  rec.cancel = () => { cancelled = true; try { mr.stop(); } catch (x) {} cleanup(); rec.state = 'idle'; };
+  rec.finish = () => { rec.finish = null; try { mr.stop(); } catch (x) {} };   // stoppen = altijd de vraag: bewaren of niet
   mr.onstop = () => {
     cleanup(); if (cancelled) return;
     rec.blob = new Blob(chunks, { type: mime.split(';')[0] });
     rec.name = `nummer-${T.dir}-${T.bpm}bpm-${new Date().toISOString().slice(0, 10)}.${ext}`;
-    rec.state = 'done';
+    rec.state = 'ask';
   };
   mr.start(1000);
-  startPlay(0, () => { if (!cancelled) setTimeout(() => { try { mr.stop(); } catch (x) {} }, 200); });
+  if (!play) startPlay(0, null, pausedAt);   // opnemen begint waar je bent
 }
 async function saveVideo() {
   const b = rec.blob; if (!b) { rec.state = 'idle'; return; }

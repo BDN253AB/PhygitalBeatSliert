@@ -15,12 +15,13 @@ Een tekstloze, phygital nummer-bouwer. Vormen zweven als een sterrenstelsel rond
 - **Diepte**: een sub en warm breed bed eronder voor een vol, volwassen geluid.
 - **Melodie**: een korte, hoge lijn met per genre een eigen klank (bel, pluck, acid, glijdend). In schranz wordt de climax een denderende trein.
 - **Middelste muisknop** op een bel haalt de hele bel weg.
+- **Live meespelen** tijdens het afspelen, in de lege ruimte: tik = kick, veeg = snare of bas, vasthouden = break, schudden = terugspoelen. Alles op de maat.
 - **Overgangen**: schuif een cel over de vorige heen voor een kortere, punchier overgang.
 - **Zoet ↔ rauw**: de lichtstreep rechts verandert het karakter van het hele nummer.
 - **Climax bouwen** met de wervelkegel (spanning).
 - **Tijdlijn** onderaan: klik of sleep om naar een plek te springen.
-- **Bewaren**: het flesje bewaart een versie; de discobal rechtsboven neemt het nummer op als video.
-- **Meteoor** linksboven laadt een voorbeeldnummer met opbouw en climax.
+- **Bewaren**: het flesje bewaart een versie. De discobal neemt staand (telefoonformaat) op vanaf waar je bent; tijdens het opnemen kun je blijven tweaken en van genre wisselen. Bij stoppen kies je: bewaren of weggooien.
+- **Komeet** linksboven laadt een voorbeeldnummer met opbouw en climax: 1e tik gemiddeld, 2e kort, 3e lang.
 
 Uitleg in de app: druk op **H**, of tik op een telefoon 5× rechtsonder en houd de laatste vast.
 
