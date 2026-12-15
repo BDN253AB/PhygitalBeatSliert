@@ -1857,7 +1857,7 @@ function updateGalaxy(dt, pt) {
     it.x = clamp(W / 2 + Math.cos(it.th) * Rx, it.r + 14 + SAFE.l, W - it.r - 56 - SAFE.r);
     const off = it.r * .8 + Math.abs(s) * Math.max(0, room - it.r * 1.8);
     it.y = spineSY + (s < 0 ? -1 : 1) * (galBand + off) + Math.sin(pt * .6 + it.wob) * 4;
-    it.y = clamp(it.y, TOPY() + 34 + it.r, BOTY() - (W < 560 ? 128 : 88) - it.r);   // niet over de knoppen boven en onder
+    it.y = clamp(it.y, TOPY() + 34 + it.r, BOTY() - 88 - it.r);   // niet over de knoppen boven en onder
   }
   for (const it of gal) { it.x += it.ox || 0; }
   for (let i = 0; i < gal.length; i++) for (let j = i + 1; j < gal.length; j++) {   // niet over elkaar: zachtjes uit elkaar duwen
@@ -1985,7 +1985,7 @@ function toggleLoop(sec) {
   play.loop = { a, b, sec }; cam.pan = null;
 }
 function restartPlay() { pausedAt = null; cam.pan = null; startPlay(0); }
-const ppPos = () => [40 + SAFE.l, BOTY() - 40], rsPos = () => [88 + SAFE.l, BOTY() - 40], cleanPos = () => W < 560 ? [40 + SAFE.l, BOTY() - 92] : [134 + SAFE.l, BOTY() - 40];   // telefoon: boven de pauzeknop, anders valt hij onder de genre-bolletjes
+const ppPos = () => [40 + SAFE.l, BOTY() - 40], rsPos = () => [88 + SAFE.l, BOTY() - 40], cleanPos = () => [W - 92 - SAFE.r, TOPY()];   // oogje rechtsboven naast de opnameknop
 // schoon afspelen: de zwevende vormen verdwijnen, het nummer speelt met de lijn mee; vormen in de bellen blijven aanpasbaar
 let clean = false, cleanF = 0;
 function toggleClean() {
