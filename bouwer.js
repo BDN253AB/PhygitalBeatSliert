@@ -1156,7 +1156,7 @@ function consumePulses(now, pt) {
       const lv = vis.layer(l);
       while (lv.pq.length && lv.pq[0][0] <= now) {
         const [, pv] = lv.pq.shift(); lv.pulse = Math.max(lv.pulse, pv); lv.hitAt = pt; lv.hits = (lv.hits || 0) + 1;
-        if (l.type === 'kick') { sv.bump = Math.max(sv.bump || 0, pv); if (vis.sec(s).energy > (clean ? .3 : .55) && pv > .6) camKick = Math.max(camKick, pv * (vis.sec(s).energy - (clean ? .15 : .4))); }
+        if (l.type === 'kick') { sv.bump = Math.max(sv.bump || 0, pv); if (vis.sec(s).energy > (clean || exportG ? .3 : .55) && pv > .6) camKick = Math.max(camKick, pv * (vis.sec(s).energy - (clean || exportG ? .15 : .4))); }
         if (l.type === 'bas' && vis.sec(s).energy > .55) camBas = Math.max(camBas, pv * .8);
         if (pv > .5 && !lowFx && rings.length < 40 && (l.type === 'kick' || l.type === 'klap')) rings.push({ x: lv.x, y: lv.y, r: radius(l), t: pt, c: colOf(l) });
       }
@@ -1669,8 +1669,9 @@ function draw(g, W, H, cam, now, pt, lowFx, sc, withUI) {
   const fe = now - flashAt, fl = fe >= 0 && fe < 1.3 ? Math.pow(1 - fe / 1.3, 2) : 0;
   const punch = fl ? Math.exp(-fe * 7) * Math.cos(fe * 16) : 0;          // de klap: één stoot die uitveert (snel trillen leest als haperen)
   const zp = z * (1 + Math.max(0, punch) * .045 + camKick * .022), ox = W / 2 - cam.x * zp, oy = H * cam.cy - cam.y * zp + punch * 16 + camBas * 5;   // kick: korte zoom · bas: deint mee   // en heel even inzoomen
-  if (withUI && cleanF > .01 && play) {   // schoon afspelen: de camera danst subtiel mee
-    const ph = (now - play.t0) / (60 / T.bpm), k = cleanF, sw = Math.sin(ph * Math.PI / 2) * 7 * k, bob = Math.pow(1 - ((ph % 1) + 1) % 1, 5) * 4 * k, rot = Math.sin(ph * Math.PI / 4) * .007 * k;
+  const dk = withUI ? cleanF : (cam.dance || 0);
+  if (dk > .01 && play) {   // schoon afspelen en video: de camera danst subtiel mee
+    const ph = (now - play.t0) / (60 / T.bpm), k = dk, sw = Math.sin(ph * Math.PI / 2) * 7 * k, bob = Math.pow(1 - ((ph % 1) + 1) % 1, 5) * 4 * k, rot = Math.sin(ph * Math.PI / 4) * .007 * k;
     const cs = Math.cos(rot), sn = Math.sin(rot), Cx = W / 2, Cy = H * cam.cy;
     g.setTransform(zp * cs * sc, zp * sn * sc, -zp * sn * sc, zp * cs * sc, (cs * (ox - Cx) - sn * (oy - Cy) + Cx + sw) * sc, (sn * (ox - Cx) + cs * (oy - Cy) + Cy + bob) * sc);
   } else g.setTransform(zp * sc, 0, 0, zp * sc, ox * sc, oy * sc);
@@ -1769,10 +1770,12 @@ function camFor(W, H, now, forExport) {
   let x = (headX() - 100 + tailX()) / 2, y = 0;   // ruimte links voor het totem-kopje
   if (!fits) x = pp ? clamp(phX(pp), lo, hi) : hi;
   else if (pp) x = x + (phX(pp) - x) * .25;   // past alles in beeld: toch zachtjes mee met de lijn
-  if (forExport) {
-    const ez = Math.min(zoom * 1.3, W / 430), elo = headX() - 160 + W * .4 / ez, ehi = tailX() + 70 - W * .4 / ez, efit = elo >= ehi;
-    let ex = efit ? x : pp ? clamp(phX(pp), elo, ehi) : clamp(curCam && isFinite(curCam.x) ? curCam.x : ehi, elo, ehi);
-    return { x: ex, y, zoom: ez, base, cy, fits: efit };
+  if (forExport) {   // video: dichtbij zoals schoon afspelen, de camera loopt vloeiend mee met de lijn en danst
+    const ez = Math.min(Math.max(zoom * 1.6, fillH * 1.6), W / 250), elo = headX() - 160 + W * .4 / ez, ehi = tailX() + 70 - W * .4 / ez, efit = elo >= ehi;
+    const lx = pp ? phX(pp) : pauseX(), tx = lx === null ? x : efit ? x + (lx - x) * .6 : clamp(lx + W * .05 / ez, elo, ehi);
+    const ec = expCam, dt = clamp(now - ec.t, 0, .2); ec.t = now;
+    if (ec.x === null || !isFinite(ec.x)) ec.x = tx; else ec.x += (tx - ec.x) * (1 - Math.exp(-dt * 6));
+    return { x: ec.x, y, zoom: ez, base, cy, fits: efit, dance: 1.3 };
   }
   const handPan = drag && (drag.kind === 'pan' || drag.kind === 'strip' || drag.kind === 'pinch');
   if (fits && !handPan && cam.pan !== null) { cam.sx = cam.pan; cam.pan = null; }   // alles past: los laten, glijdt terug naar het midden
@@ -2871,7 +2874,10 @@ function frame() {
 }
 
 /* ---------- video-export (beeld + geluid, realtime opgenomen) ---------- */
+// Waar het kan: WebCodecs (H.264 + AAC) in een gewone mp4 met de juiste lengte erin — opent in Foto's/Google Foto's en gaat door WhatsApp.
+// Anders: MediaRecorder in één stuk (geen tijdplakjes: die gaven een bestand dat '3 seconden' leek te duren).
 let exportG = null, downloads = null;
+const expCam = { x: null, t: 0 };
 function pickMime() {
   if (!window.MediaRecorder) return null;
   for (const m of ['video/mp4;codecs="avc1.42E01E,mp4a.40.2"', 'video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'])
@@ -2882,43 +2888,169 @@ function recClick() {
   if (rec.state === 'idle') exportVideo();
   else if (rec.state === 'rec') { if (rec.finish) rec.finish(); }
 }
-function exportVideo() {
-  if (!T.sections.length) { rec.bad = performance.now() / 1000; return; }
-  const mime = pickMime(); if (!mime) { rec.bad = performance.now() / 1000; return; }
-  audio(); if (listen.on) stopListen();
-  const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm', secs = totalSteps() * stepDur();
-  const ec = document.createElement('canvas'); ec.width = 720; ec.height = 1280;   // staand, telefoonformaat
-  ec.style.cssText = 'position:fixed;left:-9999px;top:0;width:72px;height:128px;pointer-events:none;opacity:0'; document.body.appendChild(ec);   // sommige browsers filmen alleen een canvas dat in de pagina hangt
-  exportG = ec.getContext('2d');
-  const vs = ec.captureStream(30), ad = ac.createMediaStreamDestination(); out.connect(ad); recDest = ad;
-  const stream = new MediaStream([...vs.getVideoTracks(), ...ad.stream.getAudioTracks()]);
-  let mr, cancelled = false;
-  let painter = 0;
-  function cleanup() { clearInterval(painter); ec.remove(); exportG = null; try { out.disconnect(ad); } catch (x) {} vs.getTracks().forEach(t => t.stop()); }
-  try { mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6e6, audioBitsPerSecond: 192000 }); }
-  catch (err) { cleanup(); rec.bad = performance.now() / 1000; return; }
-  const chunks = []; mr.ondataavailable = ev => { if (ev.data && ev.data.size) chunks.push(ev.data); };
+const VW = 720, VH = 1280, FPS = 30;
+async function codecsOK(sr) {
+  if (!window.VideoEncoder || !window.AudioEncoder || !window.VideoFrame || !window.AudioData) return null;
+  let v = null;
+  for (const codec of ['avc1.42e028', 'avc1.42001f', 'avc1.4d0028', 'avc1.640028']) {
+    const c = { codec, width: VW, height: VH, bitrate: 5e6, framerate: FPS, avc: { format: 'avc' } };
+    try { if ((await VideoEncoder.isConfigSupported(c)).supported) { v = c; break; } } catch (x) {}
+  }
+  if (!v) return null;
+  const a = { codec: 'mp4a.40.2', sampleRate: sr, numberOfChannels: 2, bitrate: 160000 };
+  try { if (!(await AudioEncoder.isConfigSupported(a)).supported) return null; } catch (x) { return null; }
+  return { v, a };
+}
+function startExportCommon() {
+  const secs = totalSteps() * stepDur();
+  const ec = document.createElement('canvas'); ec.width = VW; ec.height = VH;   // staand, telefoonformaat
+  ec.style.cssText = 'position:fixed;left:-9999px;top:0;width:72px;height:128px;pointer-events:none;opacity:0'; document.body.appendChild(ec);
+  exportG = ec.getContext('2d'); expCam.x = null; expCam.t = ac.currentTime;
   rec.state = 'rec'; rec.t0 = performance.now(); rec.secs = secs + 1.8;
-  rec.cancel = () => { cancelled = true; try { mr.stop(); } catch (x) {} cleanup(); rec.state = 'idle'; };
-  rec.finish = () => { rec.finish = null; try { mr.stop(); } catch (x) {} };   // stoppen = altijd de vraag: bewaren of niet
-  mr.onstop = () => {
-    cleanup(); if (cancelled) return;
-    rec.blob = new Blob(chunks, { type: mime.split(';')[0] });
-    { const d = new Date(), z = n => String(n).padStart(2, '0');   // elke opname een eigen naam: datum + tijd tot op de seconde
-      rec.name = `nummer-${T.dir}-${T.bpm}bpm-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.${ext}`; }
-    rec.state = 'ask';
+  return ec;
+}
+function nameFor(ext) { const d = new Date(), z = n => String(n).padStart(2, '0');   // elke opname een eigen naam: datum + tijd tot op de seconde
+  return `nummer-${T.dir}-${T.bpm}bpm-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.${ext}`; }
+async function exportVideo() {
+  if (!T.sections.length) { rec.bad = performance.now() / 1000; return; }
+  audio(); if (listen.on) stopListen();
+  try { if (ac.state !== 'running') await ac.resume(); } catch (x) {}
+  rec.state = 'prep';
+  const cfg = await codecsOK(ac.sampleRate);
+  rec.state = 'idle';
+  if (cfg) exportWebCodecs(cfg); else exportRecorder();
+}
+function exportWebCodecs(cfg) {
+  const ec = startExportCommon(), sr = ac.sampleRate, t0 = ac.currentTime;
+  const V = { chunks: [], desc: null }, A = { chunks: [], desc: null };
+  let failed = false, cancelled = false, painter = 0, frameNo = 0, lastTs = -1;
+  const fail = () => { failed = true; };
+  const venc = new VideoEncoder({ output: (c, m) => { const b = new Uint8Array(c.byteLength); c.copyTo(b); V.chunks.push({ data: b, ts: c.timestamp, key: c.type === 'key' }); if (m && m.decoderConfig && m.decoderConfig.description && !V.desc) V.desc = new Uint8Array(m.decoderConfig.description.buffer || m.decoderConfig.description, m.decoderConfig.description.byteOffset || 0, m.decoderConfig.description.byteLength); }, error: fail });
+  const aenc = new AudioEncoder({ output: (c, m) => { const b = new Uint8Array(c.byteLength); c.copyTo(b); A.chunks.push({ data: b, dur: c.duration }); if (m && m.decoderConfig && m.decoderConfig.description && !A.desc) A.desc = new Uint8Array(m.decoderConfig.description.buffer || m.decoderConfig.description, m.decoderConfig.description.byteOffset || 0, m.decoderConfig.description.byteLength); }, error: fail });
+  venc.configure(cfg.v); aenc.configure(cfg.a);
+  // geluid: de master afluisteren, blok voor blok naar de AAC-encoder
+  const N = 4096, sp = ac.createScriptProcessor(N, 2, 2), mute = ac.createGain(); mute.gain.value = 0;
+  let aPos = -1;
+  const pushAudio = (L, R, n) => { const d = new Float32Array(n * 2); d.set(L.subarray(0, n), 0); d.set(R.subarray(0, n), n);
+    const ad = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(aPos / sr * 1e6), data: d }); aPos += n; try { aenc.encode(ad); } catch (x) { fail(); } ad.close(); };
+  sp.onaudioprocess = e => {
+    if (!exportG) return;
+    const ib = e.inputBuffer, L = ib.getChannelData(0), R = ib.numberOfChannels > 1 ? ib.getChannelData(1) : L;
+    if (aPos < 0) { aPos = 0; let gap = Math.round(((e.playbackTime || ac.currentTime) - N / sr - t0) * sr); const z = new Float32Array(N);   // stilte tot het eerste blok: beeld en geluid lopen gelijk
+      while (gap > 0) { const n = Math.min(N, gap); pushAudio(z, z, n); gap -= n; } }
+    pushAudio(L, R, ib.length);
   };
-  const paint = () => { if (!exportG) return; const n = ac.currentTime, q = performance.now() / 1000; try { draw(exportG, 720, 1280, camFor(720, 1280, n, true), n, q, false, 1, false); } catch (x) {} };
-  mr.start(1000);
-  painter = setInterval(paint, 1000 / 30);   // 30 beeldjes per seconde, ook als het scherm even hapert
+  out.connect(sp); sp.connect(mute); mute.connect(ac.destination);
+  const paint = () => {
+    if (!exportG || failed) return; const n = ac.currentTime, q = performance.now() / 1000;
+    try { draw(exportG, VW, VH, camFor(VW, VH, n, true), n, q, false, 1, false); } catch (x) {}
+    const ts = Math.max(0, Math.round((n - t0) * 1e6)); if (ts <= lastTs) return; lastTs = ts;
+    if (venc.encodeQueueSize > 6) return;   // telefoon even te druk: dit beeldje overslaan, de tijd klopt toch
+    try { const f = new VideoFrame(ec, { timestamp: ts }); venc.encode(f, { keyFrame: frameNo++ % (FPS * 2) === 0 }); f.close(); } catch (x) { fail(); }
+  };
+  function cleanup() { clearInterval(painter); sp.onaudioprocess = null; try { out.disconnect(sp); } catch (x) {} try { sp.disconnect(); mute.disconnect(); } catch (x) {} ec.remove(); exportG = null; }
+  rec.cancel = () => { cancelled = true; cleanup(); try { venc.close(); aenc.close(); } catch (x) {} rec.state = 'idle'; };
+  rec.finish = async () => {
+    rec.finish = null; cleanup();
+    try { await venc.flush(); await aenc.flush(); } catch (x) { failed = true; }
+    try { venc.close(); aenc.close(); } catch (x) {}
+    if (cancelled) return;
+    if (failed || !V.chunks.length || !A.chunks.length || !V.desc) { rec.state = 'idle'; rec.bad = performance.now() / 1000; return; }
+    rec.blob = new Blob([muxMp4(V, A, sr)], { type: 'video/mp4' }); rec.name = nameFor('mp4'); rec.state = 'ask';
+  };
+  painter = setInterval(paint, 1000 / FPS);
   if (!play) startPlay(0, null, pausedAt);   // opnemen begint waar je bent
+}
+function exportRecorder() {
+  const mime = pickMime(); if (!mime) { rec.bad = performance.now() / 1000; return; }
+  const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
+  const ec = startExportCommon();
+  const vs = ec.captureStream(FPS), ad = ac.createMediaStreamDestination(); out.connect(ad); recDest = ad;
+  const stream = new MediaStream([...vs.getVideoTracks(), ...ad.stream.getAudioTracks()]);
+  let mr, cancelled = false, painter = 0;
+  function cleanup() { clearInterval(painter); ec.remove(); exportG = null; try { out.disconnect(ad); } catch (x) {} vs.getTracks().forEach(t => t.stop()); }
+  try { mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5e6, audioBitsPerSecond: 160000 }); }
+  catch (err) { cleanup(); rec.state = 'idle'; rec.bad = performance.now() / 1000; return; }
+  const chunks = []; mr.ondataavailable = ev => { if (ev.data && ev.data.size) chunks.push(ev.data); };
+  rec.cancel = () => { cancelled = true; try { mr.stop(); } catch (x) {} cleanup(); rec.state = 'idle'; };
+  rec.finish = () => { rec.finish = null; try { mr.stop(); } catch (x) {} };
+  mr.onstop = () => { cleanup(); if (cancelled) return; rec.blob = new Blob(chunks, { type: mime.split(';')[0] }); rec.name = nameFor(ext); rec.state = 'ask'; };
+  const paint = () => { if (!exportG) return; const n = ac.currentTime, q = performance.now() / 1000; try { draw(exportG, VW, VH, camFor(VW, VH, n, true), n, q, false, 1, false); } catch (x) {} };
+  mr.start();   // in één stuk: dan staat de lengte goed in het bestand
+  painter = setInterval(paint, 1000 / FPS);
+  if (!play) startPlay(0, null, pausedAt);
+}
+// kleine mp4-schrijver: ftyp + moov (vooraan, 'faststart') + mdat, beeld en geluid om de halve seconde door elkaar
+function muxMp4(V, A, sr) {
+  const enc = new TextEncoder();
+  const u32 = n => [n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255], u16 = n => [n >> 8 & 255, n & 255];
+  const cat = parts => { let len = 0; for (const p of parts) len += p.length; const o = new Uint8Array(len); let i = 0; for (const p of parts) { o.set(p, i); i += p.length; } return o; };
+  const box = (type, ...parts) => { const body = cat(parts.map(p => p instanceof Uint8Array ? p : new Uint8Array(p))); return cat([new Uint8Array([...u32(body.length + 8), ...enc.encode(type)]), body]); };
+  const full = (type, v, f, ...parts) => box(type, [v, f >> 16 & 255, f >> 8 & 255, f & 255], ...parts);
+  const MAT = [0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000].flatMap(u32);
+  // beeld: tijden en duur per beeldje (tijdschaal 90000)
+  const VTS = 90000, vs = V.chunks, vPts = vs.map(c => Math.round(c.ts * VTS / 1e6)), base = vPts[0];
+  const vDts = vPts.slice().sort((a, b) => a - b);
+  const vDur = vDts.map((t, i) => i + 1 < vDts.length ? Math.max(1, vDts[i + 1] - t) : Math.round(VTS / FPS));
+  const vCt = vPts.map((p, i) => Math.max(0, p - vDts[i]));
+  const aDur = A.chunks.map(c => c.dur ? Math.max(1, Math.round(c.dur * sr / 1e6)) : 1024);
+  const vTotal = vDur.reduce((a, b) => a + b, 0), aTotal = aDur.reduce((a, b) => a + b, 0);
+  // stukken van ~0,5 s, op volgorde van tijd door elkaar
+  const chunkify = (n, tOf) => { const ch = []; let cur = null; for (let i = 0; i < n; i++) { const t = tOf(i); if (!cur || t - cur.t >= .5) { cur = { t, first: i, n: 0 }; ch.push(cur); } cur.n++; } return ch; };
+  let acc = 0; const aT = aDur.map(d => { const t = acc / sr; acc += d; return t; });
+  let vacc = 0; const vT = vDur.map(d => { const t = vacc / VTS; vacc += d; return t; });
+  const vCh = chunkify(vs.length, i => vT[i]), aCh = chunkify(A.chunks.length, i => aT[i]);
+  const order = [...vCh.map(c => ({ c, tr: 'v' })), ...aCh.map(c => ({ c, tr: 'a' }))].sort((x, y) => x.c.t - y.c.t);
+  const runs = (arr, f) => { const o = []; for (const x of arr) { const k = f(x); if (o.length && o[o.length - 1][1] === k) o[o.length - 1][0]++; else o.push([1, k]); } return o; };
+  const sttsOf = durs => { const r = runs(durs, d => d); return full('stts', 0, 0, u32(r.length), ...r.map(([c, d]) => [...u32(c), ...u32(d)])); };
+  const stscOf = ch => { const o = []; ch.forEach((c, i) => { if (!o.length || o[o.length - 1][1] !== c.n) o.push([i + 1, c.n]); }); return full('stsc', 0, 0, u32(o.length), ...o.map(([f, n]) => [...u32(f), ...u32(n), ...u32(1)])); };
+  const stszOf = list => full('stsz', 0, 0, u32(0), u32(list.length), ...list.map(c => u32(c.data.length)));
+  const mvDur = Math.round(Math.max(vTotal / VTS, aTotal / sr) * 1000);
+  const build = (vOff, aOff) => {
+    const stco = (offs) => full('stco', 0, 0, u32(offs.length), ...offs.map(u32));
+    const avc1 = box('avc1', [0, 0, 0, 0, 0, 0, ...u16(1), ...u16(0), ...u16(0), ...u32(0), ...u32(0), ...u32(0), ...u16(VW), ...u16(VH), ...u32(0x480000), ...u32(0x480000), ...u32(0), ...u16(1), ...new Array(32).fill(0), ...u16(0x18), 0xff, 0xff], box('avcC', V.desc));
+    let asc = A.desc && A.desc.length >= 2 ? A.desc : null;
+    if (!asc) { const idx = Math.max(0, [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000].indexOf(sr)), v = (2 << 11) | (idx << 7) | (2 << 3); asc = new Uint8Array([v >> 8, v & 255]); }
+    const dsi = [0x05, asc.length, ...asc], dcd = [0x04, 13 + dsi.length, 0x40, 0x15, 0, 0, 0, ...u32(160000), ...u32(160000), ...dsi], esd = [0x03, 3 + dcd.length + 3, ...u16(1), 0, ...dcd, 0x06, 1, 0x02];
+    const mp4a = box('mp4a', [0, 0, 0, 0, 0, 0, ...u16(1), ...u32(0), ...u32(0), ...u16(2), ...u16(16), ...u16(0), ...u16(0), ...u32(sr * 65536 >>> 0)], full('esds', 0, 0, esd));
+    const keys = []; vs.forEach((c, i) => { if (c.key) keys.push(i + 1); });
+    const ctts = vCt.some(x => x) ? (() => { const r = runs(vCt, x => x); return full('ctts', 0, 0, u32(r.length), ...r.map(([c, d]) => [...u32(c), ...u32(d)])); })() : new Uint8Array(0);
+    const trak = (id, isV, ts, dur, stbl) => box('trak',
+      full('tkhd', 0, 3, u32(0), u32(0), u32(id), u32(0), u32(Math.round(dur / ts * 1000)), u32(0), u32(0), u16(0), u16(isV ? 0 : 1), u16(isV ? 0 : 0x100), u16(0), MAT, u32(isV ? VW * 65536 : 0), u32(isV ? VH * 65536 : 0)),
+      box('mdia', full('mdhd', 0, 0, u32(0), u32(0), u32(ts), u32(dur), u16(0x55c4), u16(0)),
+        full('hdlr', 0, 0, u32(0), enc.encode(isV ? 'vide' : 'soun'), u32(0), u32(0), u32(0), enc.encode(isV ? 'VideoHandler\0' : 'SoundHandler\0')),
+        box('minf', isV ? full('vmhd', 0, 1, u16(0), u16(0), u16(0), u16(0)) : full('smhd', 0, 0, u16(0), u16(0)),
+          box('dinf', full('dref', 0, 0, u32(1), full('url ', 0, 1))), stbl)));
+    const vStbl = box('stbl', full('stsd', 0, 0, u32(1), avc1), sttsOf(vDur), ctts, full('stss', 0, 0, u32(keys.length), ...keys.map(u32)), stscOf(vCh), stszOf(vs), stco(vOff));
+    const aStbl = box('stbl', full('stsd', 0, 0, u32(1), mp4a), sttsOf(aDur), stscOf(aCh), stszOf(A.chunks), stco(aOff));
+    return box('moov', full('mvhd', 0, 0, u32(0), u32(0), u32(1000), u32(mvDur), u32(0x10000), u16(0x100), u16(0), u32(0), u32(0), MAT, ...new Array(6).fill(u32(0)), u32(3)),
+      trak(1, true, VTS, vTotal, vStbl), trak(2, false, sr, aTotal, aStbl));
+  };
+  const ftyp = box('ftyp', enc.encode('isom'), u32(512), enc.encode('isomiso2avc1mp41'));
+  // eerst met nep-offsets meten hoe groot moov wordt, dan de echte offsets invullen
+  const moov0 = build(vCh.map(() => 0), aCh.map(() => 0));
+  const sizeOf = (tr, c) => { const list = tr === 'v' ? vs : A.chunks; let n = 0; for (let i = c.first; i < c.first + c.n; i++) n += list[i].data.length; return n; };
+  let off = ftyp.length + moov0.length + 8; const vOff = [], aOff = [];
+  for (const o of order) { (o.tr === 'v' ? vOff : aOff).push(off); off += sizeOf(o.tr, o.c); }
+  const vMap = new Map(vCh.map((c, i) => [c, vOff[i]])), aMap = new Map(aCh.map((c, i) => [c, aOff[i]]));
+  const vO = vCh.map(c => vMap.get(c)), aO = aCh.map(c => aMap.get(c));
+  const moov = build(vO, aO);
+  const parts = [ftyp, moov, new Uint8Array(u32(off - ftyp.length - moov.length)), enc.encode('mdat')];
+  for (const o of order) { const list = o.tr === 'v' ? vs : A.chunks; for (let i = o.c.first; i < o.c.first + o.c.n; i++) parts.push(list[i].data); }
+  return new Blob(parts, { type: 'video/mp4' });
 }
 async function saveVideo() {
   const b = rec.blob; if (!b) { rec.state = 'idle'; return; }
   if (downloads) {
     try { await downloads.save({ filename: rec.name, data: b }); rec.state = 'idle'; rec.blob = null; }
     catch (err) { rec.bad = performance.now() / 1000; }
-  } else {   // buiten Claude (GitHub, lokaal): gewone download
+  } else {   // buiten Claude (GitHub, lokaal): op de telefoon het deel-menu, anders gewone download
+    try {
+      const f = new File([b], rec.name, { type: b.type });
+      if (COARSE && navigator.canShare && navigator.canShare({ files: [f] }) && (!navigator.userActivation || navigator.userActivation.isActive)) {
+        await navigator.share({ files: [f] }); rec.state = 'idle'; rec.blob = null; return;
+      }
+    } catch (err) { if (err && err.name === 'AbortError') return; }   // deel-menu weggeklikt: blijf bij de vraag
     const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = rec.name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     rec.state = 'idle'; rec.blob = null;
@@ -2982,6 +3114,6 @@ function outLevel() {
   if (!audio.meter) return 0; const a = new Float32Array(audio.meter.fftSize); audio.meter.getFloatTimeDomainData(a);
   let m = 0; for (const x of a) m = Math.max(m, Math.abs(x)); return m;
 }
-window.BOUWER = { open, close, feed, setDb, setDownloads, isOpen: () => isOpen, level: outLevel, _dbg: () => ({ sel, T, cam, curCam, gal, rec, seedList, versions, saveVersion, loadVersion,
+window.BOUWER = { open, close, feed, setDb, setDownloads, isOpen: () => isOpen, level: outLevel, _dbg: () => ({ sel, T, cam, curCam, gal, rec, seedList, versions, saveVersion, loadVersion, recClick, expCam,
   pos: T.sections.map(s => s.layers.map(l => { const v = vis.layer(l); return [l.type, Math.round((v.x - curCam.x) * curCam.zoom + W / 2), Math.round((v.y - curCam.y) * curCam.zoom + H * curCam.cy)]; })) }) };
 })();
