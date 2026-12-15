@@ -119,6 +119,7 @@ function vD(D, L) {
   if (L.type === 'perc') o.perc = cyc(PERC_KINDS, D.perc, n);
   if (L.type === 'akkoord') { o.pad = cyc(['warm', 'dark', 'stab'], D.pad, n); o.stab = cyc(['stab', 'strum', 'keys'], D.stab || 'stab', n); o.sweet = [[0, 3, 7, 10, 14], [0, 4, 7, 11], [0, 5, 7, 12], [0, 3, 7, 12, 15], [0, 2, 7, 10], [0, 4, 9, 14], [0, 3, 10, 17], [0, 7, 14, 19]][n]; }
   if (L.type === 'textuur') o.tex = cyc(['rumble', 'vinyl', 'noise', 'air'], D.tex, n);
+  if (L.type === 'stem') o.voice = cyc(['zing', 'grom', 'roep', 'fluister'], D.voice, n);
   if (L.type === 'melodie') o.lead = cyc(['bell', 'pluck', 'acid', 'glide', 'flute', 'tune'], D.lead, n);
   vdCache.set(key, o); return o;
 }
@@ -127,6 +128,12 @@ DIRS.downtempo.chord = [0, 5, 10, 14]; DIRS.reggaeton.mel = ['4..3..2.1..2....',
 DIRS.reggaeton.chord = [0, 3, 7, 10]; DIRS.schranz.mel = ['0...0...0...0...', '0.0.1.0.0.0.3.0.', '0010300201030020']; DIRS.schranz.scale = [0, 1, 3, 7]; DIRS.schranz.lead = 'acid';
 DIRS.schranz.chord = [0, 1, 7]; DIRS.drill.mel = ['0.......4.......', '0.....2.4.......', '0..1..2.4..2..1.'];   /* de bel uit Bubbelbeat */ DIRS.drill.scale = [0, 2, 3, 5, 7, 8, 11]; DIRS.drill.lead = 'bell';
 DIRS.drill.chord = [0, 3, 6, 13];
+// stem 'smegmet': per genre een eigen voordracht · zing = autotune met sprongetje · grom = laag en vies · roep = robot-kreet met stotter · fluister = ademend in de galm
+DIRS.downtempo.voice = 'fluister'; DIRS.reggaeton.voice = 'zing'; DIRS.schranz.voice = 'roep'; DIRS.drill.voice = 'grom';
+DIRS.downtempo.pat.stem = ['........w.......', '........w.......', '....w.......w...'];
+DIRS.reggaeton.pat.stem = ['............w...', '............w...', '....w.......w...'];
+DIRS.schranz.pat.stem = ['w...............', 'w.......w.......', 'w...w...w...w...'];
+DIRS.drill.pat.stem = ['........w.......', '..w.......w.....', '..w...w...w...w.'];
 
 /* ================= 3. elementen ================= */
 const TYPES = {
@@ -140,8 +147,9 @@ const TYPES = {
   spanning: { name: 'Spanning · climax', hue: 50, sat: 90, lit: 60, k: 1.05, gain: .7 },
   melodie: { name: 'Melodie · hoog en kort', hue: 55, sat: 90, lit: 62, k: .8, gain: .3 },
   diepte:  { name: 'Diepte · sub en warmte', hue: 260, sat: 60, lit: 40, k: 1.15, gain: .42 },
+  stem:    { name: 'Stem · smegmet',    hue: 320, sat: 85, lit: 60, k: .85, gain: .62 },
 };
-const TYPE_ORDER = ['kick', 'bas', 'tik', 'klap', 'perc', 'akkoord', 'textuur', 'spanning', 'diepte', 'melodie'];
+const TYPE_ORDER = ['kick', 'bas', 'tik', 'klap', 'perc', 'akkoord', 'textuur', 'spanning', 'diepte', 'melodie', 'stem'];
 const level = size => size < .38 ? 0 : size < .7 ? 1 : 2;
 
 /* Ritme-zaden uit de verzameling: een patroon (fases 0..1 + bpm) wordt een
@@ -378,6 +386,42 @@ const INST = {
     g.connect(B.music); const rs = ac.createGain(); rs.gain.value = .5; g.connect(rs); rs.connect(B.rev); g.connect(B.dly);
     noiseHit(B.music, t, v * .25, 'highpass', 3000, .05, .7);   // de h van hey
     [o, o2].forEach(x => { x.start(t); x.stop(t + dur + .03); });
+  },
+  // het woord 'smegmet', helemaal gesynthetiseerd: een stembron door drie klinkerfilters die per klank verschuiven
+  // s (sis) · m (neus) · e · g (plof) · m · e · t (tik)
+  word(B, t, n, v, voice = 'zing') {
+    const V = { zing: { dur: .46, up: 7, glide: .018, wave: 'sawtooth', breath: .08, dist: 0, rev: .35, dly: .45 },
+                grom: { dur: .5, up: -2, glide: .09, wave: 'square', breath: .05, dist: 5, rev: .2, dly: .15 },
+                roep: { dur: .3, up: 0, glide: 0, wave: 'square', breath: .12, dist: 9, rev: .3, dly: .35 },
+                fluister: { dur: .85, up: 5, glide: .08, wave: 'triangle', breath: .7, dist: 0, rev: .8, dly: .3 } }[voice] || {};
+    const T0 = V.dur, at = f => t + f * T0, hz = mtof(n);
+    const out = ac.createGain(); out.gain.value = v;
+    let dest = out;
+    if (V.dist) { const sh = ac.createWaveShaper(); sh.curve = curve(V.dist); sh.connect(out); dest = ac.createGain(); dest.gain.value = .6; dest.connect(sh); }
+    // stembron: toon + adem
+    const o = ac.createOscillator(), vib = ac.createOscillator(), vg = ac.createGain(), src = ac.createGain(), amp = ac.createGain();
+    o.type = V.wave; vib.frequency.value = 5.5; vg.gain.value = voice === 'roep' ? 0 : hz * .012; vib.connect(vg); vg.connect(o.frequency);
+    o.frequency.setValueAtTime(hz * (voice === 'grom' ? 1.12 : 1), t); if (voice === 'grom') o.frequency.exponentialRampToValueAtTime(hz, t + .06);
+    const h2 = hz * Math.pow(2, V.up / 12), tm = at(.56);
+    if (V.glide) { o.frequency.setValueAtTime(hz, tm); o.frequency.exponentialRampToValueAtTime(h2, tm + V.glide); } else o.frequency.setValueAtTime(h2, tm);   // 'met' op een andere toon: de autotune-sprong
+    const ns = ac.createBufferSource(), ng = ac.createGain(); ns.buffer = noiseBuf; ns.loop = true; ng.gain.value = V.breath;
+    o.connect(src); ns.connect(ng); ng.connect(src); src.connect(amp);
+    // voiced-envelop: s is stil, m zacht, e vol, g dicht, m zacht, e vol, dan weg
+    const A = amp.gain, seg = [[0, 0], [.15, 0], [.18, .3], [.29, .3], [.32, 1], [.49, 1], [.51, 0], [.55, 0], [.57, .3], [.67, .3], [.7, 1], [.86, .9], [.9, 0]];
+    A.setValueAtTime(0, t); for (const [f, a] of seg) A.linearRampToValueAtTime(a, at(f));
+    // klinkerfilters: m = neus (laag), e = [530, 1840, 2480]
+    const FM = [[280, 1100, 2300], [530, 1840, 2480]], key = [[0, 0], [.3, 1], [.53, 0], [.68, 1]];
+    [0, 1, 2].forEach(i => {
+      const bp = ac.createBiquadFilter(), bg = ac.createGain(); bp.type = 'bandpass'; bp.Q.value = 7 + i * 3; bg.gain.value = [1, .7, .4][i] * 3.2;
+      bp.frequency.setValueAtTime(FM[0][i], t); for (const [f, k] of key) bp.frequency.linearRampToValueAtTime(FM[k][i], at(f) + .02);
+      amp.connect(bp); bp.connect(bg); bg.connect(dest);
+    });
+    noiseHit(dest, t, .55, 'highpass', 5200, T0 * .16, .8);                          // s
+    noiseHit(dest, at(.53), .35, 'bandpass', 1900, .03, 3);                          // g
+    noiseHit(dest, at(.91), .4, 'highpass', 3600, .025, 1.5);                        // t
+    out.connect(B.music); const rs = ac.createGain(), ds = ac.createGain(); rs.gain.value = V.rev; ds.gain.value = V.dly; out.connect(rs); rs.connect(B.rev); out.connect(ds); ds.connect(B.dly);
+    const end = t + T0 + .05; [o, vib, ns].forEach(x => { x.start(t); x.stop(end); });
+    if (voice === 'roep') { const sd = T0 * .2; INST.chop(B, t - sd * 2, n, v * .5, 'e', sd * .8); INST.chop(B, t - sd, n, v * .55, 'e', sd * .8); }   // sme-sme-smegmet
   },
   shout(B, t, v = 1) {   // per genre een eigen kreet: hey! · uh · ah-ah · oh
     const D = DIR(), r = D.root + D.prog[0];
@@ -858,6 +902,13 @@ function scheduleSec(at, abs, t, sd, handedOver) {
         }
         break;
       }
+      case 'stem': {                                         // het woord: lv 0 om de maat, groter = vaker
+        if (ch === 'w' && (lv > 0 || bar % 2 === 0)) {
+          const base = { zing: 24, grom: 12, roep: 24, fluister: 31 }[D.voice] ?? 24;
+          INST.word(B.at('music', D.voice === 'zing' ? (bar % 2 ? .25 : -.25) : 0), tt, root + base + p, v, D.voice); hit(tt, 1);
+        }
+        break;
+      }
       case 'diepte': {                                       // elke maat een lange sub-noot op de grondtoon, de hele maat door
         if (s === 0 || abs === play.startStep) { const rest = 16 - s; INST.depth(B, t, root + p - (root > 33 ? 12 : 0), rest * sd, v * (.2 + .8 * L.size), c); hit(t, .7); }   // klein = echt zacht
         else if (s === 8) hit(t, .3);
@@ -962,16 +1013,16 @@ const mixc = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], 
 const STYLE = {   // vier echt verschillende werelden, fel op donker
   downtempo: { spine: 'zigzag', rims: [C.uv, C.red, C.lilac, C.pink], bolt: C.red, glow: C.uv,
     bg: [[74, 0, 170], [26, 0, 70], [4, 0, 12]], neb: [C.uv, C.red, C.pink],
-    col: { kick: C.red, bas: C.lilac, tik: C.pink, klap: C.red, perc: C.uv, akkoord: C.pink, textuur: C.lilac, spanning: C.red, diepte: C.uv, melodie: C.lemon } },
+    col: { kick: C.red, bas: C.lilac, tik: C.pink, klap: C.red, perc: C.uv, akkoord: C.pink, textuur: C.lilac, spanning: C.red, diepte: C.uv, melodie: C.lemon, stem: C.hot } },
   reggaeton: { spine: 'beads', rims: [C.lemon, C.red, C.orange, C.lemon], bolt: C.lemon, glow: C.red,
     bg: [[150, 8, 0], [56, 2, 0], [8, 0, 0]], neb: [C.red, C.lemon, C.orange],
-    col: { kick: C.red, bas: C.lemon, tik: C.lemon, klap: C.orange, perc: C.red, akkoord: C.orange, textuur: C.lemon, spanning: C.red, diepte: C.orange, melodie: C.hot } },
+    col: { kick: C.red, bas: C.lemon, tik: C.lemon, klap: C.orange, perc: C.red, akkoord: C.orange, textuur: C.lemon, spanning: C.red, diepte: C.orange, melodie: C.hot, stem: C.hot } },
   schranz: { spine: 'laser', rims: [C.lime, C.pink, C.mint, C.pink], bolt: C.pink, glow: C.lime,
     bg: [[0, 48, 14], [0, 16, 6], [0, 2, 1]], neb: [C.lime, C.pink, C.mint],
-    col: { kick: C.pink, bas: C.lime, tik: C.lime, klap: C.hot, perc: C.mint, akkoord: C.pink, textuur: C.lime, spanning: C.pink, diepte: C.mint, melodie: C.cyan } },   // fluorgroen met knalroze als tegenhanger
+    col: { kick: C.pink, bas: C.lime, tik: C.lime, klap: C.hot, perc: C.mint, akkoord: C.pink, textuur: C.lime, spanning: C.pink, diepte: C.mint, melodie: C.cyan, stem: C.hot } },   // fluorgroen met knalroze als tegenhanger
   drill: { spine: 'ribbon', rims: [C.cyan, C.pink, C.silver, C.cyan], bolt: C.cyan, glow: C.cyan,
     bg: [[0, 44, 92], [0, 12, 34], [0, 1, 6]], neb: [C.pink, C.cyan, C.lemon],
-    col: { kick: C.pink, bas: C.cyan, tik: C.lemon, klap: C.pink, perc: C.cyan, akkoord: C.pink, textuur: C.cyan, spanning: C.lemon, diepte: C.cobalt, melodie: C.lemon } },
+    col: { kick: C.pink, bas: C.cyan, tik: C.lemon, klap: C.pink, perc: C.cyan, akkoord: C.pink, textuur: C.cyan, spanning: C.lemon, diepte: C.cobalt, melodie: C.lemon, stem: C.hot } },
 };
 const LK = () => STYLE[T.dir];
 const SEED_FORMS = ['beads', 'dots', 'pyramid', 'knot', 'coil', 'lens', 'torus', 'shard', 'drop', 'stack', 'urchin'];
@@ -1052,7 +1103,7 @@ function thAt(x) {
   return prev ? prev[1] : 7;
 }
 // thuisplek per soort in de cel: [x t.o.v. breedte, y t.o.v. hoogte, 1 = op de buis / 0 = zwevend / 2 = onder de hars]
-const HOME = { kick: [-.42, 0, 1], akkoord: [.32, 0, 1], bas: [0, 0, 1], klap: [0, -.64, 0], tik: [.46, -.6, 0], perc: [-.22, .62, 0], textuur: [.12, -.04, 2], spanning: [-.5, -.66, 0], diepte: [-.08, .42, 0], melodie: [.2, -.5, 0] };
+const HOME = { stem: [.3, .52, 0], kick: [-.42, 0, 1], akkoord: [.32, 0, 1], bas: [0, 0, 1], klap: [0, -.64, 0], tik: [.46, -.6, 0], perc: [-.22, .62, 0], textuur: [.12, -.04, 2], spanning: [-.5, -.66, 0], diepte: [-.08, .42, 0], melodie: [.2, -.5, 0] };
 const homeOf = l => (l.type === 'perc' && l.seed) ? [.44, .6, 0] : HOME[l.type];
 const isMoving = l => drag && drag.layer === l && drag.mode === 'move' && drag.moved;
 function physics(dt, pt) {
@@ -1095,7 +1146,7 @@ function physics(dt, pt) {
 }
 const rings = [];
 let camKick = 0, camBas = 0;   // de camera voelt de kick en de bas (alleen in volle cellen)
-const DECAY = { kick: .78, tik: .66, klap: .8, perc: .76, bas: .93, akkoord: .965, diepte: .96, melodie: .88, textuur: .9, spanning: .9 };
+const DECAY = { stem: .9, kick: .78, tik: .66, klap: .8, perc: .76, bas: .93, akkoord: .965, diepte: .96, melodie: .88, textuur: .9, spanning: .9 };
 function consumePulses(now, pt) {
   const k60 = Math.min(3, frameDt * 60 || 1);
   for (const s of T.sections) {
@@ -1370,6 +1421,22 @@ function drSeed(g, r, t, p, L, lv) {
     }
   }
 }
+function drMouth(g, r, t, p, e, c) {   // stem: een volle abstracte mond die opengaat als hij 'smegmet' zegt, met klankringen eruit
+  const op = .35 + p * .65, w = r * .95, gr = g.createRadialGradient(-r * .2, -r * .3, 0, 0, 0, r);
+  gr.addColorStop(0, rgba(mixc(c, W3, .6))); gr.addColorStop(.6, rgba(c)); gr.addColorStop(1, rgba(mixc(c, K3, .45)));
+  g.beginPath(); g.moveTo(-w, 0);                                                   // lippen: bovenlip met een boogje, volle onderlip
+  g.bezierCurveTo(-w * .5, -r * (.55 + op * .2), -w * .15, -r * .62, 0, -r * .4);
+  g.bezierCurveTo(w * .15, -r * .62, w * .5, -r * (.55 + op * .2), w, 0);
+  g.bezierCurveTo(w * .6, r * (.55 + op * .45), -w * .6, r * (.55 + op * .45), -w, 0); g.closePath();
+  g.fillStyle = gr; g.fill();
+  g.beginPath(); g.moveTo(-w * .72, 0); g.quadraticCurveTo(0, -r * op * .38, w * .72, 0); g.quadraticCurveTo(0, r * op * .62, -w * .72, 0); g.closePath();
+  g.fillStyle = 'rgba(14,0,24,.92)'; g.fill();
+  spec(g, -r * .35, r * .32, r * .16, r * .07, .2, .7);
+  const sharp = e > .5;
+  for (let k = 0; k < 3; k++) { const q = ((t * .9 + k / 3) % 1), R = r * (1.05 + q * .6);
+    g.beginPath(); if (sharp) { g.moveTo(R, -R * .3); g.lineTo(R * 1.1, 0); g.lineTo(R, R * .3); } else g.arc(0, 0, R, -.42, .42);
+    g.lineWidth = 2; g.strokeStyle = rgba(mixc(c, W3, .4), (1 - q) * (.3 + p * .6)); g.stroke(); }
+}
 function drMoon(g, r, t, p, e, c) {   // melodie: een glanzende sikkel met een vonkje dat eromheen danst
   g.save(); g.rotate(-.6 + Math.sin(t * .9) * .15);
   const gr = g.createRadialGradient(-r * .2, -r * .2, 0, 0, 0, r * .7);
@@ -1409,7 +1476,8 @@ function drawElem(g, l, x, y, opt = {}) {
     if (ty === 'bas') { const w = Math.sin(sinceHit * 22) * P * .16; g.scale(1 + w, 1 - w); }                 // deint mee met de toon
     else if (ty === 'tik') g.rotate(((lv.hits || 0) % 2 ? 1 : -1) * P * .22);                               // tikje heen en weer
     else if (ty === 'perc') g.rotate(P * .45);
-    else if (ty === 'melodie') g.translate(0, -P * r * .32);                                                  // huppelt omhoog
+    else if (ty === 'melodie') g.translate(0, -P * r * .32);
+    else if (ty === 'stem') g.scale(1 + P * .12, 1 + P * .12);                                                  // huppelt omhoog
     else if (ty === 'klap') g.rotate(((lv.hits || 0) % 2 ? .1 : -.1) * P);
   }   // variant: gedraaid (en een andere kleur), vorm blijft rond
   switch (l.type) {
@@ -1423,6 +1491,7 @@ function drawElem(g, l, x, y, opt = {}) {
     case 'spanning': drSpire(g, r, t, p, e, c, lv); break;
     case 'diepte': drDeep(g, r, t, p, e, c); break;
     case 'melodie': drMoon(g, r, t, p, e, c); break;
+    case 'stem': drMouth(g, r, t, p, e, c); break;
   }
   g.restore();
 }
@@ -1722,7 +1791,7 @@ const ui = { touched: false, playState() {}, syncTop() {}, hint() {}, status() {
 
 // ---------- sterrenstelsel: de vormen zweven in banen rond de sliert (geen plank) ----------
 let gal = [], galBand = 120, spineSY = 300, galRot = 0;
-const GAL_SIZE = { melodie: 34, kick: 58, spanning: 52, diepte: 50, klap: 46, bas: 42, akkoord: 38, perc: 34, textuur: 34, tik: 40 };   // knallers groot, tikjes klein
+const GAL_SIZE = { stem: 42, melodie: 34, kick: 58, spanning: 52, diepte: 50, klap: 46, bas: 42, akkoord: 38, perc: 34, textuur: 34, tik: 40 };   // knallers groot, tikjes klein
 const START_SIZE = { kick: .68, spanning: .7, klap: .62, bas: .58, diepte: .6, tik: .6 };
 // extra vormen in de ruimte met een vaste eigen klank: kick hard/vervormd (3), kick lange boem (5), knal-hat (1), open knal-hat (7)
 const GAL_EXTRA = ['kick:3', 'kick:5', 'tik:1', 'tik:7'];
@@ -1834,7 +1903,7 @@ function fatTrack(mode = 0) {   // 0 = gemiddeld, 1 = kort, 2 = lang
   const hook = (b = 2) => S(b, [['melodie', .5, .35], ['akkoord', .32, .2], ['tik', .35, .3], ['diepte', .3, .15]]);                 // meteen iets om op te haken
   const groove = (k, b = 4) => S(b, [['kick', .45 + k * .3, .35], ['bas', .45 + k * .3, .4], ['tik', .4 + k * .3, .35], k > .3 ? ['klap', .35 + k * .3, .35] : null, ['diepte', .35 + k * .2, .2], k > .5 ? ['perc', .35 + k * .3, .4, p1] : null, k > .6 ? ['melodie', .35 + k * .2, .35] : null]);
   const breath = (b = 2) => S(b, [['melodie', .4, .3], ['akkoord', .45, .15], ['textuur', .4, .3]]);                                // even ademhalen: laag en smal
-  const full = (m, b = 8) => S(b, [['kick', 1, .78], ['bas', 1, .85], ['tik', .95, .7], ['klap', .9, .72], ['perc', .8, .62, p2 || p1], ['akkoord', .55, .55], ['diepte', .8, .45], ['melodie', m, .55]]);
+  const full = (m, b = 8) => S(b, [['kick', 1, .78], ['bas', 1, .85], ['tik', .95, .7], ['klap', .9, .72], ['perc', .8, .62, p2 || p1], ['akkoord', .55, .55], ['diepte', .8, .45], ['melodie', m, .55], ['stem', .45, .4]]);   // de stem zit in de volle delen
   const outro = (b = 2) => S(b, [['textuur', .35, .25], ['akkoord', .3, .12], ['diepte', .3, .12]]);
   if (mode === 1) return [   // kort (~26 maten): haakje, groove, stilte, klap, adem, finale een toon hoger
     hook(2),
@@ -2208,6 +2277,7 @@ function build() {
       <li><b>Komeet</b>: 1e tik = gemiddeld nummer, 2e = kort, 3e = lang (de stipjes eronder laten zien welke).</li>
       <li><b>Opnemen</b> (discobal): neemt staand telefoonformaat op vanaf waar je bent. Tijdens het opnemen verdwijnt alles eromheen, maar je kunt de vormen, de stijl en zoet ↔ rauw nog veranderen. Nog een keer drukken = stoppen; dan kies je vinkje (bewaren) of kruis (weggooien).</li>
       <li><b>Middelste muisknop</b> op een bel haalt de hele bel weg (ongedaan maken kan).</li>
+      <li><b>Stem</b> (de mond): zegt of zingt 'smegmet'. Per genre anders: autotune bij reggaeton, laag gegrom bij drill, een robot-kreet bij schranz, gefluisterd bij downtempo. Tik voor een andere voordracht; groter = vaker.</li>
       <li><b>Melodie</b> (de glanzende sikkel met het vonkje): een korte, hoge melodielijn. Elk genre zijn eigen klank; groter = drukkere lijn.</li>
       <li><b>Diepte</b> (de donkere kern met lichtringen): een zuivere sub en een warm, breed bed eronder. Maakt het geheel voller en volwassener.</li>
       <li><b>Overgangen</b>: sleep een cel over de vorige heen. Hoe verder over elkaar, hoe korter en punchier de overgang; ze klinken dan samen en de nieuwe neemt het over.</li>
@@ -2342,7 +2412,7 @@ function removeLayer(l) {
 function preview(l) {
   if (play || !ac) return;
   const b = newPlayBus(), D = vD(DIR(), l), t = ac.currentTime + .02, v = (.35 + .65 * l.size) * TYPES[l.type].gain, c = clamp(l.edge + (rawOf() - .5) * .7, 0, 1), p = l.pitch || 0, r0 = D.root;
-  ({ kick: () => INST.kick(b, t, v, c, p, D), klap: () => INST[D.snare](b, t, v, c), tik: () => { const sd = stepDur(); for (let i = 0; i < 4; i++) INST.hat(b, t + i * sd, v * (i % 2 ? .6 : 1), c, i === 3, D); },   // een kort loopje: zo hoor je hoe hij klinkt
+  ({ stem: () => INST.word(b, t, r0 + ({ zing: 24, grom: 12, roep: 24, fluister: 31 }[D.voice] ?? 24) + p, v, D.voice), kick: () => INST.kick(b, t, v, c, p, D), klap: () => INST[D.snare](b, t, v, c), tik: () => { const sd = stepDur(); for (let i = 0; i < 4; i++) INST.hat(b, t + i * sd, v * (i % 2 ? .6 : 1), c, i === 3, D); },   // een kort loopje: zo hoor je hoe hij klinkt
      bas: () => INST.bass(b, t, r0 + p, v, c, D, stepDur() * 2, false, 0), perc: () => INST.perc(b, t, v, c, p, D.perc),
      akkoord: () => INST.chord(b, t, chordOf(D).map(x => r0 + 36 + x + p), .5, v * .5, c, 'stab'), textuur: () => INST.bed(b, t, 1, v, c, D, false), spanning: () => INST.impact(b, t, v), melodie: () => INST.lead(b, t, r0 + 48 + p, .3, v, c, D, 0), diepte: () => INST.depth(b, t, r0 + p - (r0 > 33 ? 12 : 0), 1.2, v, c) })[l.type]();
   pulse(l, t, .8); setTimeout(() => b.kill(), 1800);

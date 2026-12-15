@@ -22,6 +22,7 @@ Een tekstloze, phygital nummer-bouwer. Vormen zweven als een sterrenstelsel rond
 - **Climax bouwen** met de wervelkegel (spanning).
 - **Tijdlijn** onderaan: klik of sleep om naar een plek te springen.
 - **Bewaren**: tik op het flesje om een versie te bewaren; houd het vast om je bewaarde versies te zien. De discobal neemt staand (telefoonformaat) op vanaf waar je bent; tijdens het opnemen kun je blijven tweaken en van genre wisselen. Bij stoppen kies je: bewaren of weggooien.
+- **Stem** (de mond): zegt of zingt 'smegmet', helemaal gesynthetiseerd. Per genre anders: autotune-sprong bij reggaeton, laag gegrom bij drill, robot-kreet met stotter bij schranz, gefluisterd in de galm bij downtempo. Tikken = andere voordracht, groter = vaker.
 - **Komeet** linksboven laadt een voorbeeldnummer. Daarna verschijnen vier eitjes: kort, medium, lang en blanco (leeg). Elk voorbeeld begint meteen met een haakje en heeft opbouw, climax en verrassingen (een tel stilte voor de klap, een schijn-drop, halftempo, een tape-stop, een finale een toon hoger). Rustige bellen zijn laag en smal, volle bellen hoog.
 
 Uitleg in de app: druk op **H**, of tik op een telefoon 5× rechtsonder en houd de laatste vast.
