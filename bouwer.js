@@ -1155,7 +1155,7 @@ function consumePulses(now, pt) {
       const lv = vis.layer(l);
       while (lv.pq.length && lv.pq[0][0] <= now) {
         const [, pv] = lv.pq.shift(); lv.pulse = Math.max(lv.pulse, pv); lv.hitAt = pt; lv.hits = (lv.hits || 0) + 1;
-        if (l.type === 'kick') { sv.bump = Math.max(sv.bump || 0, pv); if (vis.sec(s).energy > .55 && pv > .6) camKick = Math.max(camKick, pv * (vis.sec(s).energy - .4)); }
+        if (l.type === 'kick') { sv.bump = Math.max(sv.bump || 0, pv); if (vis.sec(s).energy > (clean ? .3 : .55) && pv > .6) camKick = Math.max(camKick, pv * (vis.sec(s).energy - (clean ? .15 : .4))); }
         if (l.type === 'bas' && vis.sec(s).energy > .55) camBas = Math.max(camBas, pv * .8);
         if (pv > .5 && !lowFx && rings.length < 40 && (l.type === 'kick' || l.type === 'klap')) rings.push({ x: lv.x, y: lv.y, r: radius(l), t: pt, c: colOf(l) });
       }
@@ -1667,7 +1667,11 @@ function draw(g, W, H, cam, now, pt, lowFx, sc, withUI) {
   const fe = now - flashAt, fl = fe >= 0 && fe < 1.3 ? Math.pow(1 - fe / 1.3, 2) : 0;
   const punch = fl ? Math.exp(-fe * 7) * Math.cos(fe * 16) : 0;          // de klap: één stoot die uitveert (snel trillen leest als haperen)
   const zp = z * (1 + Math.max(0, punch) * .045 + camKick * .022), ox = W / 2 - cam.x * zp, oy = H * cam.cy - cam.y * zp + punch * 16 + camBas * 5;   // kick: korte zoom · bas: deint mee   // en heel even inzoomen
-  g.setTransform(zp * sc, 0, 0, zp * sc, ox * sc, oy * sc);
+  if (withUI && cleanF > .01 && play) {   // schoon afspelen: de camera danst subtiel mee
+    const ph = (now - play.t0) / (60 / T.bpm), k = cleanF, sw = Math.sin(ph * Math.PI / 2) * 7 * k, bob = Math.pow(1 - ((ph % 1) + 1) % 1, 5) * 4 * k, rot = Math.sin(ph * Math.PI / 4) * .007 * k;
+    const cs = Math.cos(rot), sn = Math.sin(rot), Cx = W / 2, Cy = H * cam.cy;
+    g.setTransform(zp * cs * sc, zp * sn * sc, -zp * sn * sc, zp * cs * sc, (cs * (ox - Cx) - sn * (oy - Cy) + Cx + sw) * sc, (sn * (ox - Cx) + cs * (oy - Cy) + Cy + bob) * sc);
+  } else g.setTransform(zp * sc, 0, 0, zp * sc, ox * sc, oy * sc);
   const pp = playPos(now);
   T.sections.forEach((s, i) => {          // climax: oplaadstand van de cel
     let ch = 0;
@@ -1757,7 +1761,7 @@ const cam = { uz: 1, pan: null, py: 0, sx: null };
 let frameDt = 0;
 function camFor(W, H, now, forExport) {
   const cy = .5, span = layoutW + 300, fitW = W * .9 / Math.max(span, 260), fillH = H * (forExport ? .52 : .44) / (Math.max(70, maxRy) * 2.2);
-  const base = Math.min(fillH, Math.max(fitW, fillH * .8), T.sections.length < 3 ? fitW : Infinity), zoom = base * (forExport ? 1 : cam.uz);
+  const base = Math.min(fillH, Math.max(fitW, fillH * .8), T.sections.length < 3 ? fitW : Infinity), zoom = base * (forExport ? 1 : cam.uz * (1 + cleanF * Math.max(.6, Math.min(2.2, fillH * 1.15 / base - 1))));   // schoon afspelen: dichterbij, de bel vult het beeld
   const lo = headX() - 160 + W * .4 / zoom, hi = tailX() + 70 - W * .4 / zoom, fits = lo >= hi;
   const pp = playPos(now);
   let x = (headX() - 100 + tailX()) / 2, y = 0;   // ruimte links voor het totem-kopje
