@@ -39,36 +39,36 @@ const median = a => { const s = a.slice().sort((x, y) => x - y), m = s.length >>
    bas: n = toon erboven, b = toon eronder · perc: r rim, m metaal, c/h conga laag/hoog, k shaker
    akkoord: p = vlak (hele maat), s = stab · textuur: loopt de hele cel door            */
 const DIRS = {
-  downtempo: {
-    name: 'Downtempo', from: 'loom en diep: achterover hangende beat, warme sub, stoffige tikken',
-    bpms: [85, 90, 95], bpm: 90, root: 33, prog: [0, 0, -4, -2], swing: .3, hue: 280,
-    kick: { f0: 105, f1: 46, sw: .08, dec: .55, drive: 0 }, bass: '808', snare: 'snare', hatF: 7200, hatG: .7, perc: 'k', pad: 'warm', tex: 'vinyl',
+  downtempo: {     // organische Andes-elektronica (in de geest van Nicola Cruz): handtrom, schudders, fluit, tokkels — alles gesynthetiseerd
+    name: 'Downtempo', from: 'organisch en rollend: handtrom, schudders, ademende fluit, getokkelde akkoorden, warme ronde bas',
+    bpms: [95, 100, 105], bpm: 100, root: 33, prog: [0, 0, -2, -4], swing: .22, hue: 280,
+    kick: { f0: 150, f1: 52, sw: .05, dec: .5, drive: 0, skin: 1 }, bass: 'round', snare: 'wood', hatF: 6500, hatG: 1, hatKind: 'shaker', perc: 'b', pad: 'warm', stab: 'strum', tex: 'rain',
     pat: {
-      kick: ['x.........x.....', 'x......x..x.....', 'x..x...x..x..x..'],
+      kick: ['x.........x.....', 'x.....x...x.....', 'x..x..x...x..x..'],
       klap: ['........x.......', '....x.......x...', '....x..o....x.o.'],
-      tik: ['x...x...x...x...', 'x.x.x.x.x.x.x.xo', 'x.xox.xox.xox.xO'],
-      bas: ['x...............', 'x.........x.....', 'x..x......x..n..'],
-      perc: ['......k.......k.', '..k...k...k...k.', 'k.kk..k.k.kk..k.'],
-      akkoord: ['p...............', 'p...............', 'p.......s.......'],
+      tik: ['x.x.x.x.x.x.x.x.', 'x.xxx.xxx.xxx.xx', 'xoxxxoxxxoxxxoxO'],
+      bas: ['x.......x.......', 'x..x......x..x..', 'x..x..n...x..b..'],
+      perc: ['......c.......h.', 'b..h..c...b.h.c.', 'b.khc.k.b.khc.kh'],
+      akkoord: ['p...............', 's.....s.....s...', 's..s..s...s..s..'],
     },
   },
   reggaeton: {
     name: 'Reggaeton', from: 'dembow: vier-op-de-vloer met de boem-tsjik-klap, rubberen 808',
     bpms: [90, 95, 100], bpm: 95, root: 33, prog: [0, -4, 3, -2], swing: 0, hue: 30,
-    kick: { f0: 120, f1: 48, sw: .06, dec: .45, drive: .2 }, bass: '808', snare: 'dembow', hatF: 8800, hatG: 1, perc: 'r', pad: 'stab', tex: 'air',
+    kick: { f0: 120, f1: 48, sw: .06, dec: .45, drive: .2 }, bass: '808', snare: 'dembow', hatF: 8800, hatG: 1, hatKind: 'tight', perc: 'r', pad: 'stab', stab: 'keys', tex: 'air',
     pat: {
       kick: ['x.......x.......', 'x...x...x...x...', 'x...x...x...x...'],
       klap: ['...x..x....x..x.', '...x..x....x..x.', '...x..x.x..x..xx'],
       tik: ['x.x.x.x.x.x.x.x.', 'x.xxx.xxx.xxx.xx', 'xxxxxxxxxxxxxxxO'],
       bas: ['x.......x.......', 'x..x....x..x....', 'x..x..n.x..x..b.'],
-      perc: ['......r.......r.', '..r..r....r..r..', 'r.rr.r.rr.rr.r.r'],
+      perc: ['......w.......w.', '..g.t..g..g.t..g', 'g.gtg.wgg.gtg.wt'],
       akkoord: ['p...............', '...s..s....s..s.', 's..s..s.s..s..s.'],
     },
   },
   schranz: {
     name: 'Schranz', from: 'snoeiharde treintechno: beukende vervormde kick, ratelende metalen loops, geen genade',
     bpms: [145, 150, 155], bpm: 150, root: 29, prog: [0, 0, 0, 0], swing: 0, hue: 120,
-    kick: { f0: 210, f1: 44, sw: .035, dec: .36, drive: 1 }, bass: 'rumble', snare: 'clap', hatF: 9400, hatG: 1.15, perc: 'm', pad: 'stab', tex: 'noise',
+    kick: { f0: 210, f1: 44, sw: .035, dec: .36, drive: 1 }, bass: 'rumble', snare: 'clap', hatF: 9400, hatG: 1.15, hatKind: 'metal', perc: 'm', pad: 'stab', tex: 'noise',
     pat: {
       kick: ['x...x...x...x...', 'x...x...x...x...', 'x...x...x...x.xx'],
       klap: ['....x.......x...', '....x.......x...', '..x.x..x..x.x..x'],
@@ -81,18 +81,21 @@ const DIRS = {
   drill: {
     name: 'Drill', from: 'duister en hoekig: glijdende 808, halftime-snare, stotterende hats',
     bpms: [140, 142, 144], bpm: 142, root: 32, prog: [0, 0, 1, 0], swing: 0, hue: 200,
-    kick: { f0: 100, f1: 40, sw: .06, dec: .6, drive: .3 }, bass: '808', snare: 'snare', hatF: 8000, hatG: .9, perc: 'r', pad: 'dark', tex: 'rumble',
+    kick: { f0: 100, f1: 40, sw: .06, dec: .6, drive: .3 }, bass: '808', glide: .14, snare: 'snare', hatF: 8000, hatG: 1, hatKind: 'metal', rolls: 1, perc: 'r', pad: 'dark', tex: 'rumble',
     pat: {
       kick: ['x.........x.....', 'x......x..x.....', 'x..x...x.....x..'],
       klap: ['........x.......', '........x.....x.', '....o...x...o.x.'],
       tik: ['x.x.x.x.x.x.x.x.', 'x.x.xxx.x.x.xxxx', 'x.xXxxx.x.xXxxxX'],
-      bas: ['x.........x.....', 'x......x..x..n..', 'x..x...xb.x..n.x'],
+      bas: ['x.........x.....', 'x......u..x..n..', 'x..x...ub.x..n.u'],
       perc: ['......r.......r.', '..r.....r.....r.', 'r..r..r.r..r.rr.'],
       akkoord: ['p...............', 'p.......s.......', 'p...s.....s.....'],
     },
   },
 };
 const DIR_ORDER = ['downtempo', 'reggaeton', 'schranz', 'drill'];
+// fills aan het eind van elke 4e maat: per genre een eigen gereedschapskist
+const FILLS = { downtempo: ['tom', 'gap', 'chop', 'tom'], reggaeton: ['roll', 'chop', 'gap', 'hatroll'], schranz: ['roll', 'gap', 'tom', 'hatroll'], drill: ['hatroll', 'gap', 'chop', 'hatroll'] };
+const PERC_KINDS = ['r', 'm', 'k', 'h', 'c', 'b', 'g', 't', 'w'];
 // zoet = mooie volle akkoorden · rauw = clusters en halve tonen
 const SWEET = { downtempo: [0, 3, 7, 10, 14], reggaeton: [0, 3, 7, 10], schranz: [0, 3, 7, 12], drill: [0, 3, 7, 10] };
 const rawOf = () => (T && T.raw !== undefined ? T.raw : .5);
@@ -106,17 +109,17 @@ function vD(D, L) {
   o = Object.create(D);
   const K = [1, 1.8, .55, 1.35, .75, 2.2, .65, 1.5][n], F = [1, .75, 1.45, 1.1, .65, 1.25, 1.7, .85][n];
   if (L.type === 'kick') o.kick = { ...D.kick, dec: D.kick.dec * K, f0: D.kick.f0 * F, sw: D.kick.sw * (n % 2 ? 1.8 : .7), drive: (D.kick.drive || 0) + [0, .5, 0, 1, .2, 0, .8, .3][n] };
-  if (L.type === 'klap') o.snare = cyc(['snare', 'clap', 'dembow'], D.snare, n);
-  if (L.type === 'bas') o.bass = cyc(['808', 'roll', 'rumble', 'pluck'], D.bass, n);
-  if (L.type === 'tik') { o.hatF = D.hatF * [1, .5, 1.4, .7, 1.25, .6, 1.6, .85][n]; o.hatG = D.hatG * [1, 1.3, .8, 1.2, .9, 1.4, .8, 1.1][n]; }
-  if (L.type === 'perc') o.perc = cyc(['r', 'm', 'k', 'h', 'c'], D.perc, n);
-  if (L.type === 'akkoord') { o.pad = cyc(['warm', 'dark', 'stab'], D.pad, n); o.sweet = [[0, 3, 7, 10, 14], [0, 4, 7, 11], [0, 5, 7, 12], [0, 3, 7, 12, 15], [0, 2, 7, 10], [0, 4, 9, 14], [0, 3, 10, 17], [0, 7, 14, 19]][n]; }
+  if (L.type === 'klap') o.snare = cyc(['snare', 'clap', 'dembow', 'wood'], D.snare, n);
+  if (L.type === 'bas') o.bass = cyc(['808', 'roll', 'rumble', 'pluck', 'round'], D.bass, n);
+  if (L.type === 'tik') { o.hatKind = cyc(['metal', 'tight', 'shaker', 'ride', 'trash'], D.hatKind || 'metal', n); o.hatF = D.hatF * [1, .8, 1.2, .9, 1.1, .75, 1.3, .95][n]; }
+  if (L.type === 'perc') o.perc = cyc(PERC_KINDS, D.perc, n);
+  if (L.type === 'akkoord') { o.pad = cyc(['warm', 'dark', 'stab'], D.pad, n); o.stab = cyc(['stab', 'strum', 'keys'], D.stab || 'stab', n); o.sweet = [[0, 3, 7, 10, 14], [0, 4, 7, 11], [0, 5, 7, 12], [0, 3, 7, 12, 15], [0, 2, 7, 10], [0, 4, 9, 14], [0, 3, 10, 17], [0, 7, 14, 19]][n]; }
   if (L.type === 'textuur') o.tex = cyc(['rumble', 'vinyl', 'noise', 'air'], D.tex, n);
-  if (L.type === 'melodie') o.lead = cyc(['bell', 'pluck', 'acid', 'glide'], D.lead, n);
+  if (L.type === 'melodie') o.lead = cyc(['bell', 'pluck', 'acid', 'glide', 'flute', 'tune'], D.lead, n);
   vdCache.set(key, o); return o;
 }
-DIRS.downtempo.mel = ['0.......2...1...', '0..2..3.4...2...', '4.3.2..04.3.2.1.']; DIRS.downtempo.scale = [0, 3, 5, 7, 10]; DIRS.downtempo.lead = 'bell';
-DIRS.downtempo.chord = [0, 5, 10, 14]; DIRS.reggaeton.mel = ['0.....2.......1.', '0..2..3.4..3..2.', '0.2.3.4.5.4.3.2.']; DIRS.reggaeton.scale = [0, 2, 3, 5, 7, 8, 10]; DIRS.reggaeton.lead = 'pluck';
+DIRS.downtempo.mel = ['0.......2.......', '0...2.3.4.......', '4.3.2...0.2.3...']; DIRS.downtempo.scale = [0, 3, 5, 7, 10]; DIRS.downtempo.lead = 'flute';
+DIRS.downtempo.chord = [0, 5, 10, 14]; DIRS.reggaeton.mel = ['0..2..3.....2...', '0..2..3.4..3.2..', '4..3..2.0..2.3.4']; DIRS.reggaeton.scale = [0, 2, 3, 5, 7, 8, 10]; DIRS.reggaeton.lead = 'tune';
 DIRS.reggaeton.chord = [0, 3, 7, 10]; DIRS.schranz.mel = ['0...0...0...0...', '0.0.1.0.0.0.3.0.', '0010300201030020']; DIRS.schranz.scale = [0, 1, 3, 7]; DIRS.schranz.lead = 'acid';
 DIRS.schranz.chord = [0, 1, 7]; DIRS.drill.mel = ['0.......5.......', '0..3..5.6...5...', '0.3.5.6.0.6.5.3.']; DIRS.drill.scale = [0, 2, 3, 5, 7, 8, 11]; DIRS.drill.lead = 'glide';
 DIRS.drill.chord = [0, 3, 6, 13];
@@ -125,7 +128,7 @@ DIRS.drill.chord = [0, 3, 6, 13];
 const TYPES = {
   kick:    { name: 'Hart · kick',       hue: 6,   sat: 78, lit: 44, k: 1.15, gain: 1 },
   bas:     { name: 'Bas',               hue: 282, sat: 62, lit: 36, k: 1.1,  gain: .78 },
-  tik:     { name: 'Tikken · hats',     hue: 52,  sat: 85, lit: 62, k: .72,  gain: .34 },
+  tik:     { name: 'Tikken · hats',     hue: 52,  sat: 85, lit: 62, k: .72,  gain: .5 },
   klap:    { name: 'Klap · snare',      hue: 330, sat: 80, lit: 56, k: .9,   gain: .62 },
   perc:    { name: 'Percussie',         hue: 165, sat: 66, lit: 50, k: .85,  gain: .5 },
   akkoord: { name: 'Akkoorden · sfeer', hue: 205, sat: 70, lit: 58, k: 1.2,  gain: .24 },
@@ -158,7 +161,7 @@ function seedFromPattern(phases, bpm, kind, spanOverride) {
 }
 
 /* ================= 4. klanken ================= */
-let ac = null, out = null, drumBus, musicBus, duckG, revIn, dlyIn, playBus = null, noiseBuf = null, recDest = null;
+let ac = null, out = null, drumBus, musicBus, duckG, revIn, dlyIn, playBus = null, noiseBuf = null, metalBuf = null, recDest = null;
 const curveCache = new Map();
 function curve(d) {
   const key = Math.round(d * 10); if (curveCache.has(key)) return curveCache.get(key);
@@ -208,8 +211,14 @@ function audio() {
   fb.gain.value = .38; lp.type = 'lowpass'; lp.frequency.value = 3200; dOut.gain.value = .3; dl.delayTime.value = .3;
   dlyIn.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(dOut); dOut.connect(glue);
   audio.dl = dl;
+  {   // metaal: zes vals gestemde blokgolven door elkaar, één keer berekend; hats en bekkens spelen dit af (licht voor telefoons)
+    const sr = ac.sampleRate, n = Math.round(sr * .8); metalBuf = ac.createBuffer(1, n, sr); const md = metalBuf.getChannelData(0), fs = [205.3, 304.4, 369.6, 522.7, 540, 800].map(f => f * 2.1);
+    for (let i = 0; i < n; i++) { let a = 0; for (const f of fs) a += ((i * f / sr) % 1) < .5 ? 1 : -1; md[i] = a / 6; }
+  }
+  { const sw = ac.createBiquadFilter(); sw.type = 'lowpass'; sw.frequency.value = 20000; sw.Q.value = .9; audio.sweep = sw; }
   noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
   const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  ten.disconnect(); ten.connect(audio.sweep); audio.sweep.connect(rawSh);
   applyRaw(true);
   setInterval(tick, 25);
   return ac;
@@ -230,10 +239,10 @@ function applyRaw(force) {
 function newPlayBus() {
   const parts = [drumBus, musicBus, revIn, dlyIn].map(dest => { const g = ac.createGain(); g.connect(dest); return g; });
   const [drum, music, rev, dly] = parts;
-  return { drum, music, rev, dly, kill() {
-    const t = ac.currentTime;
-    parts.forEach(p => { p.gain.cancelScheduledValues(t); p.gain.setTargetAtTime(0, t, .012); });
-    setTimeout(() => parts.forEach(p => { try { p.disconnect(); } catch (x) {} }), 600);
+  return { drum, music, rev, dly, kill(at) {
+    const t = Math.max(ac.currentTime, at || 0);
+    parts.forEach(p => { p.gain.cancelScheduledValues(t); p.gain.setValueAtTime(1, t); p.gain.setTargetAtTime(0, t, .012); });
+    setTimeout(() => parts.forEach(p => { try { p.disconnect(); } catch (x) {} }), 600 + (t - ac.currentTime) * 1000);
   } };
 }
 function noiseHit(dest, t, v, type, f, dur, q = 1) {
@@ -267,6 +276,7 @@ const INST = {
     sbg.gain.setValueAtTime(.0001, t); sbg.gain.exponentialRampToValueAtTime(v * .55, t + .01); sbg.gain.exponentialRampToValueAtTime(.0008, t + k.dec * 1.25);
     sb.connect(sbg); sbg.connect(B.drum); sb.start(t); sb.stop(t + k.dec * 1.3 + .05);
     noiseHit(B.drum, t, (.12 + c * .3) * v, 'highpass', 2600 + c * 2500, .012, .7);
+    if (k.skin) { tone(B.drum, t, 'sine', k.f1 * f * 2.6, k.f1 * f * 2.1, .16, v * .22); noiseHit(B.drum, t, v * .16, 'lowpass', 650, .05, .8); }   // handtrom: vel en hout
     duck(t, .55 * Math.min(1, v + .2), 60 / bpm() * .28);
   },
   snare(B, t, v, c) {
@@ -284,15 +294,80 @@ const INST = {
     noiseHit(B.rev, t, .2 * v, 'bandpass', 2000, .15, .9);
   },
   rim(B, t, v) { noiseHit(B.drum, t, .3 * v, 'bandpass', 1900, .035, 7); tone(B.drum, t, 'triangle', 820, 600, .03, .14 * v); },
-  hat(B, t, v, c, open, D) {
-    const f = D.hatF * (1 + c * .25), d = open ? .22 : .028 + (1 - c) * .02;
-    noiseHit(B.drum, t, v * D.hatG, 'highpass', f, d, .8);
-    if (c > .45) {   // harder: metalen ring
-      const hp = ac.createBiquadFilter(), g = ac.createGain(); hp.type = 'highpass'; hp.frequency.value = 6500;
-      for (const hz of [317, 543, 811]) { const o = ac.createOscillator(); o.type = 'square'; o.frequency.value = hz * (1 + Math.random() * .02); o.connect(hp); o.start(t); o.stop(t + d + .02); }
-      g.gain.setValueAtTime(v * .35 * c * D.hatG, t); g.gain.exponentialRampToValueAtTime(.0008, t + d); hp.connect(g); g.connect(B.drum);
+  // metaal afspelen: rate = stemming, door een filter, met een staart
+  metal(dest, t, v, rate, type, f, q, dur, att = .0015) {
+    const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = metalBuf; s.playbackRate.value = rate; fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + att); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+    s.connect(fl); fl.connect(g); g.connect(dest); s.start(t, Math.random() * .2); s.stop(t + dur + .03); return g;
+  },
+  hat(B, t, v, c, open, D) {     // gesloten hats kappen een open hat af (het tss-tk-spel)
+    const kind = D.hatKind || 'metal', rate = (D.hatF / 8000) * (1 + c * .12), vv = v * (D.hatG || 1);
+    if (B.oh && !open) { try { B.oh.gain.cancelScheduledValues(t); B.oh.gain.setTargetAtTime(0, t, .006); } catch (x) {} B.oh = null; }
+    let g = null;
+    if (kind === 'shaker') {         // schudder: zachte aanzet, korrelig
+      const d = open ? .16 : .05 + (1 - c) * .03;
+      g = noiseHit(B.drum, t + .004, vv * .55, 'bandpass', 5200 * rate, d, 1.3); noiseHit(B.drum, t, vv * .25, 'highpass', 8000, .012, .7);
+    } else if (kind === 'tight') {   // strak tikje
+      const d = open ? .2 : .016 + (1 - c) * .01;
+      g = INST.metal(B.drum, t, vv * .5, rate * 1.1, 'highpass', 8500, .7, d); noiseHit(B.drum, t, vv * .35, 'highpass', 9500, d * .8, .7);
+    } else if (kind === 'ride') {    // ride: ping met een lange glans
+      g = INST.metal(B.drum, t, vv * .3, rate * .55, 'bandpass', 5200, 1.6, open ? 1.4 : .7);
+      tone(B.drum, t, 'sine', 3100 * rate, 3050 * rate, .45, vv * .08); g.connect(B.rev);
+    } else if (kind === 'trash') {   // vies en gebroken
+      const sh = ac.createWaveShaper(); sh.curve = curve(5); g = INST.metal(sh, t, vv * .5, rate * .9, 'highpass', 3200, .8, open ? .25 : .05); sh.connect(B.drum);
+      noiseHit(B.drum, t, vv * .3, 'bandpass', 7000, .03, 2);
+    } else {                         // metaal: de klassieke hat
+      const d = open ? .3 + c * .15 : .032 + (1 - c) * .025;
+      g = INST.metal(B.drum, t, vv * .55, rate, 'bandpass', 10000, .8, d); noiseHit(B.drum, t, vv * .3, 'highpass', 7500 * rate, d * .7, .8);
     }
-    if (open) noiseHit(B.dly, t, .12 * v, 'highpass', 6000, .1);
+    if (open) { B.oh = g; noiseHit(B.dly, t, .1 * v, 'highpass', 6000, .1); }
+  },
+  hatRoll(B, t, sd, v, c, D, n = 3) { for (let i = 0; i < n; i++) INST.hat(B, t + i * sd * 2 / n, v * (.55 + .45 * i / n), c, false, D); },
+  crash(B, t, v) {
+    INST.metal(B.drum, t, .32 * v, .62, 'highpass', 3600, .7, 1.9, .002); noiseHit(B.drum, t, .22 * v, 'highpass', 5200, 1.5, .5);
+    INST.metal(B.rev, t, .25 * v, .6, 'highpass', 3000, .7, 1.4);
+  },
+  revCym(B, t0, t1, v) {           // omgekeerd bekken: zuigt naar de inzet toe
+    const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; s.loop = true;
+    fl.type = 'highpass'; fl.frequency.setValueAtTime(2500, t0); fl.frequency.exponentialRampToValueAtTime(6500, t1);
+    g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(.3 * v, t1 - .01); g.gain.setValueAtTime(0, t1);
+    s.connect(fl); fl.connect(g); g.connect(B.drum); g.connect(B.rev); s.start(t0); s.stop(t1 + .02);
+    const m = ac.createBufferSource(), mg = ac.createGain(); m.buffer = metalBuf; m.loop = true; m.playbackRate.value = .6;
+    mg.gain.setValueAtTime(.0001, t0); mg.gain.exponentialRampToValueAtTime(.12 * v, t1 - .01); mg.gain.setValueAtTime(0, t1);
+    m.connect(fl); m.start(t0); m.stop(t1 + .02);
+  },
+  sweepDown(B, t, dur, v) {        // ruisveeg omlaag na een klap
+    const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; s.loop = true;
+    fl.type = 'bandpass'; fl.Q.value = 2; fl.frequency.setValueAtTime(7000, t); fl.frequency.exponentialRampToValueAtTime(180, t + dur);
+    g.gain.setValueAtTime(.22 * v, t); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+    s.connect(fl); fl.connect(g); g.connect(B.music); g.connect(B.rev); s.start(t, Math.random()); s.stop(t + dur + .02);
+  },
+  tom(B, t, v, hz) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine';
+    o.frequency.setValueAtTime(hz * 1.7, t); o.frequency.exponentialRampToValueAtTime(hz, t + .03);
+    g.gain.setValueAtTime(v * .7, t); g.gain.exponentialRampToValueAtTime(.0008, t + .32);
+    o.connect(g); g.connect(B.drum); o.start(t); o.stop(t + .35);
+    noiseHit(B.drum, t, .12 * v, 'lowpass', 1800, .04, .7); noiseHit(B.rev, t, .08 * v, 'bandpass', hz * 3, .15, 2);
+  },
+  // stemhapje: een zaagtand door drie klinkerfilters (geen echte stem, geen sample)
+  chop(B, t, n, v, vowel = 'e', dur = .22) {
+    const F = { a: [730, 1090, 2440], e: [530, 1840, 2480], o: [570, 840, 2410], u: [300, 870, 2240], i: [300, 2200, 2950] }[vowel] || [530, 1840, 2480];
+    const hz = mtof(n), o = ac.createOscillator(), o2 = ac.createOscillator(), mix = ac.createGain(), g = ac.createGain(); o.type = 'sawtooth'; o2.type = 'square';
+    o.frequency.setValueAtTime(hz * 1.06, t); o.frequency.exponentialRampToValueAtTime(hz, t + .05); o2.frequency.setValueAtTime(hz * 1.06, t); o2.frequency.exponentialRampToValueAtTime(hz, t + .05); o2.detune.value = 8;
+    o.connect(mix); o2.connect(mix); mix.gain.value = .5;
+    F.forEach((f, i) => { const bp = ac.createBiquadFilter(), bg = ac.createGain(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 9 + i * 3; bg.gain.value = [1, .6, .35][i] * 3; mix.connect(bp); bp.connect(bg); bg.connect(g); });
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .012); g.gain.setValueAtTime(v, t + dur * .6); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+    g.connect(B.music); const rs = ac.createGain(); rs.gain.value = .5; g.connect(rs); rs.connect(B.rev); g.connect(B.dly);
+    noiseHit(B.music, t, v * .25, 'highpass', 3000, .05, .7);   // de h van hey
+    [o, o2].forEach(x => { x.start(t); x.stop(t + dur + .03); });
+  },
+  bird(B, t, v) {
+    for (let i = 0; i < 2 + (Math.random() * 3 | 0); i++) { const s = t + i * (.07 + Math.random() * .05), f = 2600 + Math.random() * 1400; tone(B.rev, s, 'sine', f, f * (1.2 + Math.random() * .3), .06, .05 * v); tone(B.music, s, 'sine', f, f * 1.25, .05, .025 * v); }
+  },
+  wood(B, t, v, c) {               // houtblok met een doffe ondergrond (downtempo)
+    tone(B.drum, t, 'sine', 1150 + c * 300, 1080, .05, .4 * v); noiseHit(B.drum, t, .25 * v, 'bandpass', 1400, .03, 7);
+    tone(B.drum, t, 'triangle', 210, 160, .12, .3 * v); noiseHit(B.rev, t, .18 * v, 'bandpass', 1300, .2, 3);
   },
   perc(B, t, v, c, p, ch) {
     const f = Math.pow(2, p / 12);
@@ -304,6 +379,16 @@ const INST = {
       g.gain.setValueAtTime(.16 * v, t); g.gain.exponentialRampToValueAtTime(.0008, t + .14);
       const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 400;
       o.connect(hp); hp.connect(g); g.connect(B.drum); g.connect(B.dly); o.start(t); m.start(t); o.stop(t + .16); m.stop(t + .16);
+    } else if (ch === 'b') {        // bombo: diepe handtrom met vel
+      tone(B.drum, t, 'sine', 95 * f, 62 * f, .42, .75 * v); tone(B.drum, t, 'sine', 150 * f, 120 * f, .12, .2 * v); noiseHit(B.drum, t, .14 * v, 'lowpass', 700, .06, .8);
+    } else if (ch === 'g') {        // güiro: een korte schraap
+      for (let i = 0; i < 4; i++) noiseHit(B.drum, t + i * .012, (.12 + i * .02) * v, 'bandpass', 3800 + i * 300, .014, 4);
+    } else if (ch === 't') {        // timbale: hoog vel met metalen ring
+      tone(B.drum, t, 'sine', 440 * f, 400 * f, .2, .38 * v); noiseHit(B.drum, t, .18 * v, 'bandpass', 3200, .08, 6); noiseHit(B.rev, t, .1 * v, 'bandpass', 2500, .2, 3);
+    } else if (ch === 'w') {        // koebel
+      const g = ac.createGain(), bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1000; bp.Q.value = 2;
+      for (const hz of [540, 800]) { const o = ac.createOscillator(); o.type = 'square'; o.frequency.value = hz * f; o.connect(bp); o.start(t); o.stop(t + .2); }
+      g.gain.setValueAtTime(.2 * v, t); g.gain.exponentialRampToValueAtTime(.0008, t + .18); bp.connect(g); g.connect(B.drum);
     } else if (ch === 'c' || ch === 'h') {
       const hz = (ch === 'c' ? 210 : 330) * f;
       tone(B.drum, t, 'sine', hz * 1.25, hz, ch === 'c' ? .24 : .15, .5 * v);
@@ -326,7 +411,7 @@ const INST = {
     } else if (style === '808') {           // 808 met glijders naar de buurtoon
       dur = sd * 3.2;
       const o = ac.createOscillator(); o.type = 'sine';
-      if (prevHz && prevHz !== hz) { o.frequency.setValueAtTime(prevHz, t); o.frequency.exponentialRampToValueAtTime(hz, t + .08); }
+      if (prevHz && prevHz !== hz) { o.frequency.setValueAtTime(prevHz, t); o.frequency.exponentialRampToValueAtTime(hz, t + (D.glide || .08)); }
       else { o.frequency.setValueAtTime(hz * 1.8, t); o.frequency.exponentialRampToValueAtTime(hz, t + .04); }
       sh.curve = curve(3.6 + c * 6);   // vetter: meer boventonen, ook hoorbaar op kleine speakers
       o.connect(sh); oscs = [o]; lp.frequency.value = 900 + c * 2500;
@@ -336,6 +421,13 @@ const INST = {
       const s = ac.createOscillator(); s.type = 'sine'; s.frequency.value = hz; const sg = ac.createGain(); sg.gain.value = .7;
       o.connect(sh); s.connect(sg); sg.connect(g); oscs = [o, s]; lp.Q.value = 4;
       lp.frequency.setValueAtTime(220 + c * 900, t); lp.frequency.exponentialRampToValueAtTime(90, t + dur);
+    } else if (style === 'round') {         // warme ronde bas die doorrolt
+      dur = sd * 2.6;
+      const o = ac.createOscillator(), s2 = ac.createOscillator(), sg = ac.createGain(); o.type = 'triangle'; s2.type = 'sine'; sg.gain.value = .8;
+      if (prevHz && prevHz !== hz) { o.frequency.setValueAtTime(prevHz, t); o.frequency.exponentialRampToValueAtTime(hz, t + .05); s2.frequency.setValueAtTime(prevHz, t); s2.frequency.exponentialRampToValueAtTime(hz, t + .05); }
+      else { o.frequency.value = hz; s2.frequency.value = hz; }
+      sh.curve = curve(1.4 + c * 3); o.connect(sh); s2.connect(sg); sg.connect(g); oscs = [o, s2];
+      lp.frequency.setValueAtTime(420 + c * 900 + (accent ? 300 : 0), t); lp.frequency.exponentialRampToValueAtTime(260, t + dur);
     } else {                                // pluck (house)
       dur = sd * 1.8;
       for (const [ty, det] of [['sawtooth', -9], ['square', 9]]) { const o = ac.createOscillator(); o.type = ty; o.frequency.value = hz * 2; o.detune.value = det; o.connect(sh); oscs.push(o); }
@@ -345,7 +437,27 @@ const INST = {
     oscs.forEach(o => { o.start(t); o.stop(t + dur + .03); });
     return hz;
   },
+  strum(B, t, notes, dur, v, c) {   // getokkeld (charango-achtig): snaren net na elkaar, helder en kort
+    notes.slice().sort((a, b) => a - b).forEach((n, i) => {
+      const s = t + i * (.016 + Math.random() * .006), hz = mtof(n), g = ac.createGain(), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 1.5;
+      lp.frequency.setValueAtTime(3600 + c * 3000, s); lp.frequency.exponentialRampToValueAtTime(700, s + .35);
+      for (const [ty, m, a] of [['triangle', 1, 1], ['sawtooth', 2, .25]]) { const o = ac.createOscillator(), og = ac.createGain(); o.type = ty; o.frequency.value = hz * m; o.detune.value = (Math.random() - .5) * 8; og.gain.value = a; o.connect(og); og.connect(lp); o.start(s); o.stop(s + dur + .1); }
+      g.gain.setValueAtTime(.0001, s); g.gain.exponentialRampToValueAtTime(v * .55, s + .004); g.gain.exponentialRampToValueAtTime(.0008, s + Math.min(dur, .9));
+      lp.connect(g); g.connect(B.music); const rs = ac.createGain(); rs.gain.value = .45; g.connect(rs); rs.connect(B.rev);
+    });
+  },
+  keys(B, t, notes, dur, v, c) {    // latin piano: korte heldere aanslag
+    for (const n of notes) {
+      const hz = mtof(n), g = ac.createGain(), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(2600 + c * 3000, t); lp.frequency.exponentialRampToValueAtTime(900, t + .5);
+      for (const [ty, m, a] of [['sine', 1, 1], ['triangle', 2, .35], ['sine', 3, .12]]) { const o = ac.createOscillator(), og = ac.createGain(); o.type = ty; o.frequency.value = hz * m; og.gain.value = a; o.connect(og); og.connect(lp); o.start(t); o.stop(t + dur + .3); }
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v * .5, t + .003); g.gain.exponentialRampToValueAtTime(v * .2, t + .12); g.gain.exponentialRampToValueAtTime(.0008, t + dur + .25);
+      lp.connect(g); g.connect(B.music); const rs = ac.createGain(); rs.gain.value = .3; g.connect(rs); rs.connect(B.rev);
+    }
+    noiseHit(B.music, t, v * .08, 'bandpass', 2500, .02, 2);
+  },
   chord(B, t, notes, dur, v, c, kind) {       // donker, wiebelend (tape), met adem en ruis — niet zoet
+    if (kind === 'strum') return INST.strum(B, t, notes, dur, v, c);
+    if (kind === 'keys') return INST.keys(B, t, notes, dur, v, c);
     const f = ac.createBiquadFilter(), g = ac.createGain(), sh = ac.createWaveShaper();
     sh.curve = curve(1.6 + c * 5); f.type = 'lowpass';
     const stab = kind === 'stab';
@@ -382,6 +494,32 @@ const INST = {
     f.type = 'lowpass'; g.connect(B.music);
     const ds = ac.createGain(); ds.gain.value = .45; g.connect(ds); ds.connect(B.dly); const rs = ac.createGain(); rs.gain.value = .35; g.connect(rs); rs.connect(B.rev);
     const oscs = [];
+    if (kind === 'flute') {          // ademende fluit (quena-achtig): sinus met lucht en vibrato, glijdt soms naar de toon
+      const o = ac.createOscillator(), o2 = ac.createOscillator(), og2 = ac.createGain(), vib = ac.createOscillator(), vg = ac.createGain(); o.type = 'sine'; o2.type = 'triangle'; og2.gain.value = .25;
+      if (prevHz && prevHz !== hz && Math.random() < .5) { o.frequency.setValueAtTime(prevHz, t); o.frequency.exponentialRampToValueAtTime(hz, t + .09); o2.frequency.setValueAtTime(prevHz * 2, t); o2.frequency.exponentialRampToValueAtTime(hz * 2, t + .09); }
+      else { o.frequency.value = hz; o2.frequency.value = hz * 2; }
+      vib.frequency.value = 5.2; vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(hz * .012, t + Math.min(.4, dur)); vib.connect(vg); vg.connect(o.frequency);
+      o.connect(f); o2.connect(og2); og2.connect(f); oscs.push(o, o2, vib); f.frequency.value = 3500;
+      const br = noiseHit(f, t, v * .22, 'bandpass', hz * 2, Math.max(.2, dur), 4);
+      dur = Math.max(dur, .35); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .05); g.gain.setValueAtTime(v * .9, t + dur * .7); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      const sh0 = ac.createWaveShaper(); sh0.curve = curve(1.2); f.connect(sh0); sh0.connect(g);
+      oscs.forEach(x => { x.start(t); x.stop(t + dur + .05); }); return hz;
+    }
+    if (kind === 'tune') {           // autotune-achtige lead: harde sprongen tussen de tonen, klinkerkleur — zij-slider: zacht (soepel) ↔ rauw (hard knippend, vuiler)
+      const r = rawOf(), snap = lerp(.07, .012, r), F = r > .5 ? [730, 1090, 2440] : [570, 840, 2410];
+      const mix = ac.createGain(); mix.gain.value = .45;
+      for (const [ty, det] of [['sawtooth', -6], ['square', 6]]) {
+        const o = ac.createOscillator(); o.type = ty; o.detune.value = det;
+        if (prevHz && prevHz !== hz) { o.frequency.setValueAtTime(prevHz, t); o.frequency.exponentialRampToValueAtTime(hz * (1 + r * .025), t + snap); o.frequency.exponentialRampToValueAtTime(hz, t + snap + .03); }
+        else o.frequency.value = hz;
+        o.connect(mix); oscs.push(o);
+      }
+      F.forEach((ff, i) => { const bp = ac.createBiquadFilter(), bg = ac.createGain(); bp.type = 'bandpass'; bp.frequency.value = ff; bp.Q.value = 7 + i * 2; bg.gain.value = [1, .55, .3][i] * 3; mix.connect(bp); bp.connect(bg); bg.connect(f); });
+      f.frequency.value = 5000; dur = Math.max(dur, .18);
+      const sh0 = ac.createWaveShaper(); sh0.curve = curve(1.3 + r * 4); f.connect(sh0); sh0.connect(g);
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v * 1.1, t + .01); g.gain.setValueAtTime(v, t + dur * .75); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+      oscs.forEach(x => { x.start(t); x.stop(t + dur + .05); }); return hz;
+    }
     if (kind === 'bell') {           // zachte bel (FM)
       const o = ac.createOscillator(), m = ac.createOscillator(), mg = ac.createGain(); o.type = 'sine'; o.frequency.value = hz; m.frequency.value = hz * 3.5;
       mg.gain.setValueAtTime(hz * (1.2 + c * 2), t); mg.gain.exponentialRampToValueAtTime(hz * .05, t + .4); m.connect(mg); mg.connect(o.frequency); o.connect(f); oscs.push(o, m);
@@ -449,6 +587,10 @@ const INST = {
     if (kind === 'rumble') { fl.type = 'lowpass'; fl.frequency.value = 150 + c * 250; fl.Q.value = 3; v *= 1.6; }
     else if (kind === 'vinyl') { fl.type = 'highpass'; fl.frequency.value = 2500; v *= .35; }
     else if (kind === 'noise') { fl.type = 'bandpass'; fl.frequency.value = 900 + c * 2000; fl.Q.value = 1.5; v *= .55; }
+    else if (kind === 'rain') {      // regenstok: zacht ruisend, golft langzaam aan en af
+      fl.type = 'bandpass'; fl.frequency.value = 4200 + c * 2000; fl.Q.value = .9; v *= .5;
+      const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = .12 + Math.random() * .1; lg.gain.value = v * .6; lfo.connect(lg); lg.connect(g.gain); lfo.start(t); lfo.stop(t + dur + .3);
+    }
     else { fl.type = 'highpass'; fl.frequency.value = 5500; v *= .45; }
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .8);
     g.gain.setValueAtTime(v, t + Math.max(.9, dur - .3)); g.gain.exponentialRampToValueAtTime(.0008, t + dur + .2);
@@ -478,11 +620,12 @@ const INST = {
     g.gain.setValueAtTime(.95 * (.5 + v * .5), t); g.gain.exponentialRampToValueAtTime(.0008, t + 1.9);
     o.connect(sh); sh.connect(g); g.connect(B.drum); o.start(t); o.stop(t + 2);
     noiseHit(B.drum, t, .5 * (.5 + v * .5), 'highpass', 3200, 1.9, .5); noiseHit(B.rev, t, .7, 'bandpass', 1100, 2.6, .6);
+    INST.crash(B, t, 1); INST.sweepDown(B, t + .05, 60 / bpm() * 4, .8);
     duck(t, .85, .45);
   },
   impact(B, t, v) {
-    noiseHit(B.drum, t, .4 * v, 'highpass', 2500, 1.3, .6);
-    noiseHit(B.rev, t, .5 * v, 'highpass', 1800, 1.6, .6);
+    if (metalBuf) INST.crash(B, t, v);
+    else { noiseHit(B.drum, t, .4 * v, 'highpass', 2500, 1.3, .6); noiseHit(B.rev, t, .5 * v, 'highpass', 1800, 1.6, .6); }
   },
 };
 
@@ -491,7 +634,7 @@ let T = null;                 // het nummer
 const bpm = () => T.bpm;
 const DIR = () => DIRS[T.dir];
 const stepDur = () => 60 / T.bpm / 4;
-const LOOK = .14;
+const LOOK = .25;   // ver genoeg vooruit plannen dat een haperend beeld (drop, telefoon) nooit een noot kost
 let play = null, flashAt = -9, pausedAt = null;              // { bus, startStep, endStep, step, nextT, t0, prevHz:{} }
 
 function secSteps(s) { return s.bars * 16; }
@@ -502,7 +645,7 @@ function totalSteps() { const st = secStarts(), n = T.sections.length; return n 
 function secsAt(abs) { const st = secStarts(), out = [], N = T.sections.length; T.sections.forEach((s, i) => { if (abs >= st[i] && abs < st[i] + secSteps(s)) out.push({ i, local: abs - st[i], start: st[i], nl: i + 1 < N ? st[i + 1] - st[i] : secSteps(s) }); }); return out; }   // nl = waar (lokaal) de volgende cel begint
 function stepToSec(abs) { const a = secsAt(abs); return a.length ? a[a.length - 1] : null; }   // de nieuwste cel telt voor de afspeelkop
 function startPlay(fromSec = 0, onEnd = null, fromStep = null, atT = null, keepCam = false) {
-  audio(); stopPlay(true, keepCam);
+  audio(); stopPlay(true, keepCam, atT);
   if (!T.sections.length) return;
   let start = fromSec > 0 ? (secStarts()[fromSec] || 0) : 0;
   if (fromStep !== null) { start = clamp(fromStep - fromStep % 4, 0, Math.max(0, totalSteps() - 1)); }
@@ -512,11 +655,12 @@ function startPlay(fromSec = 0, onEnd = null, fromStep = null, atT = null, keepC
   audio.dl.delayTime.setValueAtTime(stepDur() * 3, ac.currentTime);
   ui.playState(true);
 }
-function stopPlay(silent, keepCam) {
+function stopPlay(silent, keepCam, at) {
   if (!play) return;
-  play.bus.kill(); const cb = play.onEnd; play = null;
+  play.bus.kill(at); const cb = play.onEnd; play = null;
   if (!keepCam && curCam && !curCam.fits && cam.pan === null) { cam.pan = curCam.x; cam.py = curCam.y; }
   if (audio.ten) { audio.ten.frequency.cancelScheduledValues(ac.currentTime); audio.ten.frequency.setTargetAtTime(10, ac.currentTime, .04); }
+  if (audio.sweep) { audio.sweep.frequency.cancelScheduledValues(ac.currentTime); audio.sweep.frequency.setTargetAtTime(20000, ac.currentTime, .02); }
   if (!silent) ui.playState(false);
   if (cb && !silent) cb(false);
 }
@@ -546,8 +690,25 @@ function scheduleSec(at, abs, t, sd, handedOver) {
   const s = at.local % 16, bar = (at.local / 16) | 0, lastBar = bar === sec.bars - 1;
   const barAbs = ((abs) / 16) | 0;
   const sw = s % 2 ? sd * D.swing * .45 : 0, tt = t + sw;
-  const root = D.root + D.prog[barAbs % D.prog.length];
+  const fx = sec.fx || '', root = D.root + D.prog[barAbs % D.prog.length] + (fx === 'up' ? 2 : 0);   // 'up': de laatste klap een toon hoger
   const B = play.bus;
+  // verrassingen (komeet): halftempo, schijn-drop, stilte vlak voor de klap, tape-stop
+  const half = fx === 'half', sP = half ? (at.local >> 1) % 16 : s;
+  const gapNow = fx === 'gap' && at.local >= at.nl - 4;
+  const fakeNow = fx === 'fake' && at.local >= 16;
+  if (fx === 'fake' && at.local === Math.max(0, at.nl - 8)) INST.revCym(B, t, t + 8 * sd, .9);
+  if (fx === 'gap' && at.local === at.nl - 4) {   // een tel echte stilte: alles dicht, alleen de galm hangt nog
+    const T1 = t + 4 * sd;
+    for (const p of [B.drum, B.music, B.dly]) { p.gain.setValueAtTime(1, t); p.gain.linearRampToValueAtTime(0, t + .015); p.gain.setValueAtTime(0, T1 - .002); p.gain.linearRampToValueAtTime(1, T1); }
+  }
+  if (fx === 'tape' && at.local === Math.max(0, at.nl - 8)) { const f = audio.sweep.frequency, T1 = t + 8 * sd; f.cancelScheduledValues(t); f.setValueAtTime(20000, t); f.exponentialRampToValueAtTime(160, T1 - .02); f.setValueAtTime(20000, T1); duck(T1 - sd * 2, .9, .2); }
+  // terugkomst na een cel zonder kick: omgekeerd bekken naar de inzet
+  if (next && !fx && at.local === at.nl - 8 && at.nl >= 16 && has(next, 'kick') && !has(sec, 'kick') && !has(sec, 'spanning')) INST.revCym(B, t, t + 8 * sd, .7);
+  // fills: elke 4e maat (niet de laatste: daar zit de overgang) een eigen afsluiter
+  let fill = '';
+  if (!lastBar && bar % 4 === 3 && s >= 12 && !half && (has(sec, 'kick') || has(sec, 'klap'))) { const F = FILLS[T.dir] || FILLS.drill; fill = F[(rngFrom(sec.id + ':' + bar)() * F.length) | 0]; }
+  if (fill === 'tom' && s >= 12 && has(sec, 'kick')) INST.tom(B, tt, .8, [230, 190, 155, 120][s - 12] * (T.dir === 'downtempo' ? .55 : 1));
+  if (fill === 'chop' && s === 14 && (has(sec, 'klap') || has(sec, 'melodie'))) INST.chop(B, tt, D.root + 48 + (T.dir === 'downtempo' ? 7 : 0), .32, T.dir === 'downtempo' ? 'u' : 'e', T.dir === 'downtempo' ? .5 : .2);
   // overgang: klap/inslag aan het begin van een nieuwe cel (niet bij de eerste)
   if (at.local === 0 && at.i > 0 && (sec.layers.some(l => l.type === 'kick') || has(T.sections[at.i - 1], 'textuur'))) INST.impact(B, t, .8);
   // na een climax: de val
@@ -557,7 +718,16 @@ function scheduleSec(at, abs, t, sd, handedOver) {
     if (handedOver(L) && L.type !== 'textuur') continue;
     const D = vD(DD, L);
     const c = clamp(L.edge + (rawOf() - .5) * .7, 0, 1), v = (.35 + .65 * L.size) * TYPES[L.type].gain, p = L.pitch || 0, lv = level(L.size);
-    const pat = D.pat[L.type], ch = pat ? pat[lv][s] : '.';
+    const DRUM = L.type === 'kick' || L.type === 'klap' || L.type === 'tik' || L.type === 'perc' || L.type === 'bas';
+    if (gapNow && L.type !== 'textuur') continue;                                   // een tel echte stilte
+    if (fakeNow && (DRUM || L.type === 'diepte')) continue;                         // schijn-drop: na één maat valt alles weg
+    if (half && DRUM && at.local % 2) continue;                                     // halftempo
+    if (fill === 'gap' && s >= 14 && DRUM) continue;                                // fill: even weg
+    const pat = D.pat[L.type]; let ch = pat ? pat[lv][DRUM ? sP : s] : '.';
+    // variatie binnen 4 maten: open hat aan het eind van maat 2, bas springt een octaaf in de 2e helft van even maten
+    if (L.type === 'tik' && bar % 4 === 1 && s === 14 && lv > 0) ch = 'O';
+    if (L.type === 'tik' && fill === 'hatroll' && s >= 12 && ch === '.') ch = 'x';
+    if (L.type === 'perc' && L.vr && ch !== '.') ch = cyc(PERC_KINDS, ch, L.vr);
     const hit = (time, vel) => { pulse(L, time, vel); };
     switch (L.type) {
       case 'kick':
@@ -571,17 +741,23 @@ function scheduleSec(at, abs, t, sd, handedOver) {
           if (k % 2 === 0 || k >= 4) { INST[D.snare](B, tt, v * (.35 + k / 8 * .7), c); hit(tt, .7); }
           break;
         }
+        if (fill === 'roll' && s >= 12) { INST[D.snare](B, tt, v * (.4 + (s - 12) * .18), c); if (s >= 14) INST[D.snare](B, tt + sd / 2, v * .6, c); hit(tt, .8); break; }
         if (ch === 'x') { INST[D.snare](B, tt, v, c); hit(tt, 1); }
         else if (ch === 'o') { INST[D.snare](B, tt, v * .35, c); hit(tt, .35); }
         break;
       case 'tik':
-        if (ch !== '.') { INST.hat(B, tt, v * (ch === 'o' ? .45 : ch === 'X' ? 1.2 : .8) * (.85 + Math.random() * .25), c, ch === 'O', D); hit(tt, ch === 'o' ? .3 : .6); }
+        if (ch !== '.') {
+          const vel = v * (ch === 'o' ? .45 : ch === 'X' ? 1.2 : .8) * (.85 + Math.random() * .25);
+          const roll = (fill === 'hatroll' && s >= 12 && s % 2 === 0) || (D.rolls && lv > 0 && bar % 2 === 1 && (s === 6 || s === 14) && rngFrom(sec.id + bar + s)() < .7);   // drill: stotterende rolls
+          if (roll) INST.hatRoll(B, tt, sd, vel, c, D, (bar + s) % 3 ? 3 : 4); else INST.hat(B, tt, vel, c, ch === 'O', D);
+          hit(tt, ch === 'o' ? .3 : .6);
+        }
         break;
       case 'bas':
         if (ch !== '.') {
-          const n = root + (ch === 'X' && D.bass === 'roll' ? 12 : ch === 'n' ? 1 : ch === 'b' ? -1 : 0) + p;
+          const n = root + (ch === 'X' && D.bass === 'roll' ? 12 : ch === 'u' ? 12 : ch === 'n' ? 1 : ch === 'b' ? -1 : 0) + (bar % 2 === 1 && s >= 12 && lv > 0 && D.bass !== 'rumble' ? 12 : 0) + p;
           const vel = v * (ch === 'o' ? .5 : ch === 'X' ? 1.05 : .9);
-          play.prevHz[L.id] = INST.bass(B, tt, n, vel, c, D, sd, ch === 'X', D.bass === '808' && lv > 0 ? play.prevHz[L.id] : 0);
+          play.prevHz[L.id] = INST.bass(B, tt, n, vel, c, D, sd, ch === 'X', (D.bass === '808' || D.bass === 'round') && lv > 0 ? play.prevHz[L.id] : 0);
           hit(tt, ch === 'o' ? .4 : .9);
         }
         break;
@@ -598,7 +774,7 @@ function scheduleSec(at, abs, t, sd, handedOver) {
       case 'akkoord': {
         const notes = chordOf(D).map(x => root + 24 + x + p);
         if (ch === 'p' && s === 0) { INST.chord(B, tt, notes, sd * 16, v * .55, c, D.pad === 'stab' ? 'pad' : D.pad); hit(tt, .5); }
-        else if (ch === 's') { INST.chord(B, tt, notes.map(x => x + 12), sd * 1.6, v * .5, c, 'stab'); hit(tt, .8); }
+        else if (ch === 's') { const k = D.stab || 'stab'; INST.chord(B, tt, notes.map(x => x + 12), sd * (k === 'stab' ? 1.6 : 3), v * (k === 'stab' ? .5 : .7), c, k); hit(tt, .8); }
         break;
       }
       case 'spanning': {                                     // climax-opbouw over de hele cel
@@ -652,6 +828,7 @@ function scheduleSec(at, abs, t, sd, handedOver) {
           hit(t, .6);
         }
         if (D.tex === 'vinyl') INST.crackle(B, t, sd, v);
+        if (D.tex === 'rain' && s % 8 === 4 && rngFrom(sec.id + abs)() < .22) INST.bird(B, t + sd * 2 * Math.random(), v * 2);
         if (s === 0) hit(t, .35);
         break;
       }
@@ -696,11 +873,14 @@ function sanitize(d) {
       pitch: clamp(Math.round(+l.pitch || 0), -12, 12), vr: clamp(Math.round(+l.vr || 0), 0, 7),
       seed: l.seed && Array.isArray(l.seed.steps) ? { steps: l.seed.steps.map(Number).filter(n => n >= 0 && n < 32), from: String(l.seed.from || '') } : null,
     }));
-    t.sections.push({ id: String(s.id || nid('s')), bars, layers, lock: !!s.lock, ov: clamp(Math.round(+s.ov || 0), 0, 8) });
+    const sec = { id: String(s.id || nid('s')), bars, layers, lock: !!s.lock, ov: clamp(Math.round(+s.ov || 0), 0, 8) };
+    if (SEC_FX.includes(s.fx)) sec.fx = s.fx;
+    t.sections.push(sec);
   }
   return t;
 }
 const undoStack = [], redoStack = [];
+const SEC_FX = ['gap', 'half', 'up', 'fake', 'tape'];
 function change(fn) {
   undoStack.push(JSON.stringify(T)); if (undoStack.length > 60) undoStack.shift(); redoStack.length = 0;
   ui.touched = true; fn(); afterChange();
@@ -868,15 +1048,22 @@ function physics(dt, pt) {
   }
 }
 const rings = [];
+const DECAY = { kick: .78, tik: .66, klap: .8, perc: .76, bas: .93, akkoord: .965, diepte: .96, melodie: .88, textuur: .9, spanning: .9 };
 function consumePulses(now, pt) {
-  for (const s of T.sections) for (const l of s.layers) {
-    const lv = vis.layer(l);
-    while (lv.pq.length && lv.pq[0][0] <= now) {
-      const [, pv] = lv.pq.shift(); lv.pulse = Math.max(lv.pulse, pv);
-      if (pv > .5 && !lowFx && rings.length < 40) rings.push({ x: lv.x, y: lv.y, r: radius(l), t: pt, c: colOf(l) });
+  const k60 = Math.min(3, frameDt * 60 || 1);
+  for (const s of T.sections) {
+    const sv = vis.sec(s);
+    for (const l of s.layers) {
+      const lv = vis.layer(l);
+      while (lv.pq.length && lv.pq[0][0] <= now) {
+        const [, pv] = lv.pq.shift(); lv.pulse = Math.max(lv.pulse, pv); lv.hitAt = pt; lv.hits = (lv.hits || 0) + 1;
+        if (l.type === 'kick') sv.bump = Math.max(sv.bump || 0, pv);
+        if (pv > .5 && !lowFx && rings.length < 40 && (l.type === 'kick' || l.type === 'klap')) rings.push({ x: lv.x, y: lv.y, r: radius(l), t: pt, c: colOf(l) });
+      }
+      lv.spawn = Math.min(1, lv.spawn + .05);
+      lv.pulse = lv.pulse > .01 ? lv.pulse * Math.pow(DECAY[l.type] || .86, k60) : 0;
     }
-    lv.spawn = Math.min(1, lv.spawn + .05);
-    lv.pulse = lv.pulse > .01 ? lv.pulse * .86 : 0;
+    sv.bump = sv.bump > .01 ? sv.bump * Math.pow(.8, k60) : 0;
   }
 }
 
@@ -953,12 +1140,17 @@ function drWire(g, r, t, p, e, c, lv) {
   if (e >= .5) {   // hard: discobal
     ball(g, 0, 0, r, C.silver);
     g.save(); g.beginPath(); g.arc(0, 0, r, 0, TAU); g.clip();
-    const ts = r * .24; let k = 0;
+    const ts = r * .24, NB = 4, bins = starBins; let k = 0;
+    for (let q = 0; q < NB; q++) bins[q].length = 0;
     for (let y = -r; y < r; y += ts) for (let x = -r; x < r; x += ts) {
       const b = lv.tile[k++ % 64], tw = .5 + .5 * Math.sin(t * 3 + b * 20), L = .32 + b * .45 + p * .4 * tw;
       const sh = 1 - Math.hypot(x + ts / 2, y + ts / 2) / r * .45;
-      g.fillStyle = `rgba(${clamp(255 * L * sh, 0, 255) | 0},${clamp(255 * L * sh, 0, 255) | 0},${clamp(255 * L * sh + 18, 0, 255) | 0},.6)`;
-      g.fillRect(x + .8, y + .8, ts - 1.6, ts - 1.6);
+      bins[Math.min(NB - 1, clamp(L * sh, 0, 1.2) / 1.2 * NB | 0)].push(x, y);
+    }
+    for (let q = 0; q < NB; q++) {     // vier keer verven in plaats van ~70 keer
+      const B = bins[q]; if (!B.length) continue; const lv8 = (q + .5) / NB * 1.2 * 255 | 0;
+      g.beginPath(); for (let j = 0; j < B.length; j += 2) g.rect(B[j] + .8, B[j + 1] + .8, ts - 1.6, ts - 1.6);
+      g.fillStyle = `rgba(${Math.min(255, lv8)},${Math.min(255, lv8)},${Math.min(255, lv8 + 18)},.6)`; g.fill();
     }
     g.restore();
     spec(g, -r * .35, -r * .42, r * .16, r * .1, -.5, .9);
@@ -1150,13 +1342,23 @@ function drDeep(g, r, t, p, e, c) {   // diepte: donkere glanzende kern met trag
 }
 function drawElem(g, l, x, y, opt = {}) {
   const lv = vis.layer(l);
-  const r = (opt.r || radius(l)) * (.3 + .7 * (1 - Math.pow(1 - lv.spawn, 3))) * (1 + lv.pulse * .12);
+  const P = lv.pulse, ty = l.type, sinceHit = lv.hitAt ? performance.now() / 1000 - lv.hitAt : 9;
+  const grow = ty === 'kick' ? .3 : ty === 'klap' ? .22 : ty === 'akkoord' || ty === 'diepte' ? .12 : ty === 'tik' ? .1 : .14;
+  const r = (opt.r || radius(l)) * (.3 + .7 * (1 - Math.pow(1 - lv.spawn, 3))) * (1 + P * grow);
   const c = opt.col || colOf(l), t = lv.tt, p = lv.pulse, e = clamp(l.edge + (rawOf() - .5) * .7, 0, 1);
   const d = Math.hypot(lv.stx, lv.sty);
   g.save(); g.translate(x + lv.stx * .45, y + lv.sty * .45);
   if (d > .5) { const a = Math.atan2(lv.sty, lv.stx), s = 1 + Math.min(1.9, d / (r * 1.8)); g.rotate(a); g.scale(s, 1 / Math.sqrt(s)); g.rotate(-a); }
   if (opt.alpha) g.globalAlpha = opt.alpha;
-  if (l.pitch) g.rotate(varK(l) * .2);   // variant: gedraaid (en een andere kleur), vorm blijft rond
+  if (l.pitch) g.rotate(varK(l) * .2);
+  // elk vormpje beweegt zoals het klinkt
+  if (P > .02 && !opt.still) {
+    if (ty === 'bas') { const w = Math.sin(sinceHit * 22) * P * .16; g.scale(1 + w, 1 - w); }                 // deint mee met de toon
+    else if (ty === 'tik') g.rotate(((lv.hits || 0) % 2 ? 1 : -1) * P * .22);                               // tikje heen en weer
+    else if (ty === 'perc') g.rotate(P * .45);
+    else if (ty === 'melodie') g.translate(0, -P * r * .32);                                                  // huppelt omhoog
+    else if (ty === 'klap') g.rotate(((lv.hits || 0) % 2 ? .1 : -.1) * P);
+  }   // variant: gedraaid (en een andere kleur), vorm blijft rond
   switch (l.type) {
     case 'kick': drGear(g, r, t, p, e, c, opt.n || 1 + level(l.size)); break;
     case 'bas': drHose(g, r, t, p, e, c, opt.span || r * 1.2, lv.ph[0], opt.loops || 1 + level(l.size) * .75); break;
@@ -1246,8 +1448,8 @@ function drawLock(g, v, z, pt) {
   for (let i = 0; i < 8; i++) { const q = i / 8 * TAU + .3, x = v.x + Math.cos(q) * (v.rx * 1.07 + 4), y = Math.sin(q) * (v.ry * 1.08 + 4); ball(g, x, y, 3.4 * a, C.silver); }
 }
 function drawCell(g, v, z, ch = 0) {   // donkere hars: glas met gekleurde rand, laadt op bij een climax
-  const lk = LK(), rim = mixc(lk.rims[v.rim % lk.rims.length], lk.glow, ch * .7);
-  blobPath(g, v.x, 0, v.rx, v.ry, v, v.tt, 0);
+  const lk = LK(), rim = mixc(lk.rims[v.rim % lk.rims.length], lk.glow, Math.max(ch * .7, v.glow * .35)), bm = 1 + (v.bump || 0) * .045;
+  blobPath(g, v.x, 0, v.rx * bm, v.ry * bm, v, v.tt, 0);
   const gr = g.createRadialGradient(v.x - v.rx * .25, -v.ry * .35, 0, v.x, 0, Math.max(v.rx, v.ry) * 1.05);
   gr.addColorStop(0, rgba(mixc(rim, W3, .55), .2 + ch * .3)); gr.addColorStop(.7, rgba(mixc(rim, K3, .35), .16 + ch * .2)); gr.addColorStop(1, rgba(rim, .36 + ch * .3));
   g.fillStyle = gr; g.fill();
@@ -1270,11 +1472,30 @@ function grain(g) {
 // ---------- de ruimte: gekleurde diepte per richting, nevel, sterren die langzaam draaien ----------
 const STARS = Array.from({ length: 340 }, (_, i) => { const r = rngFrom('st' + i); return { a: r() * TAU, d: Math.pow(r(), .55), z: .3 + r() * .9, tw: r() * TAU, s: r() }; });
 const bgState = { from: null, t: -9, x: 0, y: 0 };
+const starBins = [[], [], [], [], []];
+const bgCache = new Map();
+function cached(key, w, h, paint) {      // eenmalig tekenen, daarna alleen nog plakken (scheelt veel werk per beeld)
+  let c = bgCache.get(key); if (c) return c;
+  if (bgCache.size > 24) bgCache.clear();
+  c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
+  paint(c.getContext('2d'), c.width, c.height); bgCache.set(key, c); return c;
+}
 function paintBg(g, W, H, key) {
-  const [c0, c1, c2] = STYLE[key].bg;
-  const bg = g.createRadialGradient(W * .5, H * .5, 0, W * .5, H * .5, Math.hypot(W, H) * .62);
-  bg.addColorStop(0, rgba(c0)); bg.addColorStop(.42, rgba(c1)); bg.addColorStop(1, rgba(c2));
-  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const k = .5, c = cached('bg' + key + W + 'x' + H, W * k, H * k, (x, w, h) => {   // zachte verloop: halve resolutie is genoeg
+    const [c0, c1, c2] = STYLE[key].bg, bg = x.createRadialGradient(w * .5, h * .5, 0, w * .5, h * .5, Math.hypot(w, h) * .62);
+    bg.addColorStop(0, rgba(c0)); bg.addColorStop(.42, rgba(c1)); bg.addColorStop(1, rgba(c2)); x.fillStyle = bg; x.fillRect(0, 0, w, h);
+  });
+  g.drawImage(c, 0, 0, W, H);
+}
+const softDot = () => cached('soft', 128, 128, (x, w) => {   // zachte lichtvlek om te plakken
+  const gr = x.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.5, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, w, w);
+});
+function tinted(c) {                       // gekleurde lichtvlek (per kleur één keer gemaakt)
+  return cached('dot' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0), 128, 128, (x, w) => {
+    const gr = x.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, rgba(c, 1)); gr.addColorStop(1, rgba(c, 0));
+    x.fillStyle = gr; x.fillRect(0, 0, w, w);
+  });
 }
 function background(g, W, H, pt, camPx, lowFx) {
   const w = bgState, e = clamp((pt - w.t) / 1.1, 0, 1);
@@ -1288,17 +1509,22 @@ function background(g, W, H, pt, camPx, lowFx) {
   g.globalCompositeOperation = 'lighter';
   if (!lowFx) LK().neb.forEach((c, i) => {
     const x = W * (.5 + .38 * Math.cos(pt * .03 + i * 2.1)), y = H * (.5 + .32 * Math.sin(pt * .025 + i * 1.7)), R = Math.max(W, H) * (.3 + .08 * i);
-    const gr = g.createRadialGradient(x, y, 0, x, y, R); gr.addColorStop(0, rgba(c, .13)); gr.addColorStop(1, rgba(c, 0));
-    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.globalAlpha = .13; g.drawImage(tinted(c), x - R, y - R, R * 2, R * 2); g.globalAlpha = 1;
   });
-  const cx = W * .5, cy = H * .5, RR = Math.hypot(W, H) * .62, WW = W + 40;
-  for (const s of STARS) {
-    const a = s.a + pt * .01 * (1.3 - s.d), d = s.d * RR;
+  const cx = W * .5, cy = H * .5, RR = Math.hypot(W, H) * .62, WW = W + 40, NB = 5, bins = starBins;
+  for (let k = 0; k < NB; k++) bins[k].length = 0;
+  const nStars = lowFx ? 170 : STARS.length;
+  for (let i = 0; i < nStars; i++) {
+    const s = STARS[i], a = s.a + pt * .01 * (1.3 - s.d), d = s.d * RR;
     let x = cx + Math.cos(a) * d - camPx * s.z * .08; const y = cy + Math.sin(a) * d * .6;
     x = ((x + 20) % WW + WW) % WW - 20;
-    const b = .3 + .7 * (.5 + .5 * Math.sin(pt * (.7 + s.s * 2) + s.tw)), sz = .6 + s.z * 1.4;
-    g.fillStyle = `rgba(255,${230 + s.s * 25 | 0},${215 + s.s * 40 | 0},${(.2 + .55 * s.z) * b})`;
-    g.fillRect(x, y, sz, sz);
+    const b = .3 + .7 * (.5 + .5 * Math.sin(pt * (.7 + s.s * 2) + s.tw)), al = (.2 + .55 * s.z) * b;
+    bins[Math.min(NB - 1, al * NB / .75 | 0)].push(x, y, .6 + s.z * 1.4);
+  }
+  for (let k = 0; k < NB; k++) {        // sterren in vijf helderheden: vijf keer verven in plaats van 340 keer
+    const B = bins[k]; if (!B.length) continue;
+    g.beginPath(); for (let j = 0; j < B.length; j += 3) g.rect(B[j], B[j + 1], B[j + 2], B[j + 2]);
+    g.fillStyle = `rgba(255,238,228,${(k + .5) / NB * .75})`; g.fill();
   }
   g.globalCompositeOperation = 'source-over';
 }
@@ -1334,7 +1560,13 @@ function draw(g, W, H, cam, now, pt, lowFx, sc, withUI) {
     v.glow += ((act ? 1 : 0) - v.glow) * .08;
     if (nx) { const n = vis.sec(nx), bx = (v.x + v.rx + n.x - n.rx) / 2; g.beginPath(); g.ellipse(bx, spineY(bx, pt), 26, Math.min(v.ry, n.ry) * .45, 0, 0, TAU); g.fillStyle = 'rgba(255,255,255,.1)'; g.fill(); }
     v.lockA = (v.lockA || 0) + ((s.lock ? 1 : 0) - (v.lockA || 0)) * .15;
-    drawCell(g, v, z, v.charge || 0);
+    const dim = pp ? .42 + .58 * v.glow : 1; v.dim = dim;
+    g.globalAlpha = dim; drawCell(g, v, z, v.charge || 0); g.globalAlpha = 1;
+    if (act) {   // voortgang: een gloeiend boogje onder de cel, van links naar de afspeelkop
+      const f = clamp(pp.f, 0, 1), b = 1 + (v.bump || 0) * .05;
+      g.beginPath(); g.ellipse(v.x, 0, v.rx * 1.07 * b, v.ry * 1.07 * b, 0, Math.PI, Math.PI - Math.PI * f, true);
+      g.lineWidth = 3.2 / z; g.lineCap = 'round'; g.strokeStyle = rgba(mixc(LK().glow, W3, .45), .9); g.stroke();
+    }
   });
   drawSpine(g, headX(), tailX(), pt, z);
   if (pp) {   // de hete kraal op de buis: hier ben je in het nummer
@@ -1357,7 +1589,7 @@ function draw(g, W, H, cam, now, pt, lowFx, sc, withUI) {
         shadow(g, lv.x + r * .3 + lv.stx * .45, lv.y + r * .7 + lv.sty * .45, l.type === 'bas' ? v.rx * .8 : r * .9, r * .36, .12);
         if (lv.pulse > .06) { const R = r * (1.3 + lv.pulse), gr = g.createRadialGradient(lv.x, lv.y, 0, lv.x, lv.y, R); gr.addColorStop(0, rgba(colOf(l), .3 * lv.pulse)); gr.addColorStop(1, rgba(colOf(l), 0)); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(lv.x, lv.y, R, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over'; }
       }
-      drawElem(g, l, lv.x, lv.y, { span: v.rx * .82 });
+      drawElem(g, l, lv.x, lv.y, { span: v.rx * .82, alpha: v.dim && v.dim < .99 ? v.dim : 0 });
     }
   }
   for (let i = rings.length - 1; i >= 0; i--) {
@@ -1370,8 +1602,10 @@ function draw(g, W, H, cam, now, pt, lowFx, sc, withUI) {
   if (drag && drag.kind === 'new' && drag.moved) { vis.layer(drag.fake).spawn = 1; drawElem(g, drag.fake, drag.wx, drag.wy, { alpha: drag.overCanvas ? .85 : .4, span: radius(drag.fake) * 1.4 }); }
   g.setTransform(sc, 0, 0, sc, 0, 0);
   if (fl) { g.globalCompositeOperation = 'lighter'; g.fillStyle = rgba(mixc(LK().glow, W3, .4), fl * .6); g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
-  const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .3, W / 2, H / 2, Math.hypot(W, H) * .62);
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.6)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  g.drawImage(cached('vig' + W + 'x' + H, W * .5, H * .5, (x, w, h) => {
+    const vg = x.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .3, w / 2, h / 2, Math.hypot(w, h) * .62);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.6)'); x.fillStyle = vg; x.fillRect(0, 0, w, h);
+  }), 0, 0, W, H);
   { const r = rawOf(); if (r < .45) { g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,150,190,${(.45 - r) * .22})`; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; } }
   if (!lowFx) { g.globalCompositeOperation = 'overlay'; g.globalAlpha = .08 + rawOf() * .4; g.fillStyle = grain(g); g.fillRect(0, 0, W, H); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
   if (withUI) drawUI(g, W, H, pt, now);
@@ -1403,7 +1637,10 @@ function camFor(W, H, now, forExport) {
   }
   if (cam.pan !== null) { x = cam.pan; y = cam.py; cam.sx = x; }
   else { if (cam.sx === null || !isFinite(cam.sx)) cam.sx = x; cam.sx += (x - cam.sx) * Math.min(1, frameDt * 5); x = cam.sx; }
-  return { x, y, zoom, base, cy, fits };
+  // zoom glijdt zacht mee (geen sprongen als er een cel bijkomt); bij openen een rustige inzoom
+  if (!cam.zs || !isFinite(cam.zs)) cam.zs = zoom * .62;
+  if (drag && drag.kind === 'pinch') cam.zs = zoom; else { const e = Math.min(1, frameDt * 2.6); cam.zs += (zoom - cam.zs) * e * e * (3 - 2 * e) + (zoom - cam.zs) * e * .4; }
+  return { x, y, zoom: cam.zs, base, cy, fits };
 }
 
 /* ================= 8. bediening ================= */
@@ -1470,15 +1707,18 @@ function updateGalaxy(dt, pt) {
 // ---------- tussendoor bewaren: versies als kleine harsdruppels linksboven ----------
 let versions = [], verFx = -9;
 const TOPY = () => 40 + SAFE.t, BOTY = () => H - SAFE.b;
-const emptyPos = () => [36 + SAFE.l, TOPY()], fatPos = () => [88 + SAFE.l, TOPY() + 2], vialPos = () => [142 + SAFE.l, TOPY()];
+const emptyPos = () => [36 + SAFE.l, TOPY()], fatPos = () => [88 + SAFE.l, TOPY() + 2], vialPos = () => [236 + SAFE.l, TOPY()];
+const FAT_ORDER = [1, 0, 2];   // eitjes van links naar rechts: kort, medium, lang
+const fatEggs = () => FAT_ORDER.map((m, k) => ({ m, x: 128 + SAFE.l + k * 30 + k * k * 2, y: TOPY() + 1, r: [6.5, 8.5, 11][k] }));
+let verShowUntil = 0, fatMark = null;
 const ptr = { on: false, x: 0, y: 0 };
 function verInfo(v) {
   if (!v._i) { let t = null; try { t = sanitize(JSON.parse(v.t)); } catch (e) {} v._i = t ? { dir: t.dir, secs: t.sections.map(s => [s.bars, Math.min(1, s.layers.reduce((a, l) => a + l.size, 0) / 4)]) } : { dir: 'downtempo', secs: [] }; }
   return v._i;
 }
 function verGeom() {
-  const out = []; let x = 172 + SAFE.l;
-  for (const v of versions.slice(0, 14)) { const n = verInfo(v).secs.length, rx = 7 + Math.min(12, n * 1.2); if (x + rx * 2 > W - 70 - SAFE.r) break; x += rx; out.push({ v, x, y: TOPY(), rx, ry: 7.5 }); x += rx + 8; }
+  const out = []; let x = 30 + SAFE.l; if (performance.now() > verShowUntil) return out;
+  for (const v of versions.slice(0, 14)) { const n = verInfo(v).secs.length, rx = 7 + Math.min(12, n * 1.2); if (x + rx * 2 > W - 70 - SAFE.r) break; x += rx; out.push({ v, x, y: TOPY() + 40, rx, ry: 7.5 }); x += rx + 8; }
   return out;
 }
 function localVersions() { try { const a = JSON.parse(localStorage.getItem('bp-versies') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
@@ -1506,37 +1746,43 @@ function fatTrack(mode = 0) {   // 0 = gemiddeld, 1 = kort, 2 = lang
   const S = (bars, ls) => newSection(bars, ls.filter(Boolean).map(([t, sz, e, seed]) => newLayer(t, j(sz), j(e, .1), seed || null)));
   const p1 = sd(), p2 = sd(), maybe = (x, k = .5) => r() < k ? x : null;
   const O = (sec, ov) => { sec.ov = ov; return sec; };
-  const drop = (m) => S(16, [['kick', 1, .75], ['bas', 1, .82], ['tik', .95, .65], ['klap', .9, .7], ['perc', .8, .6, p2 || p1], ['akkoord', .55, .6], ['diepte', .8, .45], ['melodie', m, .5]]);
-  if (mode === 1) return [   // kort: snel ter zake, één flinke climax
+  const drop = (m, b = 16) => S(b, [['kick', 1, .75], ['bas', 1, .82], ['tik', .95, .65], ['klap', .9, .7], ['perc', .8, .6, p2 || p1], ['akkoord', .55, .6], ['diepte', .8, .45], ['melodie', m, .5]]);
+  const F = (sec, fx) => { sec.fx = fx; return sec; };
+  const build = (b, k) => S(b, [['spanning', k, .78], ['melodie', .3, .3], ['akkoord', .55, .3], ['textuur', .5, .4], ['tik', .45, .4], ['bas', .35, .4]]);
+  if (mode === 1) return [   // kort: snel ter zake — één verrassing: een tel doodse stilte vlak voor de klap
     S(4, [['textuur', .25, .15], ['akkoord', .3, .1], ['diepte', .2, .1], ['tik', .15, .15]]),
-    S(4, [['kick', .5, .3], ['bas', .5, .35], ['tik', .45, .3], ['akkoord', .35, .2], ['diepte', .4, .2]]),
-    S(4, [['spanning', 1, .8], ['melodie', .3, .3], ['akkoord', .55, .3], ['tik', .5, .4], ['bas', .35, .4]]),
-    drop(.7),
+    S(8, [['kick', .5, .3], ['bas', .5, .35], ['tik', .45, .3], ['klap', .35, .3], ['akkoord', .35, .2], ['diepte', .4, .2], ['melodie', .25, .3]]),
+    F(build(4, 1), 'gap'),
+    drop(.7, 8),
+    S(8, [['kick', .95, .7], ['bas', .95, .85], ['tik', .9, .7], ['klap', .85, .75], ['perc', .7, .6, p1], ['diepte', .75, .45], ['melodie', .85, .6]]),
     O(S(4, [['textuur', .5, .3], ['akkoord', .4, .15], ['diepte', .5, .15]]), 1),
   ];
-  if (mode === 0) return [   // gemiddeld: rustige opbouw, break, climax, twee drops
+  if (mode === 0) return [   // medium: opbouw, break met alleen de melodie, een schijn-drop die wegvalt, stilte, dan de echte klap
     S(4, [['textuur', .22, .15], ['akkoord', .22, .1], ['diepte', .15, .1]]),
     S(8, [['akkoord', .35, .2], ['tik', .3, .25], ['bas', .3, .2], ['diepte', .3, .15], p1 ? ['perc', .3, .3, p1] : null]),
     O(S(8, [['kick', .55, .3], ['bas', .55, .4], ['tik', .5, .35], ['klap', .4, .35], ['textuur', .35, .3], ['diepte', .45, .2]]), 1),
-    S(4, [['akkoord', .7, .15], ['textuur', .65, .35], ['diepte', .6, .2], ['tik', .2, .15]]),
-    S(8, [['spanning', .95, .75], ['melodie', .3, .3], ['akkoord', .55, .3], ['textuur', .5, .4], ['tik', .45, .4], ['bas', .35, .4]]),
-    drop(.45),
-    O(S(8, [['kick', .95, .7], ['bas', .95, .85], ['tik', .9, .7], ['klap', .85, .75], ['perc', .7, .6, p1], ['diepte', .75, .45], ['melodie', .8, .6]]), 2),
-    S(4, [['textuur', .5, .3], ['akkoord', .4, .15], ['diepte', .45, .15], ['tik', .2, .2]]),
+    S(4, [['melodie', .5, .35], ['akkoord', .6, .15], ['textuur', .6, .35], ['diepte', .5, .2]]),
+    build(8, .9),
+    F(drop(.5, 4), 'fake'),
+    F(build(4, 1), 'gap'),
+    drop(.7),
+    S(8, [['kick', .95, .7], ['bas', .95, .85], ['tik', .9, .7], ['klap', .85, .75], ['perc', .7, .6, p1], ['diepte', .75, .45], ['melodie', .85, .6]]),
+    O(S(4, [['textuur', .5, .3], ['akkoord', .4, .15], ['diepte', .45, .15], ['tik', .2, .2]]), 1),
   ];
-  return [   // rustige opbouw in korte cellen (niet uitgerekt), met overlappende overgangen en een volle diepte-laag
+  return [   // lang: rustige opbouw, break, stilte voor de klap, halftempo, tape-stop, en een finale een toon hoger
     S(8, [['textuur', .22, .15], ['akkoord', .22, .1], ['diepte', .15, .1]]),
     O(S(4, [['textuur', .3, .2], ['akkoord', .3, .12], ['tik', .12, .15], ['diepte', .2, .12]]), 1),
     S(8, [['akkoord', .35, .2], ['tik', .25, .25], ['bas', .25, .2], ['diepte', .28, .15], p1 ? ['perc', .25, .3, p1] : null]),
     O(S(8, [['kick', .4, .25], ['bas', .45, .3], ['tik', .4, .3], ['textuur', .4, .3], ['diepte', .45, .2]]), 2),
-    S(16, [['kick', .62, .4], ['bas', .62, .45], ['tik', .55, .4], ['klap', .45, .4], ['perc', .45, .35, p1], ['akkoord', .3, .25], ['diepte', .5, .25]]),
-    O(S(8, [['akkoord', .75, .15], ['textuur', .7, .35], ['diepte', .65, .2], maybe(['tik', .2, .15], .6)]), 1),
-    S(8, [['spanning', .95, .7], ['melodie', .3, .3], ['akkoord', .55, .3], ['textuur', .5, .4], ['tik', .45, .4], ['bas', .35, .4]]),
-    S(16, [['kick', 1, .7], ['bas', 1, .78], ['tik', .9, .6], ['klap', .9, .65], ['perc', .8, .55, p2 || null], ['akkoord', .5, .55], ['diepte', .75, .4], ['melodie', .4, .4]]),
-    O(S(16, [['kick', .95, .65], ['bas', .9, .85], ['tik', .85, .7], ['klap', .8, .7], ['perc', .7, .6, p1], ['textuur', .45, .55], ['diepte', .7, .45]]), 2),
-    S(4, [['textuur', .7, .5], ['akkoord', .6, .2], ['diepte', .6, .2]]),
-    S(4, [['spanning', 1, .9], ['klap', .7, .8], ['tik', .7, .7], ['bas', .5, .6]]),
-    S(16, [['kick', 1, .8], ['bas', 1, .9], ['tik', 1, .75], ['klap', 1, .8], ['perc', .9, .7, p2 || p1], ['akkoord', .6, .7], ['diepte', .85, .5], ['melodie', .75, .6]]),
+    S(16, [['kick', .62, .4], ['bas', .62, .45], ['tik', .55, .4], ['klap', .45, .4], ['perc', .45, .35, p1], ['akkoord', .3, .25], ['diepte', .5, .25], ['melodie', .3, .3]]),
+    S(8, [['melodie', .55, .35], ['akkoord', .75, .15], ['textuur', .7, .35], ['diepte', .65, .2]]),
+    F(build(8, .95), 'gap'),
+    drop(.45),
+    F(S(8, [['kick', .9, .65], ['bas', .9, .8], ['tik', .8, .6], ['klap', .85, .7], ['akkoord', .5, .4], ['diepte', .7, .4], ['melodie', .6, .5]]), 'half'),
+    F(S(8, [['kick', .95, .65], ['bas', .9, .85], ['tik', .85, .7], ['klap', .8, .7], ['perc', .7, .6, p1], ['textuur', .45, .55], ['diepte', .7, .45]]), 'tape'),
+    S(4, [['textuur', .7, .5], ['akkoord', .6, .2], ['diepte', .6, .2], ['melodie', .4, .3]]),
+    build(4, 1),
+    F(S(16, [['kick', 1, .8], ['bas', 1, .9], ['tik', 1, .75], ['klap', 1, .8], ['perc', .9, .7, p2 || p1], ['akkoord', .6, .7], ['diepte', .85, .5], ['melodie', .8, .6]]), 'up'),
     O(S(8, [['textuur', .6, .3], ['akkoord', .4, .15], ['diepte', .5, .15], ['tik', .25, .2]]), 2),
   ];
 }
@@ -1551,12 +1797,13 @@ const ppPos = () => [40 + SAFE.l, BOTY() - 40], rsPos = () => [88 + SAFE.l, BOTY
 const rawGeom = () => ({ x: W - 26 - SAFE.r, y0: H * .36, y1: H * .64 });   // boven = rauw, onder = zoet
 function setRawFromY(sy) { const g = rawGeom(); T.raw = Math.round(clamp((g.y1 - sy) / (g.y1 - g.y0), 0, 1) * 100) / 100; applyRaw(); }
 let fatIdx = -1;   // komeet: 1e tik gemiddeld, 2e kort, 3e lang, dan weer rond
-function loadFat() {
-  fatIdx = (fatIdx + 1) % 3;
+function loadFat(mode = 0) {
+  fatIdx = mode;
   fatSeen = true; try { localStorage.setItem('bp-meteoor', '1'); } catch (e) {}
-  if (T.sections.length) saveVersion();
+  if (T.sections.length && JSON.stringify(T.sections) !== fatMark) saveVersion();   // alleen je eigen werk bewaren, niet elke komeet
   stopPlay(true);
   change(() => { T.sections = fatTrack(fatIdx); });
+  fatMark = JSON.stringify(T.sections);
   cam.pan = null; cam.sx = null; cam.uz = 1;
   startPlay(0);
 }
@@ -1664,9 +1911,16 @@ function drawUI(g, W, H, pt, now) {
     drawElem(g, l, it.x, it.y, { r: it.type === 'textuur' ? it.r * .7 : it.r, n: 1, span: it.r * 1.2, loops: 1, col: it.kind === 'type' ? hueRot(LK().col[it.type], varK(l) * 13) : null, alpha: a });
   }
   if (!recHide()) {
-  if (fatIdx >= 0) {   // welke komeet-lengte: 1, 2 of 3 stipjes (gemiddeld, kort, lang)
-    const [fx, fy] = fatPos(), n = [2, 1, 3][fatIdx];
-    for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(fx - 8 + k * 8, fy + 22, 2.4, 0, TAU); g.fillStyle = k < n ? 'rgba(255,255,255,.9)' : 'rgba(255,255,255,.2)'; g.fill(); }
+  {   // drie eitjes: kort, medium, lang (de gekozen gloeit)
+    const gc = mixc(LK().glow, [255, 170, 40], .55);
+    for (const e of fatEggs()) {
+      const on = fatIdx === e.m, hv = hoverUI && hoverUI.fatEgg === e.m ? 1 : 0, r = e.r * (1 + hv * .15);
+      if (on) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .55; g.drawImage(tinted(gc), e.x - r * 2.6, e.y - r * 2.6, r * 5.2, r * 5.2); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+      g.beginPath(); g.ellipse(e.x, e.y, r * .78, r, 0, 0, TAU);
+      g.fillStyle = rgba(mixc(gc, W3, on ? .35 : .65), on ? 1 : .55 + hv * .3); g.fill();
+      g.lineWidth = 1; g.strokeStyle = `rgba(255,255,255,${on ? .9 : .4})`; g.stroke();
+      spec(g, e.x - r * .25, e.y - r * .4, r * .12, r * .22, .3, .8);
+    }
   }
   // flesje: tussendoor bewaren · druppels: eerdere versies
   const [vx, vy] = vialPos(), vh = hoverUI && hoverUI.vial ? 1 : 0, vf = clamp(1 - (performance.now() / 1000 - verFx) / .6, 0, 1);
@@ -1784,7 +2038,8 @@ function pickUI(sx, sy) {
   }
   const [vx, vy] = vialPos(); if (Math.hypot(sx - vx, sy - vy) < 22) return { vial: true };
   const [ex, ey] = emptyPos(); if (Math.hypot(sx - ex, sy - ey) < 19) return { empty: true };
-  const [fx, fy] = fatPos(); if (Math.hypot(sx - fx, sy - fy) < 26) return { fat: true };
+  const [fx, fy] = fatPos(); if (Math.hypot(sx - fx, sy - fy) < 22) return { fat: true };
+  for (const e of fatEggs()) if (Math.hypot(sx - e.x, sy - e.y) < Math.max(14, e.r + 6)) return { fatEgg: e.m };
   { const [a, b] = ppPos(); if (Math.hypot(sx - a, sy - b) < 26) return { pp: true }; }
   for (const d of dirDots()) if (Math.hypot(sx - d.x, sy - d.y) < 20) return { dir: d };
   { const rg = rawGeom(); if (Math.abs(sx - rg.x) < 22 && sy > rg.y0 - 18 && sy < rg.y1 + 18) return { raw: true }; }
@@ -1876,9 +2131,21 @@ function readSafe() {   // notch, statusbalk en thuisbalk op telefoons: daar gee
   SAFE.t = (parseFloat(cs.paddingTop) || 0) + (touch ? 10 : 0); SAFE.b = (parseFloat(cs.paddingBottom) || 0) + (touch ? 18 : 0);
   SAFE.l = parseFloat(cs.paddingLeft) || 0; SAFE.r = parseFloat(cs.paddingRight) || 0;
 }
+/* kwaliteit past zich aan, beide kanten op: traag → minder effecten en minder pixels; weer vlot → terug.
+   Telefoons tekenen standaard op 1,5× (scherp genoeg, de helft van het werk). */
+const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+let qLvl = 0, qEma = 1 / 60, qSlow = 0, qFast = 0;
+function quality(dt) {
+  qEma += (dt - qEma) * .08;
+  if (qEma > 1 / 42) { qSlow += dt; qFast = 0; } else if (qEma < 1 / 54) { qFast += dt; qSlow = 0; } else { qSlow = Math.max(0, qSlow - dt); qFast = Math.max(0, qFast - dt); }
+  if (qSlow > .8 && qLvl < 3) { qLvl++; qSlow = 0; applyQ(); }
+  else if (qFast > 5 && qLvl > 0) { qLvl--; qFast = 0; applyQ(); }
+}
+function applyQ() { lowFx = qLvl >= 1; const want = dprFor(); if (Math.abs(want - dpr) > .01) resize(); }
+function dprFor() { const dev = window.devicePixelRatio || 1, cap = [COARSE ? 1.5 : 2, COARSE ? 1.5 : 2, 1.25, 1][qLvl]; return Math.max(1, Math.min(dev, cap)); }
 function resize() {
   readSafe();
-  dpr = Math.min(2, window.devicePixelRatio || 1);
+  dpr = dprFor();
   W = cv.clientWidth; H = cv.clientHeight;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
 }
@@ -2035,9 +2302,14 @@ function onDown(e) {
       drag = d; return;
     }
     if (e.button !== 0) return;
-    if (u.vial) { saveVersion(); return; }
+    if (u.vial) {     // tik = bewaren · vasthouden = je bewaarde versies laten zien
+      const d = { kind: 'vial', id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false };
+      d.hold = setTimeout(() => { if (drag === d) { d.done = true; verShowUntil = performance.now() + 9000; blip((b, t) => INST.rim(b, t, .4)); } }, 450);
+      drag = d; return;
+    }
     if (u.empty) { emptyTrack(); return; }
-    if (u.fat) { loadFat(); return; }
+    if (u.fat) { loadFat(0); return; }
+    if (u.fatEgg !== undefined) { loadFat(u.fatEgg); return; }
     if (u.pp) { togglePause(); return; }
     if (u.dir) { setDir(u.dir.k, u.dir.x, u.dir.y); return; }
     if (u.raw) { audio(); pushUndoOnce(); drag = { kind: 'raw', id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: true }; setRawFromY(sy); return; }
@@ -2164,7 +2436,7 @@ function onMove(e) {
     if (drag.kind === 'layer' || drag.kind === 'section' || drag.kind === 'cellstretch') pushUndoOnce();
   }
   if (drag.kind === 'locked') { if (drag.moved && !drag.shook) { drag.shook = true; nope(drag.sec); } return; }
-  if (drag.kind === 'tail' || drag.kind === 'ver') return;
+  if (drag.kind === 'tail' || drag.kind === 'ver' || drag.kind === 'vial') return;
   if (!drag.moved || drag.kind === 'egg') return;
   cv.style.cursor = 'grabbing';
   const p = toWorld(sx, sy); drag.wx = p.x; drag.wy = p.y;
@@ -2191,6 +2463,11 @@ function onMove(e) {
     return;
   }
   if (drag.kind === 'section') {
+    // ver van de sliert af slepen (omhoog of omlaag) = cel weggooien — werkt ook op de telefoon (daar is geen middelste knop)
+    const off = !locked(drag.sec) && Math.abs(sy - H * curCam.cy) > Math.max(130, H * .3), v0 = vis.sec(drag.sec);
+    if (off !== !!drag.off) { drag.off = off; blip((b, t) => INST.rim(b, t, off ? .6 : .3)); }
+    v0.ovr = off ? v0.trx * .5 : 0; if (off) v0.shk = Math.max(v0.shk || 0, .25);
+    if (off) return;
     const from = T.sections.indexOf(drag.sec), to = T.sections.filter(s => s !== drag.sec && vis.sec(s).x < p.x).length;
     if (to !== from) { T.sections.splice(from, 1); T.sections.splice(to, 0, drag.sec); drag.sec.ov = 0; }
     const i = T.sections.indexOf(drag.sec);
@@ -2237,6 +2514,7 @@ function onUp(e) {
   if (d.kind === 'egg' || d.done) return;
   if (d.kind === 'tail') { if (!d.moved) cycleDir(); return; }
   if (d.kind === 'ver') { if (!d.moved) loadVersion(d.v); return; }
+  if (d.kind === 'vial') { if (!d.done) { saveVersion(); verShowUntil = performance.now() + 3500; } return; }
   if (d.kind === 'locked' && d.moved) return;
   if (!d.moved) {
     if (d.kind === 'new') {
@@ -2280,7 +2558,11 @@ function onUp(e) {
     T.sections = T.sections.filter(s => s.layers.length); afterChange(); return;
   }
   if (d.kind === 'cellstretch') { vis.sec(d.sec).ovr = 0; afterChange(); return; }
-  if (d.kind === 'section') afterChange();
+  if (d.kind === 'section') {
+    vis.sec(d.sec).ovr = 0;
+    if (d.off && !locked(d.sec)) { T.sections = T.sections.filter(x => x !== d.sec); blip((b, t) => INST.impact(b, t, .5)); }
+    afterChange();
+  }
 }
 function duplicateSection(sec) {
   change(() => { const i = T.sections.indexOf(sec); const c = JSON.parse(JSON.stringify(sec)); c.id = nid('s'); c.lock = false; c.layers.forEach(l => { const o = l.id; l.id = nid('l'); const ov = vis.layer({ id: o }), nv = vis.layer(l); nv.x = ov.x; nv.y = ov.y; }); T.sections.splice(i + 1, 0, c); vis.sec(c).x = vis.sec(sec).x; });
@@ -2338,7 +2620,8 @@ function onKey(e) {
 function frame() {
   if (!isOpen) { raf = 0; return; }
   const pt = performance.now() / 1000, rawDt = pt - (lastPt || pt), dt = Math.min(.05, rawDt); lastPt = pt;
-  if (rawDt < .5) { if (rawDt > .03) slowT += rawDt; else slowT = Math.max(0, slowT - rawDt * .5); if (!lowFx && slowT > 1.5) lowFx = true; }
+  if (rawDt < .25) quality(rawDt);   // langer = tabblad lag op de achtergrond, telt niet
+  tick();   // ook vanuit het beeld plannen: de klok van setInterval hapert op telefoons
   const now = ac ? ac.currentTime : pt;
   for (const s of T.sections) for (const l of s.layers) vis.layer(l).tt += dt * (play ? 1 : .45);
   layout(); physics(dt, pt); consumePulses(now, pt);
