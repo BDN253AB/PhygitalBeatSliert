@@ -1974,7 +1974,14 @@ function toggleLoop(sec) {
   play.loop = { a, b, sec }; cam.pan = null;
 }
 function restartPlay() { pausedAt = null; cam.pan = null; startPlay(0); }
-const ppPos = () => [40 + SAFE.l, BOTY() - 40], rsPos = () => [88 + SAFE.l, BOTY() - 40];
+const ppPos = () => [40 + SAFE.l, BOTY() - 40], rsPos = () => [88 + SAFE.l, BOTY() - 40], cleanPos = () => [134 + SAFE.l, BOTY() - 40];
+// schoon afspelen: de zwevende vormen verdwijnen, het nummer speelt met de lijn mee; vormen in de bellen blijven aanpasbaar
+let clean = false, cleanF = 0;
+function toggleClean() {
+  clean = !clean;
+  if (clean && !play) { cam.pan = null; cam.uz = 1; startPlay(pausedAt !== null ? 0 : 0, null, pausedAt); }
+  if (clean) { cam.pan = null; cam.py = 0; }
+}
 const rawGeom = () => ({ x: W - 26 - SAFE.r, y0: H * .36, y1: H * .64 });   // boven = rauw, onder = zoet
 function setRawFromY(sy) { const g = rawGeom(); T.raw = Math.round(clamp((g.y1 - sy) / (g.y1 - g.y0), 0, 1) * 100) / 100; applyRaw(); }
 let fatIdx = -1;   // komeet: 0 medium, 1 kort, 2 lang, 3 blanco
@@ -2053,6 +2060,11 @@ function drawUI(g, W, H, pt, now) {
     if (play) { g.fillRect(px - 7, py - 8, 5, 16); g.fillRect(px + 2, py - 8, 5, 16); }        // pauze
     else { g.beginPath(); g.moveTo(px - 5, py - 9); g.lineTo(px + 9, py); g.lineTo(px - 5, py + 9); g.closePath(); g.fill(); }   // spelen / verder
     if (pausedAt !== null && !play) { const f = pausedAt / Math.max(1, totalSteps()); g.beginPath(); g.arc(px, py, R + 4, -Math.PI / 2, -Math.PI / 2 + f * TAU); g.lineWidth = 2.5; g.lineCap = 'round'; g.strokeStyle = rgba(C.lime, .9); g.stroke(); }
+    { const [cx, cyy] = cleanPos(), h3 = hoverUI && hoverUI.clean ? 1 : 0, on = clean, w = 15 * (1 + h3 * .1);   // schoon afspelen: een lens
+      if (on) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .45 + pu * .3; g.drawImage(tinted(gc), cx - 34, cyy - 34, 68, 68); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+      g.beginPath(); g.moveTo(cx - w, cyy); g.quadraticCurveTo(cx, cyy - w * .9, cx + w, cyy); g.quadraticCurveTo(cx, cyy + w * .9, cx - w, cyy); g.closePath();
+      g.lineWidth = 1.6; g.strokeStyle = `rgba(255,255,255,${on ? .95 : .5 + h3 * .4})`; g.stroke();
+      g.beginPath(); g.arc(cx, cyy, w * (on ? .34 + pu * .1 : .28), 0, TAU); g.fillStyle = on ? rgba(mixc(gc, W3, .4), 1) : `rgba(255,255,255,${.55 + h3 * .4})`; g.fill(); }
     const a = .55 + h2 * .4; g.fillStyle = `rgba(255,255,255,${a})`;                        // terug naar het begin
     g.fillRect(qx - 9, qy - 8, 3.5, 16); g.beginPath(); g.moveTo(qx + 8, qy - 8); g.lineTo(qx - 4, qy); g.lineTo(qx + 8, qy + 8); g.closePath(); g.fill();
   }
@@ -2080,8 +2092,8 @@ function drawUI(g, W, H, pt, now) {
     for (let i = 0; i < 7; i++) { const q = i / 7 * TAU + pt * .6, L = r * (1.35 + .25 * Math.sin(pt * 5 + i)); g.beginPath(); g.moveTo(fx + Math.cos(q) * r * .9, fy + Math.sin(q) * r * .9); g.lineTo(fx + Math.cos(q) * L, fy + Math.sin(q) * L); g.lineWidth = 1.6; g.strokeStyle = rgba(mixc(gc, W3, .5), .85); g.stroke(); }
   }
   // zwevende vormen
-  for (const it of recHide() ? [] : gal) {
-    const a = clamp(.5 + (it.depth - .62) / .55 * .5, .5, 1) * (drag && drag.src === it ? .5 : 1);
+  for (const it of recHide() || cleanF > .99 ? [] : gal) {
+    const a = clamp(.5 + (it.depth - .62) / .55 * .5, .5, 1) * (drag && drag.src === it ? .5 : 1) * (1 - cleanF);
     if (it.kind === 'egg') {
       const on = listen.on, fl = on ? Math.max(0, 1 - (performance.now() - listen.last) / 250) : 0, r = it.r;
       const gr = g.createRadialGradient(it.x, it.y, 0, it.x, it.y, r * (on ? 3.5 : 2)); gr.addColorStop(0, rgba(C.lime, on ? .45 + fl * .4 : .12)); gr.addColorStop(1, rgba(C.lime, 0));
@@ -2246,9 +2258,10 @@ function pickUI(sx, sy) {
   for (const d of dirDots()) if (Math.hypot(sx - d.x, sy - d.y) < 20) return { dir: d };
   { const rg = rawGeom(); if (Math.abs(sx - rg.x) < 22 && sy > rg.y0 - 18 && sy < rg.y1 + 18) return { raw: true }; }
   { const [a, b] = rsPos(); if (Math.hypot(sx - a, sy - b) < 20) return { rs: true }; }
+  if (T.sections.length) { const [a, b] = cleanPos(); if (Math.hypot(sx - a, sy - b) < 21) return { clean: true }; }
   for (const c of verGeom()) if (Math.abs(sx - c.x) < c.rx + 3 && Math.abs(sy - c.y) < c.ry + 5) return { ver: c.v };
   if (!curCam.fits && T.sections.length) { const sg = stripGeom(); if (Math.abs(sy - sg.y) < 14 && sx > sg.x0 - 10 && sx < sg.x0 + sg.w + 10) return { strip: true }; }
-  for (let i = gal.length - 1; i >= 0; i--) { const it = gal[i]; if (Math.hypot(sx - it.x, sy - it.y) < it.r + 7) return { gal: it }; }
+  if (!clean) for (let i = gal.length - 1; i >= 0; i--) { const it = gal[i]; if (Math.hypot(sx - it.x, sy - it.y) < it.r + 7) return { gal: it }; }
   return null;
 }
 
@@ -2519,6 +2532,7 @@ function onDown(e) {
     if (u.fat) { loadFat(1); return; }   // eerste tik: het korte voorbeeld
     if (u.fatEgg !== undefined) { loadFat(u.fatEgg); return; }
     if (u.pp) { togglePause(); return; }
+    if (u.clean) { audio(); toggleClean(); return; }
     if (u.dir) { setDir(u.dir.k, u.dir.x, u.dir.y); return; }
     if (u.raw) { audio(); pushUndoOnce(); drag = { kind: 'raw', id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: true }; setRawFromY(sy); return; }
     if (u.rs) { restartPlay(); return; }
@@ -2834,6 +2848,7 @@ function frame() {
   tick();   // ook vanuit het beeld plannen: de klok van setInterval hapert op telefoons
   const now = ac ? ac.currentTime : pt;
   for (const s of T.sections) for (const l of s.layers) { const lv = vis.layer(l); lv.tt += dt * (play ? .2 + lv.pulse * 2.6 : .45); }   // tijdens spelen: stil tussen de tellen, beweegt op de klank
+  cleanF += ((clean ? 1 : 0) - cleanF) * Math.min(1, dt * 4); if (!T.sections.length) clean = false;
   layout(); physics(dt, pt); consumePulses(now, pt);
   frameDt = dt; curCam = camFor(W, H, now, false); updateGalaxy(dt, pt);
   if (drag && drag.kind === 'grow') {         // opblazen
