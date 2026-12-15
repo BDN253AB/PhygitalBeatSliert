@@ -2386,7 +2386,8 @@ function exportVideo() {
   mr.onstop = () => {
     cleanup(); if (cancelled) return;
     rec.blob = new Blob(chunks, { type: mime.split(';')[0] });
-    rec.name = `nummer-${T.dir}-${T.bpm}bpm-${new Date().toISOString().slice(0, 10)}.${ext}`;
+    { const d = new Date(), z = n => String(n).padStart(2, '0');   // elke opname een eigen naam: datum + tijd tot op de seconde
+      rec.name = `nummer-${T.dir}-${T.bpm}bpm-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.${ext}`; }
     rec.state = 'ask';
   };
   const paint = () => { if (!exportG) return; const n = ac.currentTime, q = performance.now() / 1000; try { draw(exportG, 720, 1280, camFor(720, 1280, n, true), n, q, false, 1, false); } catch (x) {} };
