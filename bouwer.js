@@ -437,13 +437,15 @@ const INST = {
     oscs.forEach(o => { o.start(t); o.stop(t + dur + .03); });
     return hz;
   },
-  strum(B, t, notes, dur, v, c) {   // getokkeld (charango-achtig): snaren net na elkaar, helder en kort
+  strum(B, t, notes, dur, v, c) {   // getokkeld (charango-achtig): snaren net na elkaar, helder en kort — één filter voor alle snaren
+    const lp = ac.createBiquadFilter(), out = ac.createGain(), rs = ac.createGain(); lp.type = 'lowpass'; lp.Q.value = 1.5;
+    lp.frequency.setValueAtTime(3800 + c * 3000, t); lp.frequency.exponentialRampToValueAtTime(800, t + .4);
+    lp.connect(out); out.connect(B.music); rs.gain.value = .45; out.connect(rs); rs.connect(B.rev);
+    const end = t + Math.min(dur, .9);
     notes.slice().sort((a, b) => a - b).forEach((n, i) => {
-      const s = t + i * (.016 + Math.random() * .006), hz = mtof(n), g = ac.createGain(), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 1.5;
-      lp.frequency.setValueAtTime(3600 + c * 3000, s); lp.frequency.exponentialRampToValueAtTime(700, s + .35);
-      for (const [ty, m, a] of [['triangle', 1, 1], ['sawtooth', 2, .25]]) { const o = ac.createOscillator(), og = ac.createGain(); o.type = ty; o.frequency.value = hz * m; o.detune.value = (Math.random() - .5) * 8; og.gain.value = a; o.connect(og); og.connect(lp); o.start(s); o.stop(s + dur + .1); }
-      g.gain.setValueAtTime(.0001, s); g.gain.exponentialRampToValueAtTime(v * .55, s + .004); g.gain.exponentialRampToValueAtTime(.0008, s + Math.min(dur, .9));
-      lp.connect(g); g.connect(B.music); const rs = ac.createGain(); rs.gain.value = .45; g.connect(rs); rs.connect(B.rev);
+      const s = t + i * (.016 + Math.random() * .006), o = ac.createOscillator(), g = ac.createGain(); o.type = i % 2 ? 'sawtooth' : 'triangle'; o.frequency.value = mtof(n); o.detune.value = (Math.random() - .5) * 8;
+      g.gain.setValueAtTime(.0001, s); g.gain.exponentialRampToValueAtTime(v * (i % 2 ? .3 : .55), s + .004); g.gain.exponentialRampToValueAtTime(.0008, end);
+      o.connect(g); g.connect(lp); o.start(s); o.stop(end + .05);
     });
   },
   keys(B, t, notes, dur, v, c) {    // latin piano: korte heldere aanslag
@@ -574,8 +576,8 @@ const INST = {
     sub.connect(sg); sg.connect(B.music); sub.start(t); sub.stop(end + .3);
     const f = ac.createBiquadFilter(), g = ac.createGain(), sh = ac.createWaveShaper(); f.type = 'lowpass'; f.Q.value = .8; sh.curve = curve(1.2 + c * 3);
     f.frequency.setValueAtTime(220 + c * 500, t); f.frequency.linearRampToValueAtTime(420 + c * 1400, t + dur * .55); f.frequency.linearRampToValueAtTime(240 + c * 600, end);
-    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v * .28, t + Math.min(1.2, dur * .4)); g.gain.setValueAtTime(v * .28, end - .05); g.gain.exponentialRampToValueAtTime(.0008, end + .6);
-    for (const [mul, det] of [[2, -9], [2, 8], [3, -5], [4, 6]]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz * mul; o.detune.value = det; o.connect(f); o.start(t); o.stop(end + .7); }
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v * .38, t + Math.min(1.2, dur * .4)); g.gain.setValueAtTime(v * .38, end - .05); g.gain.exponentialRampToValueAtTime(.0008, end + .6);
+    for (const [mul, det] of [[2, -9], [3, 6]]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz * mul; o.detune.value = det; o.connect(f); o.start(t); o.stop(end + .7); }
     f.connect(sh); sh.connect(g); g.connect(B.music);
     const rs = ac.createGain(); rs.gain.value = .7; g.connect(rs); rs.connect(B.rev);
   },
@@ -617,10 +619,10 @@ const INST = {
   drop(B, t, v) {               // de klap na een climax: diepe val + crash
     const o = ac.createOscillator(), g = ac.createGain(), sh = ac.createWaveShaper(); sh.curve = curve(3);
     o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(27, t + 1.3);
-    g.gain.setValueAtTime(.95 * (.5 + v * .5), t); g.gain.exponentialRampToValueAtTime(.0008, t + 1.9);
+    g.gain.setValueAtTime(.8 * (.5 + v * .5), t); g.gain.exponentialRampToValueAtTime(.0008, t + 1.9);
     o.connect(sh); sh.connect(g); g.connect(B.drum); o.start(t); o.stop(t + 2);
     noiseHit(B.drum, t, .5 * (.5 + v * .5), 'highpass', 3200, 1.9, .5); noiseHit(B.rev, t, .7, 'bandpass', 1100, 2.6, .6);
-    INST.crash(B, t, 1); INST.sweepDown(B, t + .05, 60 / bpm() * 4, .8);
+    INST.crash(B, t, .8); INST.sweepDown(B, t + .05, 60 / bpm() * 4, .8);
     duck(t, .85, .45);
   },
   impact(B, t, v) {
@@ -710,7 +712,7 @@ function scheduleSec(at, abs, t, sd, handedOver) {
   if (fill === 'tom' && s >= 12 && has(sec, 'kick')) INST.tom(B, tt, .8, [230, 190, 155, 120][s - 12] * (T.dir === 'downtempo' ? .55 : 1));
   if (fill === 'chop' && s === 14 && (has(sec, 'klap') || has(sec, 'melodie'))) INST.chop(B, tt, D.root + 48 + (T.dir === 'downtempo' ? 7 : 0), .32, T.dir === 'downtempo' ? 'u' : 'e', T.dir === 'downtempo' ? .5 : .2);
   // overgang: klap/inslag aan het begin van een nieuwe cel (niet bij de eerste)
-  if (at.local === 0 && at.i > 0 && (sec.layers.some(l => l.type === 'kick') || has(T.sections[at.i - 1], 'textuur'))) INST.impact(B, t, .8);
+  if (at.local === 0 && at.i > 0 && !has(T.sections[at.i - 1], 'spanning') && (sec.layers.some(l => l.type === 'kick') || has(T.sections[at.i - 1], 'textuur'))) INST.impact(B, t, .8);   // na een climax doet de val dat al
   // na een climax: de val
   if (at.local === 0 && at.i > 0 && has(T.sections[at.i - 1], 'spanning')) { INST.drop(B, t, T.sections[at.i - 1].layers.find(l => l.type === 'spanning').size); flashAt = t; }
   // textuur-bed: start aan het begin van de cel, of meteen als je midden in de cel begint te spelen
@@ -1375,20 +1377,25 @@ function drawElem(g, l, x, y, opt = {}) {
 }
 
 // ---------- ruggengraat, kop (lens) en staart (kristal) ----------
-function drawSpine(g, x0, x1, t, z) {
-  const k = LK().spine, pts = [];
-  for (let x = x0; x <= x1 + .1; x += 5) pts.push([x, spineY(x, t), thAt(x)]);
+function drawSpine(g, x0, x1, t, z, v0 = -Infinity, v1 = Infinity) {
+  const k = LK().spine, pts = [], h0 = x0;
+  x0 = Math.max(x0, h0 + Math.floor((v0 - h0) / 20) * 20); x1 = Math.min(x1, v1);   // alleen wat in beeld is (op een vast raster, zodat het patroon niet verschuift)
+  for (let x = x0; x <= x1 + .1; x += 5) pts.push([x, spineY(x, t), thAt(x), Math.round((x - h0) / 5)]);
   if (pts.length < 2) return;
   const body = () => { g.beginPath(); pts.forEach(([x, y, h], i) => i ? g.lineTo(x, y - h) : g.moveTo(x, y - h)); for (let i = pts.length - 1; i >= 0; i--) { const [x, y, h] = pts[i]; g.lineTo(x, y + h); } g.closePath(); };
   const line = (off, col, lw) => { g.beginPath(); pts.forEach(([x, y, h], i) => i ? g.lineTo(x, y + h * off) : g.moveTo(x, y + h * off)); g.strokeStyle = col; g.lineWidth = lw; g.stroke(); };
-  const L = LK(), glowLine = (path, col, lw, blur) => { g.save(); g.lineCap = 'round'; g.lineJoin = 'round'; g.shadowColor = rgba(col); g.shadowBlur = blur; path(); g.strokeStyle = rgba(col); g.lineWidth = lw; g.stroke(); g.restore(); };
+  // gloed als twee brede, doorschijnende lagen onder de lijn (een echte vervaging kost per beeld veel te veel)
+  const L = LK(), glowLine = (path, col, lw, blur) => { g.save(); g.lineCap = 'round'; g.lineJoin = 'round'; path();
+    if (blur > 0) { g.strokeStyle = rgba(col, .16); g.lineWidth = lw + blur * 1.1 / z; g.stroke(); g.strokeStyle = rgba(col, .3); g.lineWidth = lw + blur * .45 / z; g.stroke(); }
+    g.strokeStyle = rgba(col); g.lineWidth = lw; g.stroke(); g.restore(); };
   if (k === 'zigzag') {          // rollend: scherpe UV-bliksem met een rode kern
-    const zz = (amp) => { g.beginPath(); pts.forEach(([x, y, h], i) => { const yy = y + (i % 4 < 2 ? -1 : 1) * h * amp; i ? g.lineTo(x, yy) : g.moveTo(x, yy); }); };
+    const zz = (amp) => { g.beginPath(); pts.forEach(([x, y, h, q], i) => { const yy = y + (q % 4 < 2 ? -1 : 1) * h * amp; i ? g.lineTo(x, yy) : g.moveTo(x, yy); }); };
     glowLine(() => zz(1.1), C.uv, 7 / z, 24); glowLine(() => zz(1.1), C.red, 2.6 / z, 8); glowLine(() => zz(1.1), [255, 210, 230], 1 / z, 0);
   } else if (k === 'beads') {    // zwoel: een golvend snoer van gele en rode parels
-    for (let i = 0; i < pts.length; i += 3) { const [x, y, h] = pts[i], c = (i / 3) % 2 ? C.red : C.lemon, r = h * ((i / 3) % 3 === 0 ? 1.05 : .7);
+    for (const [x, y, h, q] of pts) { if (q % 3) continue; const b = q / 3, c = b % 2 ? C.red : C.lemon, r = h * (b % 3 === 0 ? 1.05 : .7);
+      g.globalAlpha = .7; g.drawImage(tinted(c), x - r * 2, y - r * 2, r * 4, r * 4); g.globalAlpha = 1;   // gloed als plaatje
       const gr = g.createRadialGradient(x - r * .35, y - r * .4, 0, x, y, r); gr.addColorStop(0, rgba(mixc(c, W3, .6))); gr.addColorStop(.45, rgba(c)); gr.addColorStop(1, rgba(mixc(c, K3, .55)));
-      g.save(); g.shadowColor = rgba(c); g.shadowBlur = 14; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = gr; g.fill(); g.restore(); }
+      g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = gr; g.fill(); }
   } else if (k === 'laser') {    // techno: een dunne fluorgroene laser met scanstreepjes
     const ln = () => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); };
     glowLine(ln, C.lime, 9 / z, 30); glowLine(ln, C.lime, 3 / z, 10); glowLine(ln, [235, 255, 220], 1.2 / z, 0);
@@ -1458,21 +1465,11 @@ function drawCell(g, v, z, ch = 0) {   // donkere hars: glas met gekleurde rand,
   g.beginPath(); g.ellipse(v.x - v.rx * .35, -v.ry * .64, v.rx * .24, v.ry * .05, -.15, 0, TAU); g.fillStyle = 'rgba(255,255,255,.5)'; g.fill();
   g.beginPath(); g.ellipse(v.x + v.rx * .45, v.ry * .62, v.rx * .14, v.ry * .028, -.3, 0, TAU); g.fillStyle = 'rgba(255,255,255,.16)'; g.fill();
 }
-let grainCv = null;
-function grain(g) {
-  if (!grainCv) {
-    grainCv = document.createElement('canvas'); grainCv.width = grainCv.height = 180;
-    const x = grainCv.getContext('2d'), img = x.createImageData(180, 180);
-    for (let i = 0; i < img.data.length; i += 4) { const v = 96 + Math.random() * 64 | 0; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
-    x.putImageData(img, 0, 0);
-  }
-  if (!grain.pat || grain.pat._g !== g) { grain.pat = g.createPattern(grainCv, 'repeat'); grain.pat._g = g; }
-  return grain.pat;
-}
 // ---------- de ruimte: gekleurde diepte per richting, nevel, sterren die langzaam draaien ----------
 const STARS = Array.from({ length: 340 }, (_, i) => { const r = rngFrom('st' + i); return { a: r() * TAU, d: Math.pow(r(), .55), z: .3 + r() * .9, tw: r() * TAU, s: r() }; });
 const bgState = { from: null, t: -9, x: 0, y: 0 };
 const starBins = [[], [], [], [], []];
+let bgLayer = null;
 const bgCache = new Map();
 function cached(key, w, h, paint) {      // eenmalig tekenen, daarna alleen nog plakken (scheelt veel werk per beeld)
   let c = bgCache.get(key); if (c) return c;
@@ -1505,12 +1502,23 @@ function background(g, W, H, pt, camPx, lowFx) {
     g.save(); g.beginPath(); g.arc(w.x, w.y, Math.max(1, R), 0, TAU); g.clip(); paintBg(g, W, H, T.dir); g.restore();
     g.globalCompositeOperation = 'lighter'; g.beginPath(); g.arc(w.x, w.y, Math.max(1, R), 0, TAU);
     g.lineWidth = 30 * (1 - e) + 2; g.strokeStyle = rgba(LK().glow, .5 * (1 - e)); g.stroke(); g.globalCompositeOperation = 'source-over';
-  } else paintBg(g, W, H, T.dir);
+  } else {   // achtergrond, nevel en zoete tint samen in één klein laagje, om de paar beelden ververst (de nevel beweegt heel traag)
+    const k = .5, bw = Math.max(1, Math.round(W * k)), bh = Math.max(1, Math.round(H * k));
+    if (!bgLayer || bgLayer.width !== bw || bgLayer.height !== bh) { bgLayer = document.createElement('canvas'); bgLayer.width = bw; bgLayer.height = bh; bgLayer.key = ''; }
+    const r = rawOf(), key = T.dir + (lowFx ? 1 : 0) + (r < .45 ? Math.round(r * 40) : 'x');
+    if (key !== bgLayer.key || ++bgLayer.n >= 4) {
+      bgLayer.key = key; bgLayer.n = 0; const x = bgLayer.getContext('2d');
+      x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; paintBg(x, bw, bh, T.dir); x.globalCompositeOperation = 'lighter';
+      if (!lowFx) LK().neb.forEach((c, i) => {
+        const nx = bw * (.5 + .38 * Math.cos(pt * .03 + i * 2.1)), ny = bh * (.5 + .32 * Math.sin(pt * .025 + i * 1.7)), R = Math.max(bw, bh) * (.3 + .08 * i);
+        x.globalAlpha = .13; x.drawImage(tinted(c), nx - R, ny - R, R * 2, R * 2); x.globalAlpha = 1;
+      });
+      if (r < .45) { x.fillStyle = `rgba(255,150,190,${(.45 - r) * .22})`; x.fillRect(0, 0, bw, bh); }
+      x.globalCompositeOperation = 'source-over';
+    }
+    g.drawImage(bgLayer, 0, 0, W, H);
+  }
   g.globalCompositeOperation = 'lighter';
-  if (!lowFx) LK().neb.forEach((c, i) => {
-    const x = W * (.5 + .38 * Math.cos(pt * .03 + i * 2.1)), y = H * (.5 + .32 * Math.sin(pt * .025 + i * 1.7)), R = Math.max(W, H) * (.3 + .08 * i);
-    g.globalAlpha = .13; g.drawImage(tinted(c), x - R, y - R, R * 2, R * 2); g.globalAlpha = 1;
-  });
   const cx = W * .5, cy = H * .5, RR = Math.hypot(W, H) * .62, WW = W + 40, NB = 5, bins = starBins;
   for (let k = 0; k < NB; k++) bins[k].length = 0;
   const nStars = lowFx ? 170 : STARS.length;
@@ -1537,8 +1545,9 @@ function draw(g, W, H, cam, now, pt, lowFx, sc, withUI) {
   const z = cam.zoom;
   background(g, W, H, pt, cam.x * z, lowFx);
   const fe = now - flashAt, fl = fe >= 0 && fe < 1.3 ? Math.pow(1 - fe / 1.3, 2) : 0;
-  const ox = W / 2 - cam.x * z + (fl ? Math.sin(pt * 70) * fl * 14 : 0), oy = H * cam.cy - cam.y * z + (fl ? Math.cos(pt * 53) * fl * 10 : 0);
-  g.setTransform(z * sc, 0, 0, z * sc, ox * sc, oy * sc);
+  const punch = fl ? Math.exp(-fe * 7) * Math.cos(fe * 16) : 0;          // de klap: één stoot die uitveert (snel trillen leest als haperen)
+  const zp = z * (1 + Math.max(0, punch) * .045), ox = W / 2 - cam.x * zp, oy = H * cam.cy - cam.y * zp + punch * 16;   // en heel even inzoomen
+  g.setTransform(zp * sc, 0, 0, zp * sc, ox * sc, oy * sc);
   const pp = playPos(now);
   T.sections.forEach((s, i) => {          // climax: oplaadstand van de cel
     let ch = 0;
@@ -1554,10 +1563,14 @@ function draw(g, W, H, cam, now, pt, lowFx, sc, withUI) {
     g.fillStyle = lg; g.beginPath(); g.ellipse(x, 0, 16, v.ry * 1.9, 0, 0, TAU); g.fill();
     g.globalCompositeOperation = 'source-over';
   }
-  for (const s of T.sections) for (const l of s.layers) if (l.type === 'textuur' && !isMoving(l)) { const lv = vis.layer(l); drawElem(g, l, lv.x, lv.y); }
+  // alleen tekenen wat in beeld is (een lang nummer loopt ver buiten het scherm)
+  const vx0 = cam.x - W / 2 / zp - 30, vx1 = cam.x + W / 2 / zp + 30, inView = (x, r) => x + r > vx0 && x - r < vx1;
+  for (const s of T.sections) for (const l of s.layers) if (l.type === 'textuur' && !isMoving(l)) { const lv = vis.layer(l); if (inView(lv.x, radius(l) * 2)) drawElem(g, l, lv.x, lv.y); }
   T.sections.forEach((s, i) => {
     const v = vis.sec(s), act = pp && pp.i === i, nx = T.sections[i + 1];
     v.glow += ((act ? 1 : 0) - v.glow) * .08;
+    v.seen = inView(v.x, v.rx * 1.25 + 40);
+    if (!v.seen) return;
     if (nx) { const n = vis.sec(nx), bx = (v.x + v.rx + n.x - n.rx) / 2; g.beginPath(); g.ellipse(bx, spineY(bx, pt), 26, Math.min(v.ry, n.ry) * .45, 0, 0, TAU); g.fillStyle = 'rgba(255,255,255,.1)'; g.fill(); }
     v.lockA = (v.lockA || 0) + ((s.lock ? 1 : 0) - (v.lockA || 0)) * .15;
     const dim = pp ? .42 + .58 * v.glow : 1; v.dim = dim;
@@ -1568,7 +1581,7 @@ function draw(g, W, H, cam, now, pt, lowFx, sc, withUI) {
       g.lineWidth = 3.2 / z; g.lineCap = 'round'; g.strokeStyle = rgba(mixc(LK().glow, W3, .45), .9); g.stroke();
     }
   });
-  drawSpine(g, headX(), tailX(), pt, z);
+  { const hw = W / 2 / z + 60; drawSpine(g, headX(), tailX(), pt, z, cam.x - hw, cam.x + hw); }
   if (pp) {   // de hete kraal op de buis: hier ben je in het nummer
     const x = phX(pp), y = spineY(x, pt), gc = mixc(LK().glow, W3, .5);
     g.globalCompositeOperation = 'lighter';
@@ -1585,6 +1598,7 @@ function draw(g, W, H, cam, now, pt, lowFx, sc, withUI) {
     for (const l of s.layers) {
       if (l.type === 'textuur' || isMoving(l)) continue;
       const lv = vis.layer(l), r = radius(l);
+      if (!inView(lv.x, (l.type === 'bas' ? v.rx : r) * 1.6 + 20)) continue;
       if (!lowFx) {
         shadow(g, lv.x + r * .3 + lv.stx * .45, lv.y + r * .7 + lv.sty * .45, l.type === 'bas' ? v.rx * .8 : r * .9, r * .36, .12);
         if (lv.pulse > .06) { const R = r * (1.3 + lv.pulse), gr = g.createRadialGradient(lv.x, lv.y, 0, lv.x, lv.y, R); gr.addColorStop(0, rgba(colOf(l), .3 * lv.pulse)); gr.addColorStop(1, rgba(colOf(l), 0)); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.beginPath(); g.arc(lv.x, lv.y, R, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over'; }
@@ -1602,12 +1616,18 @@ function draw(g, W, H, cam, now, pt, lowFx, sc, withUI) {
   if (drag && drag.kind === 'new' && drag.moved) { vis.layer(drag.fake).spawn = 1; drawElem(g, drag.fake, drag.wx, drag.wy, { alpha: drag.overCanvas ? .85 : .4, span: radius(drag.fake) * 1.4 }); }
   g.setTransform(sc, 0, 0, sc, 0, 0);
   if (fl) { g.globalCompositeOperation = 'lighter'; g.fillStyle = rgba(mixc(LK().glow, W3, .4), fl * .6); g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
-  g.drawImage(cached('vig' + W + 'x' + H, W * .5, H * .5, (x, w, h) => {
-    const vg = x.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .3, w / 2, h / 2, Math.hypot(w, h) * .62);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.6)'); x.fillStyle = vg; x.fillRect(0, 0, w, h);
-  }), 0, 0, W, H);
-  { const r = rawOf(); if (r < .45) { g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,150,190,${(.45 - r) * .22})`; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; } }
-  if (!lowFx) { g.globalCompositeOperation = 'overlay'; g.globalAlpha = .08 + rawOf() * .4; g.fillStyle = grain(g); g.fillRect(0, 0, W, H); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+  {   // vignet en korrel samen in één vooraf gemaakte laag (was drie schermvullende lagen)
+    const gk = lowFx ? 0 : 5;   // vaste korrel: zo hoeft de laag niet opnieuw bij het schuiven met de zij-slider
+    g.drawImage(cached('vig' + W + 'x' + H + 'g' + gk, W * .5, H * .5, (x, w, h) => {
+      const vg = x.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .3, w / 2, h / 2, Math.hypot(w, h) * .62);
+      vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.6)'); x.fillStyle = vg; x.fillRect(0, 0, w, h);
+      if (gk) {   // korrel: lichte en donkere spikkels
+        const img = x.getImageData(0, 0, w, h), d = img.data, a = gk / 20 * 120;
+        for (let i = 0; i < d.length; i += 4) { const n = Math.random(); if (n < .5) { const v = n < .25 ? 255 : 0, al = a * (1 - Math.abs(n - .25) * 4) * .6, A = d[i + 3] / 255, o = al / 255, nA = o + A * (1 - o); if (nA > 0) { d[i] = (v * o + d[i] * A * (1 - o)) / nA; d[i + 1] = d[i]; d[i + 2] = d[i]; d[i + 3] = nA * 255; } } }
+        x.putImageData(img, 0, 0);
+      }
+    }), 0, 0, W, H);
+  }
   if (withUI) drawUI(g, W, H, pt, now);
 }
 
@@ -2142,7 +2162,10 @@ function quality(dt) {
   else if (qFast > 5 && qLvl > 0) { qLvl--; qFast = 0; applyQ(); }
 }
 function applyQ() { lowFx = qLvl >= 1; const want = dprFor(); if (Math.abs(want - dpr) > .01) resize(); }
-function dprFor() { const dev = window.devicePixelRatio || 1, cap = [COARSE ? 1.5 : 2, COARSE ? 1.5 : 2, 1.25, 1][qLvl]; return Math.max(1, Math.min(dev, cap)); }
+function dprFor() {   // ook: nooit meer dan ~4 miljoen pixels per beeld (groot scherm op 2× is anders onnodig zwaar)
+  const dev = window.devicePixelRatio || 1, cap = [COARSE ? 1.5 : 2, COARSE ? 1.5 : 2, 1.25, 1][qLvl], area = Math.max(1, (cv ? cv.clientWidth * cv.clientHeight : 1));
+  return Math.max(1, Math.min(dev, cap, Math.sqrt(4.2e6 / area)));
+}
 function resize() {
   readSafe();
   dpr = dprFor();
