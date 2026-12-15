@@ -1847,11 +1847,12 @@ function updateGalaxy(dt, pt) {
     it.ring = (it.slot % 3) / 2; it.depth = .85 + ((it.slot * 7) % 5) / 4 * .4;
     if (!held) { const tgt = galRot + it.slot / gal.length * TAU; let d = ((tgt - it.th) % TAU + TAU * 1.5) % TAU - Math.PI; it.th += d * Math.min(1, dt * 1.5); }
     const base = it.kind === 'type' ? GAL_SIZE[it.type] : it.kind === 'egg' ? 13 : 30 + 16 * clamp((seedLook(it.id).scale - .5) / 1.2, 0, 1);
-    it.r = base * it.depth * clamp(Math.min(W, H * 1.3) / 800, .62, 1) * (1 + it.hov * .3);   // op een telefoon iets kleiner, maar niet miniem
+    it.r = base * it.depth * clamp(Math.min(W, H * 1.3) / 800, .4, 1) * (W < 520 ? .82 : 1) * (1 + it.hov * .3);   // telefoon: duidelijk kleiner, zodat ze niet overlappen
     const Rx = W * (.26 + it.ring * .14), s = Math.sin(it.th), room = s < 0 ? top : bot;
     it.x = clamp(W / 2 + Math.cos(it.th) * Rx, it.r + 14 + SAFE.l, W - it.r - 56 - SAFE.r);
     const off = it.r * .8 + Math.abs(s) * Math.max(0, room - it.r * 1.8);
     it.y = spineSY + (s < 0 ? -1 : 1) * (galBand + off) + Math.sin(pt * .6 + it.wob) * 4;
+    it.y = clamp(it.y, TOPY() + 34 + it.r, BOTY() - 88 - it.r);   // niet over de knoppen boven en onder
   }
   for (const it of gal) { it.x += it.ox || 0; }
   for (let i = 0; i < gal.length; i++) for (let j = i + 1; j < gal.length; j++) {   // niet over elkaar: zachtjes uit elkaar duwen
@@ -1979,7 +1980,7 @@ function toggleLoop(sec) {
   play.loop = { a, b, sec }; cam.pan = null;
 }
 function restartPlay() { pausedAt = null; cam.pan = null; startPlay(0); }
-const ppPos = () => [40 + SAFE.l, BOTY() - 40], rsPos = () => [88 + SAFE.l, BOTY() - 40], cleanPos = () => [134 + SAFE.l, BOTY() - 40];
+const ppPos = () => [40 + SAFE.l, BOTY() - 40], rsPos = () => [88 + SAFE.l, BOTY() - 40], cleanPos = () => W < 560 ? [40 + SAFE.l, BOTY() - 92] : [134 + SAFE.l, BOTY() - 40];   // telefoon: boven de pauzeknop, anders valt hij onder de genre-bolletjes
 // schoon afspelen: de zwevende vormen verdwijnen, het nummer speelt met de lijn mee; vormen in de bellen blijven aanpasbaar
 let clean = false, cleanF = 0;
 function toggleClean() {
