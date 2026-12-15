@@ -967,6 +967,7 @@ function sanitize(d) {
     const layers = s.layers.filter(l => l && TYPES[l.type]).slice(0, 12).map(l => ({
       id: String(l.id || nid('l')), type: l.type, size: clamp(+l.size || .5, .1, 1), edge: clamp(+l.edge || 0, 0, 1),
       pitch: clamp(Math.round(+l.pitch || 0), -12, 12), vr: clamp(Math.round(+l.vr || 0), 0, 7),
+      ...(isFinite(+l.ox) && isFinite(+l.oy) && l.ox !== undefined && l.oy !== undefined ? { ox: clamp(+l.ox, -1, 1), oy: clamp(+l.oy, -1, 1) } : {}),   // zelf neergezette plek in de bel
       seed: l.seed && Array.isArray(l.seed.steps) ? { steps: l.seed.steps.map(Number).filter(n => n >= 0 && n < 32), from: String(l.seed.from || '') } : null,
     }));
     const sec = { id: String(s.id || nid('s')), bars, layers, lock: !!s.lock, ov: clamp(Math.round(+s.ov || 0), 0, 8) };
@@ -1081,7 +1082,7 @@ function layout() {
     const v = vis.sec(s);
     x -= ovOf(i) * BAR_W * 1.0;   // overlap ook zichtbaar
     const area = s.layers.reduce((a, l) => a + Math.pow(radius(l) * 1.15, 2), 0);
-    const need = Math.sqrt(area) * 1.25 + 18;
+    const need = Math.sqrt(area) * 1.32 + 18;   // iets meer ruimte zodat vormen niet over elkaar hoeven
     v.energy = Math.min(1, s.layers.reduce((a, l) => a + l.size, 0) / 4);
     v.trx = Math.max(s.bars * BAR_W * .36 + 26, need * .92);                        // minder uitgerekt in de lengte
     v.try = Math.max(44, need * .9) * (.72 + v.energy * .85);                       // rustig = laag, vol = hoog: veel verschil in de hoogte
@@ -1104,7 +1105,7 @@ function thAt(x) {
 }
 // thuisplek per soort in de cel: [x t.o.v. breedte, y t.o.v. hoogte, 1 = op de buis / 0 = zwevend / 2 = onder de hars]
 const HOME = { stem: [.3, .52, 0], kick: [-.42, 0, 1], akkoord: [.32, 0, 1], bas: [0, 0, 1], klap: [0, -.64, 0], tik: [.46, -.6, 0], perc: [-.22, .62, 0], textuur: [.12, -.04, 2], spanning: [-.5, -.66, 0], diepte: [-.08, .42, 0], melodie: [.2, -.5, 0] };
-const homeOf = l => (l.type === 'perc' && l.seed) ? [.44, .6, 0] : HOME[l.type];
+const homeOf = l => l.ox !== undefined && l.type !== 'textuur' ? [l.ox, l.oy, 0] : (l.type === 'perc' && l.seed) ? [.44, .6, 0] : HOME[l.type];   // eigen plek gaat voor
 const isMoving = l => drag && drag.layer === l && drag.mode === 'move' && drag.moved;
 function physics(dt, pt) {
   for (const s of T.sections) {
@@ -1132,8 +1133,8 @@ function physics(dt, pt) {
         const wb = play ? 1.5 : 5; ax += Math.sin(pt * lv.w[0] + lv.ph[0]) * wb; ay += Math.cos(pt * lv.w[1] + lv.ph[1]) * wb;   // zweven alleen als het stil is
         for (let j = 0; j < ls.length; j++) {
           if (j === i || homeOf(ls[j])[2] === 2) continue; const o = vis.layer(ls[j]);
-          const dx = lv.x - o.x, dy = lv.y - o.y, d = Math.hypot(dx, dy) || .01, min = (radius(l) + radius(ls[j])) * .8;
-          if (d < min) { ax += dx / d * (min - d) * 40; ay += dy / d * (min - d) * 40; }
+          const dx = lv.x - o.x, dy = lv.y - o.y, d = Math.hypot(dx, dy) || .01, min = (radius(l) + radius(ls[j])) * 1.02 + 6;
+          if (d < min) { const f = (min - d) * (homeOf(ls[j])[2] === 1 ? 90 : 60); ax += dx / d * f; ay += dy / d * f; }   // vormen houden ruimte tussen elkaar
         }
         const sy = spineY(lv.x, pt), gap = radius(l) + thAt(lv.x) + 4;
         if (Math.abs(lv.y - sy) < gap) ay += Math.sign((lv.y - sy) || h[1]) * (gap - Math.abs(lv.y - sy)) * 30;
@@ -2674,7 +2675,7 @@ function onMove(e) {
     if (drag.mode !== 'stretch') return;
     const dx = p.x - drag.p0.x, dy = p.y - drag.p0.y, d = Math.hypot(dx, dy);
     const r0 = (8 + 44 * Math.pow(drag.size0, 1.35)) * TYPES[l.type].k;
-    if (d > (r0 * 2.2 + 80 / curCam.zoom) * (drag.touch ? 1.7 : 1)) {          // losgescheurd: nu verplaatsen
+    if (d > (r0 * 1.8 + 60 / curCam.zoom) * (drag.touch ? 1.5 : 1)) {          // losgescheurd: nu verplaatsen
       l.size = drag.size0; l.edge = drag.edge0; drag.mode = 'move';
       lv.stx = lv.sty = 0; lv.svx = lv.svy = 0;
       rings.push({ x: lv.x, y: lv.y, r: radius(l) * 1.3, t: performance.now() / 1000, c: colOf(l) });
@@ -2775,11 +2776,13 @@ function onUp(e) {
       T.sections = T.sections.filter(s => s.layers.length); afterChange(); return;
     }
     if (hit.sec && hit.sec !== from && locked(hit.sec)) { nope(hit.sec); afterChange(); return; }
+    const place = sec => { const v = vis.sec(sec); d.layer.ox = clamp((d.wx - v.x) / (v.rx || 1), -.92, .92); d.layer.oy = clamp(d.wy / (v.ry || 1), -.92, .92); };   // vrij neerzetten
+    if (hit.sec === from && d.mode === 'move') { place(from); afterChange(); return; }
     if (hit.sec && hit.sec !== from) {
       from.layers.splice(from.layers.indexOf(d.layer), 1);
       const ex = hit.sec.layers.find(l => l.type === d.layer.type);
       if (ex) { ex.size = clamp(Math.max(ex.size, d.layer.size) + .1, .1, 1); ex.edge = Math.max(ex.edge, d.layer.edge); if (d.layer.seed) ex.seed = d.layer.seed; vis.layer(ex).pulse = 1; }
-      else hit.sec.layers.push(d.layer);
+      else { place(hit.sec); hit.sec.layers.push(d.layer); }
     } else if (!hit.sec) {                                        // los in de leegte: eigen cel
       from.layers.splice(from.layers.indexOf(d.layer), 1);
       const s = newSection(8, [d.layer]); T.sections.splice(insertIndex(d.wx), 0, s); vis.sec(s).x = d.wx;
