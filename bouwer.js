@@ -992,11 +992,11 @@ function layout() {
     x -= ovOf(i) * BAR_W * 1.0;   // overlap ook zichtbaar
     const area = s.layers.reduce((a, l) => a + Math.pow(radius(l) * 1.15, 2), 0);
     const need = Math.sqrt(area) * 1.25 + 18;
-    v.trx = Math.max(s.bars * BAR_W / 2 + 28, need * 1.05);
-    v.try = Math.max(62, need * .95);
+    v.energy = Math.min(1, s.layers.reduce((a, l) => a + l.size, 0) / 4);
+    v.trx = Math.max(s.bars * BAR_W * .36 + 26, need * .92);                        // minder uitgerekt in de lengte
+    v.try = Math.max(44, need * .9) * (.72 + v.energy * .85);                       // rustig = laag, vol = hoog: veel verschil in de hoogte
     v.tx = x + v.trx; x += v.trx * 2 - 8;
     maxRy = Math.max(maxRy, v.try);
-    v.energy = Math.min(1, s.layers.reduce((a, l) => a + l.size, 0) / 4);
   });
   layoutW = Math.max(x, 1);
 }
@@ -1740,9 +1740,10 @@ function updateGalaxy(dt, pt) {
 // ---------- tussendoor bewaren: versies als kleine harsdruppels linksboven ----------
 let versions = [], verFx = -9;
 const TOPY = () => 40 + SAFE.t, BOTY = () => H - SAFE.b;
-const emptyPos = () => [36 + SAFE.l, TOPY()], fatPos = () => [88 + SAFE.l, TOPY() + 2], vialPos = () => [236 + SAFE.l, TOPY()];
-const FAT_ORDER = [1, 0, 2];   // eitjes van links naar rechts: kort, medium, lang
-const fatEggs = () => FAT_ORDER.map((m, k) => ({ m, x: 128 + SAFE.l + k * 30 + k * k * 2, y: TOPY() + 1, r: [6.5, 8.5, 11][k] }));
+let fatOpen = false;   // de eitjes verschijnen pas als je de komeet hebt aangetikt
+const emptyPos = () => [36 + SAFE.l, TOPY()], fatPos = () => [88 + SAFE.l, TOPY() + 2], vialPos = () => [(fatOpen ? 244 : 142) + SAFE.l, TOPY()];
+const FAT_ORDER = [1, 0, 2, 3];   // eitjes van links naar rechts: kort, medium, lang, blanco
+const fatEggs = () => fatOpen ? FAT_ORDER.map((m, k) => ({ m, x: 124 + SAFE.l + [0, 26, 56, 88][k], y: TOPY() + 1, r: [6.5, 8.5, 11, 8][k], blank: m === 3 })) : [];
 let verShowUntil = 0, fatMark = null;
 const ptr = { on: false, x: 0, y: 0 };
 function verInfo(v) {
@@ -1782,41 +1783,50 @@ function fatTrack(mode = 0) {   // 0 = gemiddeld, 1 = kort, 2 = lang
   const drop = (m, b = 16) => S(b, [['kick', 1, .75], ['bas', 1, .82], ['tik', .95, .65], ['klap', .9, .7], ['perc', .8, .6, p2 || p1], ['akkoord', .55, .6], ['diepte', .8, .45], ['melodie', m, .5]]);
   const F = (sec, fx) => { sec.fx = fx; return sec; };
   const build = (b, k) => S(b, [['spanning', k, .78], ['melodie', .3, .3], ['akkoord', .55, .3], ['textuur', .5, .4], ['tik', .45, .4], ['bas', .35, .4]]);
-  if (mode === 1) return [   // kort: snel ter zake — één verrassing: een tel doodse stilte vlak voor de klap
-    S(4, [['textuur', .25, .15], ['akkoord', .3, .1], ['diepte', .2, .1], ['tik', .15, .15]]),
-    S(8, [['kick', .5, .3], ['bas', .5, .35], ['tik', .45, .3], ['klap', .35, .3], ['akkoord', .35, .2], ['diepte', .4, .2], ['melodie', .25, .3]]),
+  // bouwstenen — korte bellen, en de hoogte zegt hoeveel er gebeurt (stil = laag en smal, vol = hoog)
+  const hook = (b = 2) => S(b, [['melodie', .5, .35], ['akkoord', .32, .2], ['tik', .35, .3], ['diepte', .3, .15]]);                 // meteen iets om op te haken
+  const groove = (k, b = 4) => S(b, [['kick', .45 + k * .3, .35], ['bas', .45 + k * .3, .4], ['tik', .4 + k * .3, .35], k > .3 ? ['klap', .35 + k * .3, .35] : null, ['diepte', .35 + k * .2, .2], k > .5 ? ['perc', .35 + k * .3, .4, p1] : null, k > .6 ? ['melodie', .35 + k * .2, .35] : null]);
+  const breath = (b = 2) => S(b, [['melodie', .4, .3], ['akkoord', .45, .15], ['textuur', .4, .3]]);                                // even ademhalen: laag en smal
+  const full = (m, b = 8) => S(b, [['kick', 1, .78], ['bas', 1, .85], ['tik', .95, .7], ['klap', .9, .72], ['perc', .8, .62, p2 || p1], ['akkoord', .55, .55], ['diepte', .8, .45], ['melodie', m, .55]]);
+  const outro = (b = 2) => S(b, [['textuur', .35, .25], ['akkoord', .3, .12], ['diepte', .3, .12]]);
+  if (mode === 1) return [   // kort (~26 maten): haakje, groove, stilte, klap, adem, finale een toon hoger
+    hook(2),
+    groove(.5, 4),
     F(build(4, 1), 'gap'),
-    drop(.7, 8),
-    S(8, [['kick', .95, .7], ['bas', .95, .85], ['tik', .9, .7], ['klap', .85, .75], ['perc', .7, .6, p1], ['diepte', .75, .45], ['melodie', .85, .6]]),
-    O(S(4, [['textuur', .5, .3], ['akkoord', .4, .15], ['diepte', .5, .15]]), 1),
+    full(.7, 8),
+    breath(2),
+    F(full(.85, 4), 'up'),
+    O(outro(2), 1),
   ];
-  if (mode === 0) return [   // medium: opbouw, break met alleen de melodie, een schijn-drop die wegvalt, stilte, dan de echte klap
-    S(4, [['textuur', .22, .15], ['akkoord', .22, .1], ['diepte', .15, .1]]),
-    S(8, [['akkoord', .35, .2], ['tik', .3, .25], ['bas', .3, .2], ['diepte', .3, .15], p1 ? ['perc', .3, .3, p1] : null]),
-    O(S(8, [['kick', .55, .3], ['bas', .55, .4], ['tik', .5, .35], ['klap', .4, .35], ['textuur', .35, .3], ['diepte', .45, .2]]), 1),
-    S(4, [['melodie', .5, .35], ['akkoord', .6, .15], ['textuur', .6, .35], ['diepte', .5, .2]]),
-    build(8, .9),
-    F(drop(.5, 4), 'fake'),
+  if (mode === 0) return [   // medium (~44 maten): haakje, groove die groeit, adem, schijn-drop, stilte, klap, halftempo, finale
+    hook(2),
+    groove(.35, 4),
+    O(groove(.6, 4), 1),
+    breath(2),
+    build(4, .9),
+    F(full(.5, 2), 'fake'),
     F(build(4, 1), 'gap'),
-    drop(.7),
-    S(8, [['kick', .95, .7], ['bas', .95, .85], ['tik', .9, .7], ['klap', .85, .75], ['perc', .7, .6, p1], ['diepte', .75, .45], ['melodie', .85, .6]]),
-    O(S(4, [['textuur', .5, .3], ['akkoord', .4, .15], ['diepte', .45, .15], ['tik', .2, .2]]), 1),
+    full(.7, 8),
+    F(groove(.9, 4), 'half'),
+    F(full(.85, 4), 'up'),
+    O(outro(2), 1),
   ];
-  return [   // lang: rustige opbouw, break, stilte voor de klap, halftempo, tape-stop, en een finale een toon hoger
-    S(8, [['textuur', .22, .15], ['akkoord', .22, .1], ['diepte', .15, .1]]),
-    O(S(4, [['textuur', .3, .2], ['akkoord', .3, .12], ['tik', .12, .15], ['diepte', .2, .12]]), 1),
-    S(8, [['akkoord', .35, .2], ['tik', .25, .25], ['bas', .25, .2], ['diepte', .28, .15], p1 ? ['perc', .25, .3, p1] : null]),
-    O(S(8, [['kick', .4, .25], ['bas', .45, .3], ['tik', .4, .3], ['textuur', .4, .3], ['diepte', .45, .2]]), 2),
-    S(16, [['kick', .62, .4], ['bas', .62, .45], ['tik', .55, .4], ['klap', .45, .4], ['perc', .45, .35, p1], ['akkoord', .3, .25], ['diepte', .5, .25], ['melodie', .3, .3]]),
-    S(8, [['melodie', .55, .35], ['akkoord', .75, .15], ['textuur', .7, .35], ['diepte', .65, .2]]),
-    F(build(8, .95), 'gap'),
-    drop(.45),
-    F(S(8, [['kick', .9, .65], ['bas', .9, .8], ['tik', .8, .6], ['klap', .85, .7], ['akkoord', .5, .4], ['diepte', .7, .4], ['melodie', .6, .5]]), 'half'),
-    F(S(8, [['kick', .95, .65], ['bas', .9, .85], ['tik', .85, .7], ['klap', .8, .7], ['perc', .7, .6, p1], ['textuur', .45, .55], ['diepte', .7, .45]]), 'tape'),
-    S(4, [['textuur', .7, .5], ['akkoord', .6, .2], ['diepte', .6, .2], ['melodie', .4, .3]]),
-    build(4, 1),
-    F(S(16, [['kick', 1, .8], ['bas', 1, .9], ['tik', 1, .75], ['klap', 1, .8], ['perc', .9, .7, p2 || p1], ['akkoord', .6, .7], ['diepte', .85, .5], ['melodie', .8, .6]]), 'up'),
-    O(S(8, [['textuur', .6, .3], ['akkoord', .4, .15], ['diepte', .5, .15], ['tik', .25, .2]]), 2),
+  return [   // lang (~62 maten): alles van medium plus tape-stop, een tweede adem en een dubbele finale
+    hook(2),
+    groove(.3, 4),
+    O(groove(.55, 4), 1),
+    groove(.75, 8),
+    breath(2),
+    F(build(4, .95), 'gap'),
+    full(.6, 8),
+    F(groove(.85, 4), 'tape'),
+    breath(4),
+    F(groove(.9, 4), 'half'),
+    build(4, .95),
+    F(full(.5, 2), 'fake'),
+    F(build(4, 1), 'gap'),
+    F(full(.9, 8), 'up'),
+    O(outro(4), 2),
   ];
 }
 let fatSeen = (() => { try { return localStorage.getItem('bp-meteoor') === '1'; } catch (e) { return false; } })();
@@ -1829,12 +1839,17 @@ function restartPlay() { pausedAt = null; cam.pan = null; startPlay(0); }
 const ppPos = () => [40 + SAFE.l, BOTY() - 40], rsPos = () => [88 + SAFE.l, BOTY() - 40];
 const rawGeom = () => ({ x: W - 26 - SAFE.r, y0: H * .36, y1: H * .64 });   // boven = rauw, onder = zoet
 function setRawFromY(sy) { const g = rawGeom(); T.raw = Math.round(clamp((g.y1 - sy) / (g.y1 - g.y0), 0, 1) * 100) / 100; applyRaw(); }
-let fatIdx = -1;   // komeet: 1e tik gemiddeld, 2e kort, 3e lang, dan weer rond
+let fatIdx = -1;   // komeet: 0 medium, 1 kort, 2 lang, 3 blanco
 function loadFat(mode = 0) {
-  fatIdx = mode;
+  fatIdx = mode; fatOpen = true;
   fatSeen = true; try { localStorage.setItem('bp-meteoor', '1'); } catch (e) {}
   if (T.sections.length && JSON.stringify(T.sections) !== fatMark) saveVersion();   // alleen je eigen werk bewaren, niet elke komeet
   stopPlay(true);
+  if (mode === 3) {   // blanco: lege sliert, eitjes blijven staan
+    change(() => { T.sections = []; }); fatMark = JSON.stringify(T.sections); cam.pan = null; cam.sx = null; cam.uz = 1;
+    blip((b, t) => { tone(b.drum, t, 'sine', 90, 30, .5, .6); noiseHit(b.rev, t, .3, 'bandpass', 600, 1.2, .8); });
+    return;
+  }
   change(() => { T.sections = fatTrack(fatIdx); });
   fatMark = JSON.stringify(T.sections);
   cam.pan = null; cam.sx = null; cam.uz = 1;
@@ -1843,6 +1858,7 @@ function loadFat(mode = 0) {
 function emptyTrack() {
   if (!T.sections.length) return;
   saveVersion();                                   // niets gaat verloren: de oude stand staat als druppel klaar
+  fatOpen = false; fatIdx = -1;
   stopPlay(); change(() => { T.sections = []; }); cam.pan = null; cam.sx = null; cam.uz = 1;
   blip((b, t) => { tone(b.drum, t, 'sine', 90, 30, .5, .6); noiseHit(b.rev, t, .3, 'bandpass', 600, 1.2, .8); });
 }
@@ -1944,12 +1960,13 @@ function drawUI(g, W, H, pt, now) {
     drawElem(g, l, it.x, it.y, { r: it.type === 'textuur' ? it.r * .7 : it.r, n: 1, span: it.r * 1.2, loops: 1, col: it.kind === 'type' ? hueRot(LK().col[it.type], varK(l) * 13) : null, alpha: a });
   }
   if (!recHide()) {
-  {   // drie eitjes: kort, medium, lang (de gekozen gloeit)
+  {   // eitjes na de komeet: kort, medium, lang, blanco (de gekozen gloeit)
     const gc = mixc(LK().glow, [255, 170, 40], .55);
     for (const e of fatEggs()) {
       const on = fatIdx === e.m, hv = hoverUI && hoverUI.fatEgg === e.m ? 1 : 0, r = e.r * (1 + hv * .15);
       if (on) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .55; g.drawImage(tinted(gc), e.x - r * 2.6, e.y - r * 2.6, r * 5.2, r * 5.2); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
       g.beginPath(); g.ellipse(e.x, e.y, r * .78, r, 0, 0, TAU);
+      if (e.blank) { g.lineWidth = 1.6; g.strokeStyle = `rgba(255,255,255,${on ? .95 : .5 + hv * .3})`; g.stroke(); continue; }   // blanco: een leeg eitje
       g.fillStyle = rgba(mixc(gc, W3, on ? .35 : .65), on ? 1 : .55 + hv * .3); g.fill();
       g.lineWidth = 1; g.strokeStyle = `rgba(255,255,255,${on ? .9 : .4})`; g.stroke();
       spec(g, e.x - r * .25, e.y - r * .4, r * .12, r * .22, .3, .8);
