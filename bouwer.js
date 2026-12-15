@@ -54,7 +54,8 @@ const DIRS = {
   },
   reggaeton: {
     name: 'Reggaeton', from: 'dembow: vier-op-de-vloer met de boem-tsjik-klap, rubberen 808',
-    bpms: [90, 95, 100], bpm: 95, root: 30, prog: [0, -4, 3, -2], swing: 0, hue: 30,
+    bpms: [90, 95, 100], bpm: 90, root: 33, prog: [0, -4, -7, -5],   // Am – F – Dm – E (harmonisch mineur, zoals Bubbelbeat)
+    swing: 0, hue: 30,
     kick: { f0: 120, f1: 48, sw: .06, dec: .45, drive: .2 }, bass: '808', snare: 'dembow', hatF: 8800, hatG: 1, hatKind: 'tight', perc: 'r', pad: 'stab', stab: 'keys', tex: 'air',
     pat: {
       kick: ['x.......x.......', 'x...x...x...x...', 'x...x...x...x...'],
@@ -80,8 +81,10 @@ const DIRS = {
   },
   drill: {
     name: 'Drill', from: 'duister en hoekig: glijdende 808, halftime-snare, stotterende hats',
-    bpms: [140, 142, 144], bpm: 142, root: 31, prog: [0, 0, 1, -1], swing: 0, hue: 200,
-    kick: { f0: 100, f1: 40, sw: .06, dec: .6, drive: .3 }, bass: '808', glide: .14, snare: 'snare', hatF: 8000, hatG: 1, hatKind: 'metal', rolls: 1, perc: 'r', pad: 'dark', tex: 'rumble',
+    bpms: [140, 142, 144], bpm: 142, root: 31, prog: [0, -4, 5, -5],   // Gm – Eb – Cm – D
+    swing: 0, hue: 200,
+    kick: { f0: 200, f1: 55, sw: .03, dec: .16, drive: .1 }, bass: '808', glide: .14,   // korte droge kick: de 808 draagt de onderkant
+    snare: 'snare', hatF: 8000, hatG: 1, hatKind: 'metal', rolls: 1, perc: 'r', pad: 'dark', tex: 'rumble',
     pat: {
       kick: ['x.........x.....', 'x......x..x.....', 'x..x...x.....x..'],
       klap: ['........x.......', '........x.....x.', '....o...x...o.x.'],
@@ -120,9 +123,9 @@ function vD(D, L) {
   vdCache.set(key, o); return o;
 }
 DIRS.downtempo.mel = ['0.......2.......', '0...2.3.4.......', '4.3.2...0.2.3...']; DIRS.downtempo.scale = [0, 3, 5, 7, 10]; DIRS.downtempo.lead = 'flute';
-DIRS.downtempo.chord = [0, 5, 10, 14]; DIRS.reggaeton.mel = ['0..2..4.........', '4..3..2.0..2..4.', '7..6..4.3..4.67.']; DIRS.reggaeton.scale = [0, 2, 3, 5, 7, 8, 10]; DIRS.reggaeton.lead = 'tune';
+DIRS.downtempo.chord = [0, 5, 10, 14]; DIRS.reggaeton.mel = ['4..3..2.1..2....', '2..1..0.....0.1.', '4..3..2.1..2.3.4'];   /* de zanglijn uit Bubbelbeat */ DIRS.reggaeton.scale = [0, 2, 3, 5, 7, 8, 11]; DIRS.reggaeton.lead = 'tune';
 DIRS.reggaeton.chord = [0, 3, 7, 10]; DIRS.schranz.mel = ['0...0...0...0...', '0.0.1.0.0.0.3.0.', '0010300201030020']; DIRS.schranz.scale = [0, 1, 3, 7]; DIRS.schranz.lead = 'acid';
-DIRS.schranz.chord = [0, 1, 7]; DIRS.drill.mel = ['0.....1.....0...', '4..5..4..1..0...', '7..6..5..4..5.1.']; DIRS.drill.scale = [0, 1, 3, 5, 7, 8, 11]; DIRS.drill.lead = 'bell';
+DIRS.schranz.chord = [0, 1, 7]; DIRS.drill.mel = ['0.......4.......', '0.....2.4.......', '0..1..2.4..2..1.'];   /* de bel uit Bubbelbeat */ DIRS.drill.scale = [0, 2, 3, 5, 7, 8, 11]; DIRS.drill.lead = 'bell';
 DIRS.drill.chord = [0, 3, 6, 13];
 
 /* ================= 3. elementen ================= */
@@ -190,13 +193,13 @@ function audio() {
   const rawSh = ac.createWaveShaper(), tone = ac.createBiquadFilter(), shelf = ac.createBiquadFilter();
   rawSh.oversample = '2x'; tone.type = 'lowpass'; tone.Q.value = .5; shelf.type = 'highshelf'; shelf.frequency.value = 2800;
   const body = ac.createBiquadFilter(), mud = ac.createBiquadFilter(), air = ac.createBiquadFilter();
-  body.type = 'lowshelf'; body.frequency.value = 95; body.gain.value = 3.5;
+  body.type = 'lowshelf'; body.frequency.value = 95; body.gain.value = 2.5;
   mud.type = 'peaking'; mud.frequency.value = 330; mud.Q.value = .9; mud.gain.value = -2.5;
   air.type = 'highshelf'; air.frequency.value = 11000; air.gain.value = 2;
   ten.connect(rawSh); rawSh.connect(tone); tone.connect(shelf); shelf.connect(body); body.connect(mud); mud.connect(air); air.connect(glue);
   // parallelle compressie: een plat geknepen kopie eronder maakt alles dikker zonder de klappen te verliezen
   const pc = ac.createDynamicsCompressor(), pcg = ac.createGain();
-  pc.threshold.value = -42; pc.ratio.value = 12; pc.attack.value = .004; pc.release.value = .18; pcg.gain.value = .45;
+  pc.threshold.value = -42; pc.ratio.value = 12; pc.attack.value = .004; pc.release.value = .18; pcg.gain.value = .28;
   air.connect(pc); pc.connect(pcg); pcg.connect(glue);
   audio.rawSh = rawSh; audio.tone = tone; audio.shelf = shelf;   // spanningsfilter voor de climax
   drumBus = ac.createGain(); drumBus.connect(ten);
@@ -229,7 +232,7 @@ let rawApplied = -1;
 function applyRaw(force) {
   if (!ac || !audio.rawSh) return;
   const r = rawOf(); if (!force && Math.abs(r - rawApplied) < .01) return; rawApplied = r;
-  const n = 2048, c = new Float32Array(n), drive = .7 + r * r * 5.5, steps = r > .7 ? Math.round(lerp(64, 16, (r - .7) / .3)) : 0, k = Math.tanh(drive);
+  const n = 2048, c = new Float32Array(n), drive = .45 + Math.pow(r, 2.4) * 6, steps = r > .7 ? Math.round(lerp(64, 16, (r - .7) / .3)) : 0, k = Math.tanh(drive);
   for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; let y = Math.tanh(drive * x) / k; if (steps) y = Math.round(y * steps) / steps; c[i] = y * (1 - r * .5); }
   audio.rawSh.curve = c;
   const t = ac.currentTime;
@@ -684,6 +687,7 @@ function tick() {
     }
     scheduleStep(play.step, play.nextT, sd);
     play.step++; play.nextT += sd;
+    if (play.loop && play.step >= play.loop.b) play.step = play.loop.a;   // bel op herhaling
   }
 }
 function scheduleStep(abs, t, sd) {
@@ -847,8 +851,9 @@ const has = (sec, type) => sec.layers.some(l => l.type === type);
 function pulse(L, t, v) { const q = vis.layer(L).pq; if (q.length < 24) q.push([t, v]); }
 function playPos(now) {     // waar de afspeelkop nu is: [cel-index, fractie]
   const p = play; if (!p) return null;
-  const st = p.startStep + (now - p.t0) / stepDur();
+  let st = p.startStep + (now - p.t0) / stepDur();
   if (st < p.startStep) return null;
+  if (p.loop && st >= p.loop.b) st = p.loop.a + (st - p.loop.a) % (p.loop.b - p.loop.a);
   const at = stepToSec(Math.floor(st)); if (!at) return null;
   return { i: at.i, f: (st - at.start) / secSteps(T.sections[at.i]) };
 }
@@ -898,6 +903,7 @@ function redo() { if (!redoStack.length) return; undoStack.push(JSON.stringify(T
 let saveTimer = null;
 function afterChange() {
   if (play) play.endStep = totalSteps();
+  if (play && play.loop) { const i = T.sections.indexOf(play.loop.sec); if (i < 0) play.loop = null; else { play.loop.a = secStarts()[i]; play.loop.b = play.loop.a + secSteps(play.loop.sec); } }   // bel veranderd of weg
   clearTimeout(saveTimer); saveTimer = setTimeout(save, 1200);
 }
 // opslag: in Claude de database van deze pagina, daarbuiten (GitHub, lokaal) de browser zelf
@@ -1040,7 +1046,7 @@ function physics(dt, pt) {
       if (isNaN(lv.x)) { lv.x = hx; lv.y = hy; }
       let ax = (hx - lv.x) * 14, ay = (hy - lv.y) * 14;
       if (h[2] === 0) {
-        ax += Math.sin(pt * lv.w[0] + lv.ph[0]) * 5; ay += Math.cos(pt * lv.w[1] + lv.ph[1]) * 5;
+        const wb = play ? 1.5 : 5; ax += Math.sin(pt * lv.w[0] + lv.ph[0]) * wb; ay += Math.cos(pt * lv.w[1] + lv.ph[1]) * wb;   // zweven alleen als het stil is
         for (let j = 0; j < ls.length; j++) {
           if (j === i || homeOf(ls[j])[2] === 2) continue; const o = vis.layer(ls[j]);
           const dx = lv.x - o.x, dy = lv.y - o.y, d = Math.hypot(dx, dy) || .01, min = (radius(l) + radius(ls[j])) * .8;
@@ -1056,6 +1062,7 @@ function physics(dt, pt) {
   }
 }
 const rings = [];
+let camKick = 0, camBas = 0;   // de camera voelt de kick en de bas (alleen in volle cellen)
 const DECAY = { kick: .78, tik: .66, klap: .8, perc: .76, bas: .93, akkoord: .965, diepte: .96, melodie: .88, textuur: .9, spanning: .9 };
 function consumePulses(now, pt) {
   const k60 = Math.min(3, frameDt * 60 || 1);
@@ -1065,7 +1072,8 @@ function consumePulses(now, pt) {
       const lv = vis.layer(l);
       while (lv.pq.length && lv.pq[0][0] <= now) {
         const [, pv] = lv.pq.shift(); lv.pulse = Math.max(lv.pulse, pv); lv.hitAt = pt; lv.hits = (lv.hits || 0) + 1;
-        if (l.type === 'kick') sv.bump = Math.max(sv.bump || 0, pv);
+        if (l.type === 'kick') { sv.bump = Math.max(sv.bump || 0, pv); if (vis.sec(s).energy > .55 && pv > .6) camKick = Math.max(camKick, pv * (vis.sec(s).energy - .4)); }
+        if (l.type === 'bas' && vis.sec(s).energy > .55) camBas = Math.max(camBas, pv * .8);
         if (pv > .5 && !lowFx && rings.length < 40 && (l.type === 'kick' || l.type === 'klap')) rings.push({ x: lv.x, y: lv.y, r: radius(l), t: pt, c: colOf(l) });
       }
       lv.spawn = Math.min(1, lv.spawn + .05);
@@ -1073,6 +1081,7 @@ function consumePulses(now, pt) {
     }
     sv.bump = sv.bump > .01 ? sv.bump * Math.pow(.8, k60) : 0;
   }
+  camKick = camKick > .005 ? camKick * Math.pow(.82, k60) : 0; camBas = camBas > .005 ? camBas * Math.pow(.9, k60) : 0;
 }
 
 // ---------- tekenhulpjes ----------
@@ -1360,7 +1369,7 @@ function drawElem(g, l, x, y, opt = {}) {
   if (opt.alpha) g.globalAlpha = opt.alpha;
   if (l.pitch) g.rotate(varK(l) * .2);
   if (rough > 0 && !opt.still) {   // rauw: schokt en scheeft mee op de klap, alsof het beeld ook overstuurt
-    const j = rough * (2 + P * 9), q = Math.floor(performance.now() / 70) + (lv.hits || 0) * 7;
+    const j = rough * P * 9, q = (lv.hits || 0) * 7;   // alleen op de klap, en per tik één vaste schok (geen geflikker)
     g.translate(Math.sin(q * 12.9898) * j, Math.sin(q * 78.233) * j); g.transform(1, 0, Math.sin(q * 3.1) * rough * P * .35, 1, 0, 0);
   }
   // elk vormpje beweegt zoals het klinkt
@@ -1556,7 +1565,7 @@ function draw(g, W, H, cam, now, pt, lowFx, sc, withUI) {
   background(g, W, H, pt, cam.x * z, lowFx);
   const fe = now - flashAt, fl = fe >= 0 && fe < 1.3 ? Math.pow(1 - fe / 1.3, 2) : 0;
   const punch = fl ? Math.exp(-fe * 7) * Math.cos(fe * 16) : 0;          // de klap: één stoot die uitveert (snel trillen leest als haperen)
-  const zp = z * (1 + Math.max(0, punch) * .045), ox = W / 2 - cam.x * zp, oy = H * cam.cy - cam.y * zp + punch * 16;   // en heel even inzoomen
+  const zp = z * (1 + Math.max(0, punch) * .045 + camKick * .022), ox = W / 2 - cam.x * zp, oy = H * cam.cy - cam.y * zp + punch * 16 + camBas * 5;   // kick: korte zoom · bas: deint mee   // en heel even inzoomen
   g.setTransform(zp * sc, 0, 0, zp * sc, ox * sc, oy * sc);
   const pp = playPos(now);
   T.sections.forEach((s, i) => {          // climax: oplaadstand van de cel
@@ -1627,7 +1636,7 @@ function draw(g, W, H, cam, now, pt, lowFx, sc, withUI) {
   g.setTransform(sc, 0, 0, sc, 0, 0);
   if (fl) { g.globalCompositeOperation = 'lighter'; g.fillStyle = rgba(mixc(LK().glow, W3, .4), fl * .6); g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
   {   // vignet en korrel samen in één vooraf gemaakte laag (was drie schermvullende lagen)
-    const gk = lowFx ? 0 : 5;   // vaste korrel: zo hoeft de laag niet opnieuw bij het schuiven met de zij-slider
+    const gk = 5;   // vaste korrel: zo hoeft de laag niet opnieuw bij het schuiven met de zij-slider
     g.drawImage(cached('vig' + W + 'x' + H + 'g' + gk, W * .5, H * .5, (x, w, h) => {
       const vg = x.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .3, w / 2, h / 2, Math.hypot(w, h) * .62);
       vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.6)'); x.fillStyle = vg; x.fillRect(0, 0, w, h);
@@ -1652,6 +1661,7 @@ function camFor(W, H, now, forExport) {
   const pp = playPos(now);
   let x = (headX() - 100 + tailX()) / 2, y = 0;   // ruimte links voor het totem-kopje
   if (!fits) x = pp ? clamp(phX(pp), lo, hi) : hi;
+  else if (pp) x = x + (phX(pp) - x) * .25;   // past alles in beeld: toch zachtjes mee met de lijn
   if (forExport) {
     const ez = Math.min(zoom * 1.3, W / 430), elo = headX() - 160 + W * .4 / ez, ehi = tailX() + 70 - W * .4 / ez, efit = elo >= ehi;
     let ex = efit ? x : pp ? clamp(phX(pp), elo, ehi) : clamp(curCam && isFinite(curCam.x) ? curCam.x : ehi, elo, ehi);
@@ -1663,10 +1673,10 @@ function camFor(W, H, now, forExport) {
   }
   if (!pp && !fits && cam.pan === null && cam.sx !== null && isFinite(cam.sx)) x = clamp(cam.sx, lo, hi);   // stil: blijf waar je kijkt, niet naar het eind springen
   if (pp && !fits && cam.pan === null && cam.sx !== null && isFinite(cam.sx)) {   // meelopen met speling: niet steeds centreren
-    const m = W * .08 / zoom, px = phX(pp) + W * .06 / zoom; x = clamp(clamp(cam.sx, px - m, px + m), lo, hi);   // kraal net links van het midden, kleine speling
+    x = clamp(phX(pp) + W * .06 / zoom, lo, hi);   // de lijn loopt mee, net links van het midden
   }
   if (cam.pan !== null) { x = cam.pan; y = cam.py; cam.sx = x; }
-  else { if (cam.sx === null || !isFinite(cam.sx)) cam.sx = x; cam.sx += (x - cam.sx) * Math.min(1, frameDt * 5); x = cam.sx; }
+  else { if (cam.sx === null || !isFinite(cam.sx)) cam.sx = x; const k = 1 - Math.exp(-frameDt * (pp ? 9 : 5)); cam.sx += (x - cam.sx) * k; x = cam.sx; }   // spelend: strak en vloeiend achter de lijn
   // zoom glijdt zacht mee (geen sprongen als er een cel bijkomt); bij openen een rustige inzoom
   if (!cam.zs || !isFinite(cam.zs)) cam.zs = zoom * .62;
   if (drag && drag.kind === 'pinch') cam.zs = zoom; else { const e = Math.min(1, frameDt * 2.6); cam.zs += (zoom - cam.zs) * e * e * (3 - 2 * e) + (zoom - cam.zs) * e * .4; }
@@ -1840,6 +1850,25 @@ function togglePause() {
   if (play) { const st = Math.floor(play.startStep + Math.max(0, ac.currentTime - play.t0) / stepDur()); stopPlay(); pausedAt = st < totalSteps() ? st : null; }
   else startPlay(0, null, pausedAt);
 }
+// loop-knopje: tik een bel aan, dan verschijnt eronder een kringetje; daarop tikken laat die bel herhalen
+let loopUI = null;   // { sec, until }
+const loopOn = () => play && play.loop ? play.loop.sec : null;
+function loopBtn() {
+  const sec = loopOn() || (loopUI && performance.now() < loopUI.until ? loopUI.sec : null);
+  if (!sec || !curCam || !T.sections.includes(sec)) return null;
+  const v = vis.sec(sec), z = curCam.zoom;
+  return { sec, x: (v.x - curCam.x) * z + W / 2, y: clamp((v.ry - curCam.y) * z + H * curCam.cy + 26, 60, BOTY() - 110), r: 15 };
+}
+function toggleLoop(sec) {
+  if (loopOn() === sec) {           // uit: gewoon verder spelen vanaf waar je bent
+    const sd = stepDur(), pp = play.startStep + (ac.currentTime - play.t0) / sd, cur = play.loop.a + Math.max(0, pp - play.loop.a) % (play.loop.b - play.loop.a);
+    play.t0 = ac.currentTime - (cur - play.startStep) * sd; play.loop = null; loopUI = { sec, until: performance.now() + 2500 }; return;
+  }
+  const i = T.sections.indexOf(sec); if (i < 0) return;
+  const a = secStarts()[i], b = a + secSteps(sec);
+  startPlay(0, null, a, null, true); if (!play) return;
+  play.loop = { a, b, sec }; cam.pan = null;
+}
 function restartPlay() { pausedAt = null; cam.pan = null; startPlay(0); }
 const ppPos = () => [40 + SAFE.l, BOTY() - 40], rsPos = () => [88 + SAFE.l, BOTY() - 40];
 const rawGeom = () => ({ x: W - 26 - SAFE.r, y0: H * .36, y1: H * .64 });   // boven = rauw, onder = zoet
@@ -1933,10 +1962,11 @@ function drawUI(g, W, H, pt, now) {
   if (!recHide()) { // meteoor: een vet gegenereerd nummer
     const [fx, fy] = fatPos(), hv = hoverUI && hoverUI.fat ? 1 : 0, beat = 60 / T.bpm, ph = ((now % beat) + beat) % beat / beat, pu = Math.pow(1 - ph, 4);
     const r = 11 * (1 + hv * .18 + pu * .12), gc = mixc(LK().glow, [255, 170, 40], .55);
-    if (!fatSeen) {   // knipperende cirkel: hier begint het
-      const on = Math.sin(pt * 5) > 0;
-      g.beginPath(); g.arc(fx, fy, 24, 0, TAU); g.lineWidth = 2.5; g.strokeStyle = `rgba(255,255,255,${on ? .95 : .25})`; g.stroke();
-      for (let k = 0; k < 2; k++) { const e = ((pt * .8 + k * .5) % 1); g.beginPath(); g.arc(fx, fy, 24 + e * 26, 0, TAU); g.lineWidth = 2 * (1 - e); g.strokeStyle = rgba(mixc(gc, W3, .5), .7 * (1 - e)); g.stroke(); }
+    if (!T.sections.length && !fatOpen) {   // lege sliert: de komeet licht op, hier begint het
+      const br = .5 + .5 * Math.sin(pt * 3.2);
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = .55 + br * .45; g.drawImage(tinted(gc), fx - 70, fy - 70, 140, 140); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+      g.beginPath(); g.arc(fx, fy, 24, 0, TAU); g.lineWidth = 2.5; g.strokeStyle = `rgba(255,255,255,${.35 + br * .6})`; g.stroke();
+      for (let k = 0; k < 3; k++) { const e = ((pt * .7 + k / 3) % 1); g.beginPath(); g.arc(fx, fy, 24 + e * 40, 0, TAU); g.lineWidth = 2.4 * (1 - e); g.strokeStyle = rgba(mixc(gc, W3, .5), .8 * (1 - e)); g.stroke(); }
     }
     g.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 7; i++) { const u = i / 7, tx = fx + 4 + u * 22, ty = fy + 4 + u * 13 + Math.sin(pt * 9 + i) * 1.5; const gr = g.createRadialGradient(tx, ty, 0, tx, ty, r * (1 - u * .8)); gr.addColorStop(0, rgba(gc, .5 * (1 - u))); gr.addColorStop(1, rgba(gc, 0)); g.fillStyle = gr; g.beginPath(); g.arc(tx, ty, r * (1 - u * .8), 0, TAU); g.fill(); }
@@ -1965,6 +1995,18 @@ function drawUI(g, W, H, pt, now) {
     drawElem(g, l, it.x, it.y, { r: it.type === 'textuur' ? it.r * .7 : it.r, n: 1, span: it.r * 1.2, loops: 1, col: it.kind === 'type' ? hueRot(LK().col[it.type], varK(l) * 13) : null, alpha: a });
   }
   if (!recHide()) {
+  { const lb = loopBtn(); if (lb) {
+    const on = loopOn() === lb.sec, hv = hoverUI && hoverUI.loop ? 1 : 0, gc = LK().glow, a0 = on ? performance.now() / 1000 * TAU * bpm() / 60 / 4 : -1.2;
+    const fade = on ? 1 : clamp((loopUI.until - performance.now()) / 600, 0, 1);
+    g.save(); g.globalAlpha = fade;
+    if (on) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .5 * fade; g.drawImage(tinted(gc), lb.x - 40, lb.y - 40, 80, 80); g.globalAlpha = fade; g.globalCompositeOperation = 'source-over'; }
+    g.lineCap = 'round'; g.lineWidth = 2.2; g.strokeStyle = `rgba(255,255,255,${on ? .95 : .55 + hv * .3})`;
+    g.beginPath(); g.arc(lb.x, lb.y, lb.r * (1 + hv * .1), a0, a0 + TAU * .8); g.stroke();
+    const ex = lb.x + Math.cos(a0 + TAU * .8) * lb.r, ey = lb.y + Math.sin(a0 + TAU * .8) * lb.r;
+    g.beginPath(); g.arc(ex, ey, 3.2, 0, TAU); g.fillStyle = on ? rgba(mixc(gc, W3, .3), 1) : 'rgba(255,255,255,.7)'; g.fill();
+    if (on) { g.beginPath(); g.arc(lb.x, lb.y, lb.r * .35, 0, TAU); g.fillStyle = rgba(mixc(gc, W3, .5), .9); g.fill(); }
+    g.restore();
+  } }
   {   // eitjes na de komeet: kort, medium, lang, blanco (de gekozen gloeit)
     const gc = mixc(LK().glow, [255, 170, 40], .55);
     for (const e of fatEggs()) {
@@ -2086,6 +2128,7 @@ function pickUI(sx, sy) {
   if (rec.state === 'ask') { const q = askGeom(); if (Math.hypot(sx - q.a[0], sy - q.a[1]) < q.r + 8) return { ask: 'save' }; if (Math.hypot(sx - q.b[0], sy - q.b[1]) < q.r + 8) return { ask: 'no' }; return { block: true }; }
   const [rx, ry] = recPos();
   if (Math.hypot(sx - rx, sy - ry) < 26) return { rec: true };
+  { const lb = loopBtn(); if (lb && Math.hypot(sx - lb.x, sy - lb.y) < lb.r + 10) return { loop: lb.sec }; }
   if (recHide()) {   // tijdens opnemen: alleen stijl en karakter, de rest is weg
     for (const d of dirDots()) if (Math.hypot(sx - d.x, sy - d.y) < 20) return { dir: d };
     const rg = rawGeom(); if (Math.abs(sx - rg.x) < 22 && sy > rg.y0 - 18 && sy < rg.y1 + 18) return { raw: true };
@@ -2191,15 +2234,17 @@ function readSafe() {   // notch, statusbalk en thuisbalk op telefoons: daar gee
 const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 let qLvl = 0, qEma = 1 / 60, qSlow = 0, qFast = 0;
 function quality(dt) {
+  if (ac && ac.currentTime - flashAt < 2) return;   // de klap zelf telt niet mee
   qEma += (dt - qEma) * .08;
   if (qEma > 1 / 42) { qSlow += dt; qFast = 0; } else if (qEma < 1 / 54) { qFast += dt; qSlow = 0; } else { qSlow = Math.max(0, qSlow - dt); qFast = Math.max(0, qFast - dt); }
-  if (qSlow > .8 && qLvl < 3) { qLvl++; qSlow = 0; applyQ(); }
+  if (qSlow > (play ? 2.5 : .8) && qLvl < 3) { qLvl++; qSlow = 0; applyQ(); }
   else if (qFast > 5 && qLvl > 0) { qLvl--; qFast = 0; applyQ(); }
 }
-function applyQ() { lowFx = qLvl >= 1; const want = dprFor(); if (Math.abs(want - dpr) > .01) resize(); }
+function applyQ() { lowFx = qLvl >= 1; const want = dprFor(); if (Math.abs(want - dpr) > .01) { if (play) qPend = true; else resize(); } }   // scherpte pas wisselen als het stil is
+let qPend = false;
 function dprFor() {   // ook: nooit meer dan ~4 miljoen pixels per beeld (groot scherm op 2× is anders onnodig zwaar)
-  const dev = window.devicePixelRatio || 1, cap = [COARSE ? 1.5 : 2, COARSE ? 1.5 : 2, 1.25, 1][qLvl], area = Math.max(1, (cv ? cv.clientWidth * cv.clientHeight : 1));
-  return Math.max(1, Math.min(dev, cap, Math.sqrt(4.2e6 / area)));
+  const dev = window.devicePixelRatio || 1, cap = [COARSE ? 1.35 : 2, COARSE ? 1.35 : 2, 1.2, 1][qLvl], area = Math.max(1, (cv ? cv.clientWidth * cv.clientHeight : 1));
+  return Math.max(1, Math.min(dev, cap, Math.sqrt(2.6e6 / area)));
 }
 function resize() {
   readSafe();
@@ -2366,12 +2411,13 @@ function onDown(e) {
       drag = d; return;
     }
     if (u.empty) { emptyTrack(); return; }
-    if (u.fat) { loadFat(0); return; }
+    if (u.fat) { loadFat(1); return; }   // eerste tik: het korte voorbeeld
     if (u.fatEgg !== undefined) { loadFat(u.fatEgg); return; }
     if (u.pp) { togglePause(); return; }
     if (u.dir) { setDir(u.dir.k, u.dir.x, u.dir.y); return; }
     if (u.raw) { audio(); pushUndoOnce(); drag = { kind: 'raw', id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: true }; setRawFromY(sy); return; }
     if (u.rs) { restartPlay(); return; }
+    if (u.loop) { audio(); toggleLoop(u.loop); return; }
     if (u.strip) { drag = { kind: 'strip', id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: true }; cam.pan = stripUnmap(sx, stripGeom()); cam.py = 0; return; }
     const it = u.gal; if (!it) return;
     if (e.pointerType === 'touch' && selOn()) { selFlash(); return; }
@@ -2581,6 +2627,8 @@ function onUp(e) {
       return;
     }
     if (d.layer) preview(d.layer);   // tikken doet alleen iets met de vorm zelf: even horen; afspelen gaat via de knoppen
+    const ts = d.sec || (d.layer && T.sections.find(x => x.layers.includes(d.layer)));
+    if (ts) loopUI = { sec: ts, until: performance.now() + 5000 };
     return;
   }
   if (d.kind === 'new') {
@@ -2679,9 +2727,10 @@ function frame() {
   if (!isOpen) { raf = 0; return; }
   const pt = performance.now() / 1000, rawDt = pt - (lastPt || pt), dt = Math.min(.05, rawDt); lastPt = pt;
   if (rawDt < .25) quality(rawDt);   // langer = tabblad lag op de achtergrond, telt niet
+  if (qPend && !play) { qPend = false; resize(); }
   tick();   // ook vanuit het beeld plannen: de klok van setInterval hapert op telefoons
   const now = ac ? ac.currentTime : pt;
-  for (const s of T.sections) for (const l of s.layers) vis.layer(l).tt += dt * (play ? 1 : .45);
+  for (const s of T.sections) for (const l of s.layers) { const lv = vis.layer(l); lv.tt += dt * (play ? .2 + lv.pulse * 2.6 : .45); }   // tijdens spelen: stil tussen de tellen, beweegt op de klank
   layout(); physics(dt, pt); consumePulses(now, pt);
   frameDt = dt; curCam = camFor(W, H, now, false); updateGalaxy(dt, pt);
   if (drag && drag.kind === 'grow') {         // opblazen
@@ -2800,7 +2849,7 @@ function open() {
   if (!raf) { lastPt = 0; raf = requestAnimationFrame(frame); }
 }
 function close() { if (!root || rec.state === 'rec') return; stopPlay(); isOpen = false; root.hidden = true; }
-T = { v: 1, dir: 'downtempo', bpm: 90, raw: .5, sections: [] };   // je begint met een lege sliert
+T = { v: 1, dir: 'downtempo', bpm: 100, raw: .5, sections: [] };   // je begint met een lege sliert
 function outLevel() {
   if (!audio.meter) return 0; const a = new Float32Array(audio.meter.fftSize); audio.meter.getFloatTimeDomainData(a);
   let m = 0; for (const x of a) m = Math.max(m, Math.abs(x)); return m;
