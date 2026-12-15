@@ -1658,6 +1658,7 @@ function background(g, W, H, pt, camPx, lowFx) {
   g.globalCompositeOperation = 'source-over';
 }
 const phX = pp => { const v = vis.sec(T.sections[pp.i]); return v.x - v.rx + pp.f * v.rx * 2; };
+const pauseX = () => { if (pausedAt === null || !T.sections.length) return null; const a = stepToSec(pausedAt); return a ? phX({ i: a.i, f: (pausedAt - a.start) / secSteps(T.sections[a.i]) }) : null; };   // waar de lijn staat als je gepauzeerd bent
 
 // tekent de scène; ook voor de video (zonder knoppen en zwevende vormen, camera volgt de afspeelkop)
 function draw(g, W, H, cam, now, pt, lowFx, sc, withUI) {
@@ -1780,6 +1781,7 @@ function camFor(W, H, now, forExport) {
     if (Math.abs(phX(pp) - cam.pan) * zoom > W * .3) { cam.sx = cam.pan; cam.pan = null; cam.py = 0; }
   }
   if (!pp && !fits && cam.pan === null && cam.sx !== null && isFinite(cam.sx)) x = clamp(cam.sx, lo, hi);   // stil: blijf waar je kijkt, niet naar het eind springen
+  { const lx = !pp && !fits && cam.pan === null ? pauseX() : null; if (lx !== null) x = clamp(lx + W * .06 / zoom, lo, hi); }   // gepauzeerd: de lijn blijft in beeld
   if (pp && !fits && cam.pan === null && cam.sx !== null && isFinite(cam.sx)) {   // meelopen met speling: niet steeds centreren
     x = clamp(phX(pp) + W * .06 / zoom, lo, hi);   // de lijn loopt mee, net links van het midden
   }
@@ -1852,7 +1854,7 @@ function updateGalaxy(dt, pt) {
     it.x = clamp(W / 2 + Math.cos(it.th) * Rx, it.r + 14 + SAFE.l, W - it.r - 56 - SAFE.r);
     const off = it.r * .8 + Math.abs(s) * Math.max(0, room - it.r * 1.8);
     it.y = spineSY + (s < 0 ? -1 : 1) * (galBand + off) + Math.sin(pt * .6 + it.wob) * 4;
-    it.y = clamp(it.y, TOPY() + 34 + it.r, BOTY() - 88 - it.r);   // niet over de knoppen boven en onder
+    it.y = clamp(it.y, TOPY() + 34 + it.r, BOTY() - (W < 560 ? 128 : 88) - it.r);   // niet over de knoppen boven en onder
   }
   for (const it of gal) { it.x += it.ox || 0; }
   for (let i = 0; i < gal.length; i++) for (let j = i + 1; j < gal.length; j++) {   // niet over elkaar: zachtjes uit elkaar duwen
@@ -2646,7 +2648,7 @@ function onMove(e) {
     return;
   }
   if (drag && drag.kind === 'pinch') {
-    if (pointers.size >= 2) { const [a, b] = [...pointers.values()]; cam.uz = clamp(drag.uz0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / drag.d0, .35, 3); }
+    if (pointers.size >= 2) { const [a, b] = [...pointers.values()]; cam.uz = clamp(drag.uz0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / drag.d0, .35, 3); if (play || pausedAt !== null) cam.pan = null; }   // knijpen: inzoomen op de lijn
     return;
   }
   ptr.x = sx; ptr.y = sy; ptr.on = e.pointerType !== 'touch' || !!drag;
@@ -2809,8 +2811,8 @@ function onWheel(e) {
   const hit = pick(sx, sy);
   if (e.ctrlKey || (!hit.layer && !hit.sec && !hit.tail && !hit.head)) {
     if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { cam.pan = curCam.x + e.deltaX / curCam.zoom; cam.py = curCam.y; return; }
-    cam.uz = clamp(cam.uz * Math.exp(-e.deltaY * .0015), .35, 3);   // zoomen vanuit het midden: het beeld blijft gecentreerd
-    if (!play && cam.pan === null) cam.sx = curCam.x;
+    cam.uz = clamp(cam.uz * Math.exp(-e.deltaY * .0015), .35, 3);   // zoomen: naar de afspeellijn (of vanuit het midden als er geen lijn is)
+    if (play || pausedAt !== null) cam.pan = null; else if (cam.pan === null) cam.sx = curCam.x;
     return;
   }
   const key = hit.layer || hit.sec || (hit.tail ? cam : rec);
