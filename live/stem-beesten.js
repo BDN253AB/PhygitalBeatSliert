@@ -1,11 +1,11 @@
-/* PhygitalBeatSliert Live · de beesten: geen mensen in de mond, maar wezens. Vervangt stem.js op beesten.html.
+/* PhygitalBeatSliert Live · de beesten. Op beesten.html doen ze om en om met de teksten uit stem.js mee in dezelfde mond.
    Alles wordt uitgerekend, er zit geen enkele opname in. Elk wezen heeft een eigen manier van geluid maken:
    kikkers zijn tikjes in een wangzak, de walvis is een glijdende toon, de papegaai fluit en krast, het monster heeft
    rafelige stembanden, enzovoort. Alles wat een toonhoogte heeft, valt in het akkoord van dat moment.
 
    Een geluidje: [tel, lengte, wie, hoogte in halve tonen, plek -1..1, grootte] */
 'use strict';
-const STEM = (() => {
+const BEEST = (() => {
   const TAU = Math.PI * 2, PRE = .3, hzOf = n => 440 * Math.pow(2, (n - 69) / 12), lerp = (a, b, u) => a + (b - a) * u, cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 1073741824 - 1;
   const path = (l, u) => { const x = cl(u) * (l.length - 1), i = Math.min(l.length - 2, x | 0); if (l.length === 1) return l[0]; const f = x - i, s = f * f * (3 - 2 * f); return Array.isArray(l[0]) ? l[i].map((v, k) => lerp(v, l[i + 1][k], s)) : lerp(l[i], l[i + 1], s); };
@@ -120,40 +120,15 @@ const STEM = (() => {
     if (cache.size > 14) cache.delete(cache.keys().next().value); cache.set(key, out); return out;
   }
   const busy = new Set(); let wk = null;
-  if (typeof document !== 'undefined') try { wk = new Worker('stem-beesten.js?v=1'); wk.onmessage = e => { busy.delete(e.data.k); if (!cache.has(e.data.k)) cache.set(e.data.k, e.data.r); if (cache.size > 14) cache.delete(cache.keys().next().value); }; wk.onerror = () => { wk = null; }; } catch (e) { wk = null; }
+  if (typeof document !== 'undefined') try { wk = new Worker('stem-beesten.js?v=3'); wk.onmessage = e => { busy.delete(e.data.k); if (!cache.has(e.data.k)) cache.set(e.data.k, e.data.r); if (cache.size > 14) cache.delete(cache.keys().next().value); }; wk.onerror = () => { wk = null; }; } catch (e) { wk = null; }
   else onmessage = e => { const r = chunk(...e.data); postMessage({ k: name(e.data), r }); };
   const warm = (...a) => { const k = name(a); if (wk && !cache.has(k) && !busy.has(k)) { busy.add(k); wk.postMessage(a); } };
 
-  /* ---- hun bekken in beeld: r = grootte, t = tijd, p = hoe hard hij nu klinkt, alt = het tweede wezen ---- */
-  function face(g, genre, x, y, r, t, p, a, alt) {
-    g.save(); g.globalAlpha = a; g.translate(x, y); g.rotate(Math.sin(t * .9) * .08); g.lineCap = g.lineJoin = 'round';
-    const op = .16 + p * .84, B = (cx, cy, rx, ry, col, s = 0) => { g.beginPath(); for (let i = 0; i <= 22; i++) { const q = i / 22 * TAU, w = 1 + .06 * Math.sin(2 * q + s + t) + .05 * Math.sin(3 * q - s * 2 - t * .7); g.lineTo(cx + Math.cos(q) * rx * w, cy + Math.sin(q) * ry * w); } g.closePath(); g.fillStyle = col; g.fill(); };
-    const eye = (cx, cy, q, col = '#fff') => { B(cx, cy, q, q, col, cx); B(cx + Math.sin(t * 1.3) * q * .25, cy + q * .1, q * .48, q * .55, '#12041f', cy); };
-    const key = genre + (alt ? 2 : 1);
-    if (key === 'downtempo1') {                // kikker met een wangzak
-      B(0, r * .5, r * (.55 + p * .5), r * (.3 + p * .55), '#d9ff3d', 1); B(0, 0, r * 1.05, r * .66, '#23d45a', 2); eye(-r * .55, -r * .6, r * .3, '#ffee00'); eye(r * .55, -r * .6, r * .3, '#ffee00');
-      g.beginPath(); g.moveTo(-r * .85, -r * .02); g.quadraticCurveTo(0, r * (.35 + op * .25), r * .85, -r * .02); g.quadraticCurveTo(0, r * (.28 - op * .35), -r * .85, -r * .02); g.fillStyle = '#3a0030'; g.fill(); g.lineWidth = r * .07; g.strokeStyle = '#0b5a2a'; g.stroke();
-    } else if (key === 'downtempo2') {         // walvis
-      B(-r * .05, 0, r * 1.15, r * .68, '#2e5bff', 3); B(0, r * .32, r * .9, r * .3, '#bfe6ff', 4); eye(-r * .35, -r * .12, r * .14); g.strokeStyle = '#2e5bff'; g.lineWidth = r * .22; g.beginPath(); g.moveTo(r * .95, 0); g.quadraticCurveTo(r * 1.35, -r * .1, r * 1.45, -r * (.55 + p * .3)); g.stroke();
-      g.strokeStyle = '#12041f'; g.lineWidth = r * (.05 + op * .2); g.beginPath(); g.moveTo(-r * 1.02, r * .16); g.quadraticCurveTo(-r * .5, r * .34, -r * .1, r * .2); g.stroke(); for (let i = 0; i < 3; i++) B(-r * .2 + (i - 1) * r * .22, -r * (.85 + p * .45 + i % 2 * .14), r * .09, r * .13, '#8ff', i);
-    } else if (key === 'reggaeton1') {         // papegaai
-      for (let i = 0; i < 4; i++) { g.strokeStyle = ['#ff2e93', '#ffee00', '#19e0ff', '#ff7a1a'][i]; g.lineWidth = r * .17; g.beginPath(); g.moveTo(-r * .2, -r * .5); g.quadraticCurveTo(-r * (.3 + i * .15), -r * (1 + i * .02), -r * (.1 + i * .27), -r * (1.25 - i * .13 + p * .25)); g.stroke(); }
-      B(-r * .15, 0, r * .75, r * .78, '#ff3b30', 5); B(-r * .02, -r * .15, r * .34, r * .32, '#fff', 6); eye(0, -r * .18, r * .17, '#ffee00');
-      g.fillStyle = '#ffb300'; g.beginPath(); g.moveTo(r * .28, -r * .42); g.quadraticCurveTo(r * 1.25, -r * .5, r * 1.05, r * .28); g.quadraticCurveTo(r * .8, -r * .02, r * .3, r * .02); g.closePath(); g.fill(); g.fillStyle = '#2a1030'; g.beginPath(); g.moveTo(r * .28, r * (.06 + op * .1)); g.quadraticCurveTo(r * .7, r * (.06 + op * .25), r * .72, r * (.28 + op * .3)); g.quadraticCurveTo(r * .4, r * (.42 + op * .25), r * .2, r * .3); g.closePath(); g.fill();
-    } else if (key === 'reggaeton2') {         // praatbas: snaar met lippen
-      g.strokeStyle = '#ffee00'; g.lineWidth = r * .1; for (const k of [-1, 1]) { g.beginPath(); for (let i = 0; i <= 18; i++) g.lineTo(-r * 1.3 + i / 18 * r * 2.6, k * r * .5 * Math.sin(i / 18 * Math.PI) * (1 + p * .5) + Math.sin(i * 2 + t * 30) * r * .08 * p); g.stroke(); }
-      B(0, 0, r * .85, r * (.36 + p * .3), '#ff7a1a', 2); B(0, 0, r * .6, r * (.06 + op * .36), '#2a0030', 3);
-    } else if (key === 'schranz1') {           // monster
-      B(0, 0, r * 1.12, r * (.78 + p * .2), '#4a1a8a', 7); eye(-r * .45, -r * .62, r * .17, '#b8ff1a'); eye(0, -r * .78, r * .22, '#b8ff1a'); eye(r * .48, -r * .58, r * .14, '#b8ff1a'); B(0, r * .16, r * .86, r * (.18 + op * .46), '#14000f', 8); B(0, r * (.3 + op * .16), r * .42, r * .16 * op + 1, '#ff2e63', 9);
-      g.fillStyle = '#fffbe0'; for (let i = 0; i < 7; i++) { const q = -r * .7 + i * r * .23, h = r * (.15 + .1 * Math.abs(Math.sin(i * 2.7))); for (const k of [-1, 1]) { const yy = r * .16 + k * r * (.17 + op * .42) * Math.sqrt(1 - Math.pow(q / r / .88, 2)); g.beginPath(); g.moveTo(q - r * .09, yy); g.lineTo(q + r * .02 * (i % 3 - 1), yy - k * h); g.lineTo(q + r * .1, yy); g.closePath(); g.fill(); } }
-    } else if (key === 'schranz2') {           // hyena, kop in de nek
-      g.rotate(-.35 - p * .25); for (const k of [-1, 1]) B(k * r * .5, -r * .75, r * .24, r * .36, '#c8651a', k); B(0, -r * .1, r * .78, r * .72, '#ff9a3d', 4); B(0, r * .35, r * .48, r * (.36 + op * .22), '#ffd9a0', 5); eye(-r * .3, -r * .3, r * .15); eye(r * .3, -r * .3, r * .15); B(0, r * .1, r * .15, r * .1, '#12041f', 1); B(0, r * .5, r * .33, r * (.04 + op * .3), '#3a0010', 6); for (let i = 0; i < 6; i++) B(Math.sin(i * 5) * r * .6, -r * .2 + Math.cos(i * 3) * r * .4, r * .06, r * .07, '#8a3a10', i);
-    } else if (key === 'drill1') {             // heliumkoor: drie ballonnen
-      [[-.62, .1, '#19e0ff'], [.62, .05, '#ffee00'], [0, -.35, '#ff2e93']].forEach(([a0, b0, c], i) => { const X = a0 * r, Y = b0 * r - p * r * .25 * (i % 2 ? .6 : 1) + Math.sin(t * 2 + i * 2) * r * .05, q = r * (.5 + p * .07); g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = r * .04; g.beginPath(); g.moveTo(X, Y + q); g.quadraticCurveTo(X + Math.sin(t * 3 + i) * r * .2, r * .9, 0, r * 1.2); g.stroke(); B(X, Y, q * .9, q * 1.06, c, i * 3); B(X - q * .3, Y - q * .45, q * .14, q * .2, 'rgba(255,255,255,.8)', i); B(X - q * .26, Y - q * .08, q * .09, q * .14, '#12041f', i); B(X + q * .26, Y - q * .08, q * .09, q * .14, '#12041f', i + 1); B(X, Y + q * .4, q * .2, q * (.06 + op * .28), '#5a0038', i + 2); });
-    } else {                                   // boer: een pot die borrelt
-      B(0, r * .2, r * .95, r * .75, '#1ec8a5', 2); B(0, -r * .3, r * .62, r * (.16 + op * .22), '#08302c', 3); eye(-r * .36, r * .25, r * .17); eye(r * .34, r * .22, r * .21); for (let i = 0; i < 5; i++) { const u = (t * (.4 + p) + i / 5) % 1; B(Math.sin(i * 4 + u * 4) * r * .4, -r * (.4 + u * 1), r * (.2 - u * .13), r * (.2 - u * .13), i % 2 ? '#d9ff3d' : '#8ffff0', i); }
-    }
-    g.restore();
-  }
-  return { chunk, warm, fit, face, first: 0, LINES, VOICE, WIE };
+  return { chunk, warm, LINES, VOICE, WIE };
 })();
+if (typeof STEM !== 'undefined') {     // in de pagina: tekst, beest, tekst, beest
+  const mens = { chunk: STEM.chunk, warm: STEM.warm, LINES: STEM.LINES }, wie = (g, l) => l % 2 ? [BEEST, (l >> 1) % BEEST.LINES[g].length] : [mens, (l >> 1) % mens.LINES[g].length];
+  STEM.LINES = {}; for (const g in mens.LINES) STEM.LINES[g] = Array.from({ length: 2 * Math.max(mens.LINES[g].length, BEEST.LINES[g].length) }, (_, l) => { const [w, i] = wie(g, l); return w.LINES[g][i]; });
+  STEM.warm = (g, l, ...a) => { const [w, i] = wie(g, l); w.warm(g, i, ...a); };
+  STEM.chunk = (g, l, ...a) => { const [w, i] = wie(g, l), c = w.chunk(g, i, ...a); if (w === BEEST && !c.even) { c.even = 1; for (const q of c.layers) q.gain *= BEEST.VOICE[g].gain / STEM.VOICE[g].gain; } return c; };
+}

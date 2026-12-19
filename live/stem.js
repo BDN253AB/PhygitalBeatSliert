@@ -1,5 +1,6 @@
 /* PhygitalBeatSliert Live · de mond: een kleine spraakmaker die zingt, roept en brabbelt.
-   Geen opnames en geen voorbeelden: een zaagtand (de stembanden) en ruis (de adem) gaan door vijf
+   De reggaeton-zanger is een vrije AI-stem uit zanger.js, hier op toon en op de maat gezet; al het andere is uitgerekend.
+   Daar geen opnames en geen voorbeelden: een zaagtand (de stembanden) en ruis (de adem) gaan door vijf
    meebewegende filters (de mondholte). Per halve maat wordt één stukje uitgerekend.
 
    Een lettergreep: [tel, lengte, 'begin|klinkers|eind', hoogtes]
@@ -119,34 +120,34 @@ const STEM = (() => {
         [[[0, 3, 's m|E|g', 3], [3, 4, 'm|E|t', [5, 3, 0]]], [[0, 7.4, '|o|m', 0]]],
         [[], [[0, 7.4, '|a|', 3]], 1] ],
     ],
-    reggaeton: [   // een zware, lome straatzanger in het Spaans, stevig in de autotune; de rest is geroep van zijn maten
+    reggaeton: [   // ingezongen door een echte (vrije) mannenstem uit zanger.js; achteraan staat welk zinnetje. De lettergrepen hier zijn voor de toon en de tel
       [
-        [[[0, 1, '|u|m', 0], [1, 1, 'p|o|', 0], [2, 1, 'k|i|', 3], [3, 2.4, 't|o|', 3]], [[6, 1.4, '|e|', 12]]],                                // un poquito · eh!
-        [[[0, 1, 't|u|', 7], [1, 1.6, 's|i|', 7], [3, 1, 't|u|', 7], [4, 1.6, 's|i|', 5], [6, .9, 't|u|', 3], [7, .9, 's|i|', 3]]],              // tusi tusi tusi
-        [[[0, 1, '|u|m', 0], [1, 1, 'p|o|', 0], [2, 1, 'k|i|', 3], [3, 2.6, 't|o|', [5, 3]], [6, .9, 'm|a|', 3], [7, .9, '|a|s', 0]]],           // un poquito ma-as
-        [[[0, 1, 'k|o|', 7], [1, 1.8, 'J|o|', [8, 7]], [4, 1, 'k|o|', 5], [5, 2.6, 'J|o|', [7, 5, 3]]]],                                        // coño coño
-        [[[0, 1, 'd|a|', 0], [1, 1, 'm|e|', 0], [2, 1, '|u|m', 3], [3, 1, 'p|o|', 3], [4, 1, 'k|i|', 7], [5, 2.4, 't|o|', [7, 8, 7]]]],          // dame un poquito
-        [[[0, 1, 't|u|', 7], [1, 1.6, 's|i|', 7], [3, 1, 't|u|', 7], [4, 1.6, 's|i|', 5], [6, .9, 't|u|', 3], [7, .9, 's|i|', 3]], [[2, .9, 'b|o|', 7], [5, .9, 'b|o|', 7]]],
-        [[[0, .9, 't|o|', 0], [1, 1, 'd|a|', 0], [2, 1, 'l|a|', 3], [3, 1.6, 'n|o|', 8], [5, .9, 'c|e|', 7], [6, .9, 'p|a|', 5], [7, .9, 'p|i|', 3]]],   // toda la noche papi
-        [[[0, 1, 'k|o|', 7], [1, 4, 'J|o|', [12, 11, 12, 11, 7, 7]]], [[5.6, 1, 'X|a|', 7]]] ],                                                 // coñooooo · prrra!
+        [[[2.5, 1, 'X|a|', 7], [4, 1, '|a i|', 8], [5, 1, '|a i|', 7], [6, 1.9, '|a i|', [5, 3]]], null, 0, 'ay'],                           // prrra, ay ay ay
+        [[[0, 2, 'm|a|', 7], [2, 1, 'm|i|', 5], [3, 1, 't|u|', 7], [4, 2, 'k|e|', 8], [6, 1.8, 's|o|', [7, 5]]], null, 0, 'queso'],           // mami, tu queso
+        [[[0, 1, 'm|e|', 3], [1, 2, 'k|e|', 8], [3, 1, 'm|a|', 7], [4, 2, 's m|E|g', 8], [6, 1.8, 'm|E|t', [12, 10, 8]]], null, 0, 'quema'],  // me quema, smegmet
+        [[[4, 1, '|e|', 8], [5, 1, '|e|', 8], [6, 1.8, '|e i|', [12, 8]]], [[0, 2, 's m|E|g', 8], [2, 1.6, 'm|E|t', 8]], 0, 'eh3', 'k_smegmet'],
+        [[[0, 2, 'b|a i|', 7], [2, 1, 'l|a|', 5], [3, 2, 'd|u|', 7], [5, 1, 'r|o|', 5], [6, 1, 'd|u|', 7], [7, .9, 'r|o|', 5]], null, 0, 'baila'],   // baila duro duro
+        [[[0, 1, 'k|o|', 3], [1, 1, 'm|o|', 5], [2, 1, '|u|n', 7], [3, 2, 'b|u|', 12], [5, 2.7, 'X|o|', [10, 7, 5]]], null, 0, 'burro'],     // como un burrro
+        [[[0, 1, 't|o|', 3], [1, 1, 'd|a|', 5], [2, 1, 'l|a|', 7], [3, 3, 'n|o|', 11], [6, 1.8, 'c|e|', 7]], [[3, 3, '|o|', 7]], 0, 'noche', 'k_oh'],   // toda la noche
+        [[[0, 3, 's m|E|g', 7], [3, 4.6, 'm|E|t', [11, 14, 12, 11, 7]]], [[0, 3, 's m|E|g', 7], [3, 3, 'm|E|t', 7]], 0, 'smegmet', 'k_smegmet'] ],
       [
-        [[[0, 1.8, 'j|e|', 0], [3, 1.8, 'j|e|', 3], [6, 1.8, 'j|e|', [5, 3, 0]]]],                                                            // yeh yeh yeh
-        [[[0, 1, 'l|a|', 0], [1, 1, 'k|a|', 3], [2, 1, 'j|e|', 3], [3, 1, '|e|s', 3], [4, 2, 't|a|', 5], [6, 1.8, 'l|o|', [3, 0]]]],             // la calle está lo-
-        [[[0, 2.4, 'k|a|', [5, 7]], [3, 1, 't|u|', 7], [4, 1.6, 's|i|', 7], [6, .9, 't|u|', 5], [7, .9, 's|i|', 3]]],                           // -ca · tusi tusi
-        [[[0, 1.6, 's m|E|g', 3], [2, 2.6, 'm|E|t', [7, 5, 3]]], [[5, .8, 'b|o|', 7], [6, .8, 'b|o|', 7], [7, .8, 'b|o|', 7]]],                  // smegmet · bo bo bo!
-        [[[0, 1, '|u|m', 3], [1, 1, 'p|o|', 3], [2, 1, 'k|i|', 7], [3, 2.4, 't|o|', [8, 7]], [6, 1, 't|u|', 7], [7, .9, 's|i|', 5]]],            // un poquito tusi
-        [[[0, 1, 'k|o|', 7], [1, 1.6, 'J|o|', 8], [3, 1, 'k|o|', 7], [4, 1.6, 'J|o|', 5], [6, 1, 'k|o|', 3], [7, .9, 'J|o|', 0]]],              // coño coño coño
-        [[[0, 1, 'm|i|', 0], [1, 1, 'r|a|', 0], [2, 1, 'p|a|', 3], [3, 2, 'p|i|', 7], [5, 1, 'k|e|', 7], [6, 1.8, 'l|o|', [8, 7]]]],              // mira papi qué lo-
-        [[[0, 4.6, 'k|o|', [12, 11, 12, 11, 12, 7]]], [[5.4, 1.6, '|e i|', 12]]] ],                                                            // -cooooo · ey!
+        [[[0, 1, '|u|m', 0], [1, 1, 'p|o|', 0], [2, 1, 'k|i|', 3], [3, 2.4, 't|o|', 3]], [[6, 1.4, '|e|', 7]], 0, 'poquito', 'k_eh'],           // un poquito · eh!
+        [[[0, 1, 't|u|', 7], [1, 1.8, 's|i|', 7], [3, 1, 't|u|', 7], [4, 1.8, 's|i|', 5], [6, 1, 't|u|', 3], [7, .9, 's|i|', 3]], null, 0, 'tusi'],
+        [[[0, 1, '|u|m', 0], [1, 1, 'p|o|', 0], [2, 1, 'k|i|', 3], [3, 2.6, 't|o|', [5, 3]], [6, 1, 'm|a|', 3], [7, .9, 'm|i|', 0]], null, 0, 'poquitoma'],   // un poquito mami
+        [[[0, 1, 'k|o|', 7], [1, 2.6, 'J|o|', [8, 7]], [4, 1, 'k|o|', 5], [5, 2.6, 'J|o|', [7, 5, 3]]], null, 0, 'cono2'],                    // coño coño
+        [[[0, 1, 'd|a|', 0], [1, 1, 'm|e|', 0], [2, 1, '|u|m', 3], [3, 1, 'p|o|', 3], [4, 1, 'k|i|', 7], [5, 2.6, 't|o|', [7, 8, 7]]], null, 0, 'dame'],   // dame un poquito
+        [[[0, 1, 't|u|', 7], [1, 1.8, 's|i|', 8], [3, 1, 't|u|', 7], [4, 1.8, 's|i|', 5], [6, 1, 't|u|', 3], [7, .9, 's|i|', 3]], [[2, .9, 'b|o|', 7], [5, .9, 'b|o|', 7]], 0, 'tusi', 'k_bobo'],
+        [[[0, .9, 't|o|', 0], [1, 1, 'd|a|', 0], [2, 1, 'l|a|', 3], [3, 1.6, 'n|o|', 8], [5, .9, 'c|e|', 7], [6, .9, 'p|a|', 5], [7, .9, 'p|i|', 3]], null, 0, 'nochepapi'],   // toda la noche papi
+        [[[0, 1, 'k|o|', 7], [1, 4, 'J|o|', [12, 11, 12, 11, 7, 7]]], [[6, 1, 'X|a|', 7]], 0, 'cono', 'k_prra'] ],                            // coñooooo · prrra!
       [
-        [[[0, 1, 't|u|', 0], [1, 1, 's|i|', 0], [2, 1, 't|u|', 0], [3, 1, 's|i|', 3], [4, 1, 't|u|', 3], [5, 1, 's|i|', 3], [6, 1, 't|u|', 7], [7, .9, 's|i|', 7]]],
-        [[[0, 1, 'k|o|', 7], [1, 3.6, 'J|o|', [8, 7, 5, 3]]], [[5.6, 1, 'X|a|', 7]]],
-        [[[0, 1, 'n|o|', 0], [1, 1, 't|e|', 0], [2, 1, 'b|a|', 3], [3, 2, 'j|a|s', 7], [5, 1, 'm|a|', 5], [6, 1.8, 'm|i|', [5, 3]]]],              // no te vayas mami
-        [[[0, 1, '|u|m', 0], [1, 1, 'p|o|', 0], [2, 1, 'k|i|', 3], [3, 3.6, 't|o|', [3, 5, 3, 0]]]],
-        [[[0, 1.6, 'd|u|', 7], [2, .9, 'r|o|', 7], [3, 1.6, 'd|u|', 7], [5, .9, 'r|o|', 5], [6, 1, 'd|u|', 3], [7, .9, 'r|o|', 3]], [[1.4, .7, 'b|o|', 7], [4.4, .7, 'b|o|', 7]]],
-        [[[0, 1, 't|u|', 7], [1, 1.6, 's|i|', 8], [3, 1, 't|u|', 7], [4, 1.6, 's|i|', 5], [6, 1, 't|u|', 3], [7, .9, 's|i|', 0]]],
-        [[[0, 1, 's|o|', 0], [1, 1, 'l|o|', 0], [2, 1, '|u|m', 3], [3, 1, 'p|o|', 3], [4, 1, 'k|i|', 7], [5, 2.6, 't|o|', [8, 7]]]],              // solo un poquito
-        [[[0, 1.6, 's m|E|g', 7], [2, 3.4, 'm|E|t', [12, 11, 12, 7, 3]]], [[6, 1.4, 'w|o|', 12]]] ],
+        [[[0, 1, 'd|i|', 7], [1, 1, 'm|e|', 7], [2, 1, 'l|o|', 8], [3, 2, 's m|E|g', 7], [5, 2.6, 'm|E|t', [12, 10, 7]]], null, 0, 'dimelo'],  // dímelo smegmet
+        [[[5, 1, 'X|a|', 8], [6, 1.8, 'p|a|', [7, 3]]], [[0, 2, '|e|', 7], [2, 2, '|o|', 7]], 0, 'rapa', 'k_ehoh'],                          // eh-oh · prrra-pa
+        [[[0, 1, 'k|e|', 8], [1, 1, 'k|a|', 8], [2, 1.7, 'l|o|r', 12], [4, 1, 'k|e|', 8], [5, 1, 'd|o|', 8], [6, 1.8, 'l|o|r', [12, 8]]], null, 0, 'calor'],   // qué calor, qué dolor
+        [[[4, 1, '|a i|', 12], [5, 1, '|a i|', 10], [6, 1.8, '|a i|', [8, 7, 3]]], [[0, 1, '|a i|', 8], [1, 1, '|a i|', 8], [2, 1.6, '|a i|', 8]], 0, 'ay3', 'k_ay3'],
+        [[[0, 1, 'm|i|', 5], [1, 1, '|a|', 5], [2, 2, 'b w|e|', 8], [4, 1, 'l|a|', 7], [5, 2, 'b|a i|', 8], [7, .9, 'l|a|', 5]], null, 0, 'abuela'],   // mi abuela baila
+        [[[0, 1, 'k|o|n', 5], [1, 1, 'l|a|', 5], [2, 1, 'p|a|', 7], [3, 3, 'p|a|', [12, 10]], [6, 1.8, 'j|a|', [8, 5]]], null, 0, 'papaya'],    // con la papaya
+        [[[0, 1, 's|i|n', 7], [1, 1, 'p|a|n', 7], [2, 1, 't|a|', 7], [3, 4, 'l|o|n', [11, 12, 11, 7]]], [[4, 3, '|o|', 7]], 0, 'pantalon', 'k_oh'],   // sin pantalón
+        [[[0, 2, 's m|E|g', 11], [2, 1, 'm|E|t', 11], [3, 1, 'm|i|', 12], [4, 1, '|a|', 14], [5, 2.7, 'm|o|r', [12, 11, 7]]], [[0, 2, 's m|E|g', 7], [2, 1, 'm|E|t', 7]], 0, 'amor', 'k_smegmet'] ],   // smegmet mi amor
     ],
     schranz: [   // de rave-MC roept, de meute brult terug
       [
@@ -201,7 +202,7 @@ const STEM = (() => {
   /* ---- de stemmen: base = boven de grondtoon van het genre, grid = wanneer hij mag inzetten (zestienden) ---- */
   const VOICE = {
     downtempo: { base: 12, grid: 8, size: 1.1, breath: .07, glide: .05, fall: .8, rev: .5, dly: .18, gain: .55 },
-    reggaeton: { base: 12, grid: 8, size: 1.04, breath: .035, glide: .003, tilt: .7, drive: .06, hiss: .2, rev: .2, dly: .26, gain: .85 },
+    reggaeton: { base: 12, grid: 8, size: 1.04, breath: .035, glide: .003, tilt: .7, drive: .06, hiss: .2, rev: .22, dly: .28, gain: .9 },
     schranz: { base: 19, grid: 4, size: 1.14, breath: .04, glide: .03, fall: 2.5, drive: .1, hiss: .33, rev: .18, dly: .1, gain: .95 },
     drill: { base: 12, grid: 8, size: 1.04, breath: .04, glide: .03, fall: .6, rev: .2, dly: .16, gain: 1 },
   };
@@ -210,18 +211,49 @@ const STEM = (() => {
   const CHORD = [0, 3, 7], WALK = [0, 3, 5, 7, 10];
   const cache = new Map(), name = a => [a[0], a[1], a[2], a[3].toFixed(5), ...a.slice(4)].join();
   /* geeft de lagen van één stukje: [{ data, pan, gain }], alles al in de toon van het akkoord (tonic = grondtoon nummer, root = grondtoon akkoord) */
+  /* de echte stem: een zinnetje uit zanger.js wordt in losse stembandtikken geknipt en opnieuw neergelegd. Dichter op elkaar = hoger, vaker herhaald = langer,
+     en de mond (en dus de man) blijft dezelfde. Omdat de toon trapjes maakt in plaats van glijdt, hoor je autotune. */
+  let pcm = null; const voices = {};
+  const zanger = () => { if (typeof ZANGER === 'undefined') return null; if (!pcm) { const b = atob(ZANGER.b), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); pcm = new Int16Array(u.buffer); } return ZANGER; };
+  function clip(n) { if (!voices[n]) { const [o, len, syl, dm] = ZANGER.d[n]; let m = 0; const x = Float32Array.from(pcm.subarray(o, o + len), v => v / 32768), ms = dm.map(d => m += d); voices[n] = { x, syl, m: ms, p: ms.map(c => { let q = 1e-7; for (let i = Math.max(0, c - 220); i < Math.min(len, c + 220); i++) q += x[i] * x[i]; return Math.sqrt(q / 440); }) }; } return voices[n]; }
+  function tune(n, syl, o) {
+    const { x, syl: src, m, p: pw } = clip(n), sr = o.sr, S = ZANGER.sr, out = new Float32Array(Math.ceil((PRE + 8 * o.sd + .12) * sr)), size = o.size || 1, seg = [];
+    const T = syl.map(s => PRE + s[0] * o.sd), cons = src.map(([a, b], i) => Math.min((b - a) / S, i && syl[i][0] - syl[i - 1][0] < 1.5 ? o.sd * .48 : .16));
+    syl.forEach((s, i) => {                                                      // per lettergreep: medeklinker vlak voor de tel, dan de klinker op maat gerekt
+      const [c, v, e] = src[i].map(q => q / S), nx = i + 1 < syl.length ? T[i + 1] - cons[i + 1] : 1e9, end = Math.min(T[i] + s[1] * o.sd, nx), L = end - T[i], l = e - v, hd = Math.min(.035, l * .25, L * .25), tl = Math.min(Math.max(.03, e - (src[i][3] ?? 0) / S + .015), l * .6, L * .38, .15), h = [].concat(s[3] ?? 0).map(q => o.tone(q, s[1] >= 2));
+      seg.push({ a: T[i] - cons[i], b: end, map: [[T[i] - cons[i], c], [T[i], v], [T[i] + hd, v + hd], [end - tl, e - tl], [end, e]], h, t: T[i], L, v: src[i][1], ve: src[i][3] ?? e * S, glue: nx - end < .03 });
+    });
+    const near = (s, a, b) => { let i = at(s); if (m[i] < a) while (i + 1 < m.length && m[i] < a) i++; else if (m[i] > b) while (i > 0 && m[i] > b) i--; return i; }, at = s => { let a = 0, b = m.length - 1; while (b - a > 1) { const c = (a + b) >> 1; if (m[c] < s) a = c; else b = c; } return s - m[a] < m[b] - s ? a : b; };
+    const grain = (t, c, w, g) => {                                              // één tikje, met een zachte rand
+      const N = Math.ceil(w * sr / S / size), o0 = Math.round(t * sr); for (let i = -N; i <= N; i++) { const k = o0 + i, p = c + i * S / sr * size, j = Math.floor(p); if (k < 0 || k >= out.length || j < 1 || j + 2 >= x.length) continue;
+        const f = p - j, y0 = x[j - 1], y1 = x[j], y2 = x[j + 1], y3 = x[j + 2], y = y1 + .5 * f * (y2 - y0 + f * (2 * y0 - 5 * y1 + 4 * y2 - y3 + f * (3 * (y1 - y2) + y3 - y0))); out[k] += y * g * (.5 + .5 * Math.cos(Math.PI * i / (N + 1))); }
+    };
+    let hz = 0, r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 1073741824 - 1;
+    for (const q of seg) {
+      let t = q.a, k = 0; const edge = u => Math.min(1, (u - q.a) / .006 + .2, q.glue ? 1 : Math.max(0, (q.b - u) / .03));
+      while (t < q.b) {
+        while (k < 3 && t >= q.map[k + 1][0]) k++; const [t0, s0] = q.map[k], [t1, s1] = q.map[k + 1], s = (s0 + (s1 - s0) * (t - t0) / Math.max(1e-4, t1 - t0)) * S, vow = s >= q.v && s < q.ve, i = m.length ? (vow ? near(s, q.v, q.ve) : at(s)) : 0, P = m.length > 1 ? Math.min(i ? m[i] - m[i - 1] : 1e9, i + 1 < m.length ? m[i + 1] - m[i] : 1e9) : 1e9;
+        if (Math.abs(m[i] - s) < P * 1.1 || vow && m[i] >= q.v && m[i] <= q.ve) {         // in een klinker altijd op toon, ook waar de echte stem kraakte
+          const u = Math.max(0, t - q.t) / q.L, n = q.h[Math.min(q.h.length - 1, u * q.h.length | 0)], want = 440 * Math.pow(2, (n - 69) / 12) * (1 + (q.L > .3 ? .011 * Math.min(1, Math.max(0, t - q.t - .18) * 6) * Math.sin(t * 36) : 0));
+          hz = hz ? hz + (want - hz) * .62 : want; const per = 1 / hz; grain(t, m[i], P, Math.sqrt(Math.min(2, per * S / P)) * edge(t) * Math.pow(Math.min(vow ? 7 : 2, .2 / pw[i]), vow ? .9 : .5) * (1 - .35 * u * u)); t += per;
+        } else { grain(t, s + (s1 - s0 > (t1 - t0) * .8 ? 0 : rnd() * 60), 110, edge(t) * .75); t += 110 / S / size; }                        // sissen en ploffen: gewoon verder leggen
+      }
+    }
+    const d = 1 + (o.drive || 0) * 5; let pk = 1e-6; for (const v of out) pk = Math.max(pk, Math.abs(v)); for (let i = 0; i < out.length; i++) out[i] = Math.tanh(out[i] / pk * d) / Math.tanh(d) * .85;
+    return { data: out };
+  }
   function chunk(g, line, part, sd, sr, tonic, root, pitch = 0, rough = 0) {
     const key = name([g, line, part, sd, sr, tonic, root, pitch, rough]); if (cache.has(key)) return cache.get(key);
-    const S = VOICE[g], [L, K] = LINES[g][line][part], base = tonic + S.base + pitch, o = { sr, sd, ...S, drive: (S.drive || 0) + rough * .8 }, out = { pre: PRE, onsets: [...L, ...(K || [])].map(s => s[0] * sd), layers: [] };
+    const real = g === 'reggaeton' && zanger(), S = VOICE[g], [L, K] = LINES[g][line][part], base = tonic + S.base + pitch, o = { sr, sd, ...S, drive: (S.drive || 0) + rough * .8 }, out = { pre: PRE, onsets: [...L, ...(K || [])].map(s => s[0] * sd), layers: [] };
     const lead = (h, strong) => fit(base + h, root, strong ? CHORD : WALK);
     const up = (n, k) => { while (k--) do n++; while (!CHORD.includes(((n - root) % 12 + 12) % 12)); return n; };   // de volgende akkoordtoon erboven
-    const add = (syl, opt, pan, gain, late = 0) => { out.layers.push({ data: render(syl, { ...o, ...opt }).data, pan, gain, late }); };
+    const add = (syl, opt, pan, gain, late = 0) => { out.layers.push({ data: (real ? tune(LINES[g][line][part][syl === K ? 4 : 3], syl, { ...o, size: 1, ...opt }) : render(syl, { ...o, ...opt })).data, pan, gain, late }); };
     if (L.length) add(L, { tone: lead }, 0, 1);
     if (g === 'downtempo') {
       if (K) [[-.8, 0, 1.02], [.8, 1, 1.15], [-.35, 2, 1.2], [.35, 0, .9]].forEach(([pan, k, size], i) => add(K, { size, breath: .12, hiss: .12, tone: h => up(fit(base + 12 + h - 7, root, CHORD), k) }, pan, .42, i * .02));
     } else if (g === 'reggaeton') {
-      if (L.length) { add(L, { tone: (h, st) => lead(h, st) + .09 }, -.45, .3, .011); add(L, { size: 1.04, hiss: .06, tone: (h, st) => up(lead(h, st), 2) }, .5, .17); }   // dubbel ingezongen, en een dun laagje erboven
-      if (K) [[.65, 0, .94], [-.65, 1, 1.02]].forEach(([pan, k, size], i) => add(K, { size, hiss: .2, breath: .08, drive: .3, fall: 1.5, tone: h => up(fit(base + 5 + h, root, CHORD), k) }, pan, .5, i * .012));   // zijn maten
+      add(L, { size: .985, tone: (h, st) => lead(h, st) + .1 }, -.5, .3, .013); add(L, { size: 1.05, tone: (h, st) => up(lead(h, st), 1) }, .55, .2, .007);   // dubbel ingezongen, en een akkoordtoon erboven
+      if (K) [[.65, 0, .94], [-.65, 1, 1.06]].forEach(([pan, k, size], i) => add(K, { size, drive: .25, tone: h => up(fit(base + 5 + h - 7, root, CHORD), k) }, pan, .5, i * .012));   // zijn maten
     } else if (g === 'schranz') {
       if (K) [[-.85, 0, .92], [.85, 7, 1.2], [-.4, 3, 1.1], [.4, 12, 1.28], [0, 0, 1]].forEach(([pan, k, size], i) => add(K, { size, breath: .1, drive: .4 + rough * .8, hiss: .22, fall: 3 + i * .4, tone: h => root + 12 + pitch + k + h + [.15, -.2, .25, -.1, 0][i] }, pan, .4, [0, .014, .022, .009, .004][i]));   // de meute, net niet gelijk
     } else {
@@ -232,8 +264,8 @@ const STEM = (() => {
   }
   // in een eigen draad alvast uitrekenen wat straks nodig is; lukt dat niet, dan gebeurt het ter plekke
   const busy = new Set(); let wk = null;
-  if (typeof document !== 'undefined') try { wk = new Worker('stem.js?v=6'); wk.onmessage = e => { busy.delete(e.data.k); if (!cache.has(e.data.k)) cache.set(e.data.k, e.data.r); if (cache.size > 14) cache.delete(cache.keys().next().value); }; wk.onerror = () => { wk = null; }; } catch (e) { wk = null; }
-  else onmessage = e => { const r = chunk(...e.data); postMessage({ k: name(e.data), r }); };
+  if (typeof document !== 'undefined') try { const z = document.createElement('script'); z.src = 'zanger.js?v=2'; z.async = true; z.onload = () => { for (const k of [...cache.keys()]) if (k.startsWith('reggaeton')) cache.delete(k); }; document.head.append(z); wk = new Worker('stem.js?v=9'); wk.onmessage = e => { busy.delete(e.data.k); if (!cache.has(e.data.k)) cache.set(e.data.k, e.data.r); if (cache.size > 14) cache.delete(cache.keys().next().value); }; wk.onerror = () => { wk = null; }; } catch (e) { wk = null; }
+  else onmessage = e => { if (e.data[0] === 'reggaeton' && typeof ZANGER === 'undefined') try { importScripts('zanger.js?v=2'); } catch (_) {} const r = chunk(...e.data); postMessage({ k: name(e.data), r }); };
   const warm = (...a) => { const k = name(a); if (wk && !cache.has(k) && !busy.has(k)) { busy.add(k); wk.postMessage(a); } };
-  return { render, chunk, warm, fit, LINES, VOICE, CHORD };
+  return { render, tune, zanger, chunk, warm, fit, LINES, VOICE, CHORD };
 })();

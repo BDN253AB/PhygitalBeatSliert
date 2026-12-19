@@ -67,7 +67,8 @@ Kies een maantje en de ring wordt een tekenvlak.
 Tik op de lippen in een bel en hij begint, op de maat en in de toon van het akkoord. Na elke regel houdt hij twee maten zijn mond. De teksten zijn verzonnen en lekker overdreven.
 
 - **Downtempo:** een zweverige ademcoach met een koor ("voel je lever").
-- **Reggaeton:** een zware, lome mannenstem in het Spaans, stevig in de autotune ("un poquito, tusi tusi tusi, coño coño"), met geroep van zijn maten.
+- **Reggaeton:** een echte mannenstem in het Spaans, strak in de autotune, met geroep van zijn maten ("mami, tu queso", "como un burro", "tusi tusi tusi", "coño coño").
+  Dit is de enige stem die niet is uitgerekend: de zinnetjes in `zanger.js` zijn ingesproken door vrije AI-stemmen ([Piper](https://huggingface.co/rhasspy/piper-voices): `es_ES-davefx`, CC0, en `es_MX-ald`, Unlicense). De machine zet ze zelf op toon en op de maat.
 - **Schranz:** een rave-MC en een brullende meute (pils, SOS, insane, one two three, cocaine).
 - **Drill:** een mompelende MC (zibberdezibbiet, alla smegmet) met uitroepen uit de hoek.
 
@@ -75,7 +76,7 @@ Met de ring knip je zijn zang in stukjes: een puntje uit is daar stil. Tik in he
 
 ## De beesten-versie
 
-[beesten.html](https://bdn253ab.github.io/PhygitalBeatSliert/live/beesten.html) is dezelfde machine, maar met wezens in plaats van mensen in de mond. Elk genre heeft er twee; nog een tik op de mond geeft de ander.
+[beesten.html](https://bdn253ab.github.io/PhygitalBeatSliert/live/beesten.html) is dezelfde machine, maar in de mond wisselen de teksten af met beestgeluiden. Elke tik op de mond geeft de volgende: tekst, beest, tekst, beest. Elk genre heeft twee beesten.
 
 | Genre | Eerste | Tweede |
 | --- | --- | --- |
@@ -84,7 +85,7 @@ Met de ring knip je zijn zang in stukjes: een puntje uit is daar stil. Tik in he
 | Schranz | monster | wolf en hyena |
 | Drill | heliumkoor | boerende borrelpot |
 
-Ook hier is alles uitgerekend, er zit geen opname in. Elk wezen maakt op zijn eigen manier geluid, en wat een toonhoogte heeft valt in het akkoord.
+De beesten zijn helemaal uitgerekend, er zit geen opname in. Elk wezen maakt op zijn eigen manier geluid, en wat een toonhoogte heeft valt in het akkoord.
 
 ## De dreun
 
@@ -138,7 +139,9 @@ Open daarna http://localhost:8765/live/
 | Bestand | Inhoud |
 | --- | --- |
 | `live.js` | de machine: geluid per vorm, ritme, beeld en bediening |
-| `stem.js` | de spraakmaker en alle teksten; geen opnames, alles wordt uitgerekend |
+| `stem.js` | de spraakmaker, alle teksten en de autotune |
+| `zanger.js` | de ingesproken zinnetjes voor de reggaeton-zanger |
+| `beesten.html`, `stem-beesten.js` | de versie met beestgeluiden |
 | `lens.js` | onscherpte, ruis, zoom en vervorming (WebGL) |
 | `opname.js` | neemt de eindmix op |
 | `mp3-werker.js` | maakt tijdens het spelen al de mp3 (192 kbps, stereo) |
