@@ -7,6 +7,7 @@
    ===================================================================== */
 (() => {
 'use strict';
+if (matchMedia('(pointer: coarse)').matches) window.BUFFER = .04;      // telefoon: iets meer geluid vooruit klaarzetten, dan kraakt het niet als het druk wordt
 const K = BOUWER.kit, { INST, DIRS, DIR_ORDER, TYPES, SWEET, STYLE, C, W3, K3, vis, rgba, mixc, clamp, lerp } = K;
 const TAU = Math.PI * 2, $ = id => document.getElementById(id);
 
@@ -47,14 +48,6 @@ freshTunes();
 let sel = shapes.find(s => s.g === 'downtempo' && s.type === 'perc'), key = 'downtempo', pending = null, run = null, state = 'stil';   // stil · speelt · sluit · klaar
 const pads = { bouw: 0, hak: 0, gat: 0, mond: 0 };                  // ingedrukt?
 let strip = [];                                                     // het spoor van de jam: per maat één kraal
-const seeds = [];
-{
-  const own = (() => { try { const a = JSON.parse(localStorage.getItem('bp-zaden') || '[]'); return Array.isArray(a) ? a.slice(-1) : []; } catch (e) { return []; } })();
-  for (const z of [...own, ...(window.BP_ZADEN || []).filter(x => !x.data.familyOf)].slice(0, 3)) {
-    const kind = (z.data.source && z.data.source.kind) || 'analysis', st = K.seedFromPattern(z.data.pattern, z.data.bpm, kind).steps;
-    seeds.push({ id: z.id, steps: new Set(st.filter(n => n < 16)), L: K.seedLook(z.id) });
-  }
-}
 const byId = (g, type) => shapes.find(s => s.g === g && s.type === type);
 const hitChar = s => s.type === 'perc' ? DIRS[s.g].perc : s.type === 'akkoord' ? 's' : s.type === 'melodie' ? '0' : 'x';
 
@@ -101,7 +94,8 @@ function findKey() {                 // de bas bepaalt de toonsoort en het hele 
 }
 function takeover(g, t) {
   front = g;
-  for (const s of shapes) { s.on = s.g === g; apply(s, t); }
+  const nieuw = g !== key || !shapes.some(s => s.g === g && s.on);      // klein beginnen: een paar klanken, plus wat je er zelf al bij had gezet
+  for (const s of shapes) { s.on = s.g === g && (s.on || (nieuw && INTRO[g].includes(s.type))); apply(s, t); }
   T.bpm = DIRS[g].bpm; delays(); findKey();
 }
 function setRaw(r) { T.raw = clamp(r, 0, 1); if (K.ac) K.applyRaw(); }
@@ -374,13 +368,16 @@ $('bewaar').onclick = async () => {
 
 /* ================= 5. indeling ================= */
 const cv = $('cv'), scene = document.createElement('canvas'), map = document.createElement('canvas'), mg = map.getContext('2d');
-const lens = window.LENS ? LENS(cv, scene, map) : null, g = (lens ? scene : cv).getContext('2d');      // zonder WebGL: gewoon direct tekenen
-let W = 1, H = 1, dpr = 1, sharp = 1; const adapt = { f: [], was: 0, off: false }, S = { t: 0, r: 0, b: 0, l: 0 }, G = {}, view = { z: 1, x: 0, y: 0 };
+const lens = window.LENS ? LENS(cv, scene, map) : null, vel = (lens ? scene : cv).getContext('2d'); let g = vel;      // zonder WebGL: gewoon direct tekenen
+let W = 1, H = 1, dpr = 1; const tikscherm = matchMedia('(pointer: coarse)').matches,
+  // standen: scherpte, zoveel tekenbeurten per lensbeeld, hoogste aantal beelden per seconde, en hoeveel monsters de lens neemt
+  STAND = [{ s: 2, om: 1, fps: 75, n: 18, g: 10 }, { s: 1.35, om: 2, fps: 60, n: 8, g: 4 }, { s: 1.1, om: 1, fps: 30, n: 6, g: 3 }, { s: .8, om: 1, fps: 30, n: 4, g: 1 }], maatje = { f: [], beurt: 0, toen: 0, bu: 0 }; let stand = tikscherm ? 1 : 0;
+const S = { t: 0, r: 0, b: 0, l: 0 }, G = {}, view = { z: 1, x: 0, y: 0 };
 const SPOT = { stem: [.02, -.62], kick: [-.54, -.03], knal: [0, .62], bas: [.08, 0], akkoord: [.64, 0], klap: [-.46, -.5], tik: [.47, -.5], perc: [-.44, .47], melodie: [.44, .46] };
 for (const s of shapes) { const r = K.rngFrom('plek' + s.id); s.spot = [SPOT[s.type][0] + (r() - .5) * .14, SPOT[s.type][1] + (r() - .5) * .2]; s.n = r() * 9; s.hl = 0; }
 function resize() {
   W = innerWidth; H = innerHeight; const c = getComputedStyle($('safe')); S.t = parseFloat(c.paddingTop) || 0; S.r = parseFloat(c.paddingRight) || 0; S.b = parseFloat(c.paddingBottom) || 0; S.l = parseFloat(c.paddingLeft) || 0;
-  dpr = Math.min(devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1.5 : 2, Math.sqrt(1.9e6 / (W * H))) * sharp; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); scene.width = cv.width; scene.height = cv.height;
+  dpr = Math.min(Math.max(1, devicePixelRatio || 1), STAND[stand].s, Math.sqrt(1.9e6 / (W * H))); if (lens) lens.stand(STAND[stand].n, STAND[stand].g); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); scene.width = cv.width; scene.height = cv.height;
   map.width = 192; map.height = Math.max(32, Math.round(192 * H / W));
   const tall = W < H * .95, top = S.t + 10, bot = H - S.b - 10, old = G.cells || {}; G.tall = tall; G.cells = {};
   const dr = clamp(Math.min(W, H) * .055, 21, 30), cell = (k, x, y, rx, ry) => { G.cells[k] = { hx: x, hy: y, x, y, rx, ry, k: old[k] ? old[k].k : .9 }; };
@@ -392,14 +389,13 @@ function resize() {
     G.slots = { big: [W * .5, y0 + mr * 2 + 16 + (rowH * 2 - mr * 2 - 10) * .5, W * .43, (rowH * 2 - mr * 2 - 14) * .5], mini: [.2, .5, .8].map((u, i) => [W * u, my + [2, -3, 3][i], W * .115, mr]) }; DIR_ORDER.forEach(k => cell(k, ...slotOf(k)));
     const pR = Math.min(W * .225, usable * .13), cy = y0 + rowH * 2 + pR + 22; G.ring = { x: pR + 26, y: cy, r: pR };
     const sx = G.ring.x + pR + 46, sw = (W - 24 - sx) / 3; G.slid = [0, 1, 2, 3].map(i => ({ x: sx + sw * i, y0: cy - pR * .9 + [6, -5, 3, -2][i], y1: cy + pR * .72 + [0, 7, -4, 5][i] }));
-    const yb = bot - Math.min(40, W * .1), sy = (cy + pR + yb - 44) / 2 + 6; G.again = { x: W * .1, y: sy, r: 18 }; G.dreun = { x: W * .82, y: sy - 3, r: Math.min(34, W * .085) }; G.seeds = seeds.map((_, i) => ({ x: W * (.27 + i * .15), y: sy + [5, -5, 3][i], r: 15 }));
+    const yb = bot - Math.min(40, W * .1), sy = (cy + pR + yb - 44) / 2 + 6; G.again = { x: W * .14, y: sy + 3, r: 19 }; G.dreun = { x: W * .5, y: sy - 3, r: Math.min(42, W * .1) };
     const pr = Math.min(28, W * .066), xs = [.09, .245, .755, .91]; G.pads = ['bouw', 'hak', 'gat', 'mond'].map((k, i) => ({ k, x: W * xs[i], y: yb - 4 + [4, -5, -3, 5][i], r: pr })); G.begin = { x: W * .405, y: yb - 1, r: Math.min(34, W * .079) }; G.stop = { x: W * .597, y: yb - 8, r: Math.min(35, W * .083) };
   } else {
     const rowH = usable * .53; DIR_ORDER.forEach((k, i) => cell(k, W * (i + .5) / 4 + [0, 4, -6, 0][i], y0 + rowH * .5 + [-.04, .035, -.03, .04][i] * rowH, Math.min(W * .106, rowH * .6), rowH * .41));
     const py = y0 + rowH + usable * .245, pR = Math.min(usable * .19, W * .12); G.ring = { x: W * .43, y: py, r: pR };
     const sx = G.ring.x + pR + 56, gap = Math.min(56, W * .045); G.slid = [0, 1, 2, 3].map(i => ({ x: sx + gap * i, y0: py - pR * .9 + [10, -6, 4, -9][i], y1: py + pR * .85 + [-4, 8, -7, 5][i] }));
     const pr = Math.min(34, usable * .07), px = W * .12; G.pads = ['bouw', 'hak', 'gat', 'mond'].map((k, i) => ({ k, x: px + (i % 2 ? 1 : -1) * pr * 1.4 + [0, 6, 9, -3][i], y: py + (i > 1 ? 1 : -1) * pr * 1.32 + [4, -6, 2, 9][i], r: pr }));
-    const zx = (px + pr * 2.6 + G.ring.x - pR) / 2; G.seeds = seeds.map((_, i) => ({ x: zx + [5, -7, 4][i], y: py + (i - (seeds.length - 1) / 2) * Math.min(58, usable * .13), r: Math.min(19, usable * .044) }));
     G.dreun = { x: W * .838, y: py + usable * .145, r: Math.min(48, usable * .078) }; G.begin = { x: W * .785, y: py - usable * .045 + 6, r: Math.min(46, usable * .1, W * .045) }; G.stop = { x: W * .89, y: py - usable * .045 - 6, r: Math.min(52, usable * .112, W * .05) }; G.again = { x: G.stop.x + G.stop.r * 1.35, y: G.stop.y + G.stop.r * 1.12, r: Math.max(17, G.stop.r * .38) };
   }
   place(0, 1);
@@ -445,7 +441,6 @@ function influence(h) {
   if (h.k === 'tempo' || h.k === 'raw') return { id: h.k, a: G[h.k], to: all, set: lit };
   if (h.k === 'pad') { const a = G.pads.find(p => p.k === h.p); if (h.p === 'mond') return { id: h.p, a, to: [top[key]], set: lit }; const q = h.p === 'gat' ? lit.filter(s => DRUMS[s.type]) : lit; return { id: h.p, a, to: q, set: h.p === 'gat' ? lit.filter(s => !DRUMS[s.type]) : q }; }
   if (h.k === 'dreun') return { id: 'dreun', a: G.dreun, to: [top[key]], set: lit };
-  if (h.k === 'zaad') return { id: 'zaad', a: G.seeds[seeds.indexOf(h.seed)] || R, to: [R], set: [sel] };
   return null;
 }
 function head() {                    // waar in de maat zijn we (0..16)
@@ -454,11 +449,10 @@ function head() {                    // waar in de maat zijn we (0..16)
 const buildU = t => run && run.build ? clamp((t - run.build.t) / (960 / T.bpm), 0, 1) : 0;
 function frame() {
   requestAnimationFrame(frame); tick();
-  const pt = performance.now() / 1000, raw = pt - (last || pt), dt = Math.min(.05, raw); last = pt; NOW = pt;
-  if (raw > 0 && raw < .25 && !adapt.off) {    // te traag? minder scherp tekenen; helpt dat niet, dan ligt het aan het scherm en gaat alles weer op scherp
-    adapt.f.push(raw); if (adapt.f.length >= 90) { const m = adapt.f.sort((x, y) => x - y)[45]; adapt.f = [];
-      if (adapt.was && m > adapt.was * .88) { adapt.off = true; sharp = 1; resize(); } else if (m > .0225 && sharp > .55) { adapt.was = m; sharp *= .75; resize(); } else adapt.was = 0; }
-  }
+  const pt = performance.now() / 1000, q0 = STAND[stand], gat = pt - maatje.toen; if (gat < 1 / q0.fps - .004) return; maatje.toen = pt;      // een 120Hz-scherm hoeft niet alles dubbel te doen
+  if (gat < .25) { maatje.f.push(gat); if (maatje.f.length >= 60) { const m = maatje.f.sort((x, y) => x - y)[36]; maatje.f = []; if (stand < 3 && m > 1.35 / Math.min(60, q0.fps)) { stand++; resize(); } } }   // hapert het, dan een stand lichter
+  if (lens && q0.om > 1 && ++maatje.beurt % q0.om) { lensBeeld(pt, maatje.bu, true); return; }      // tussenbeeld: alleen schudden, golven en korrel; het tekenwerk blijft staan
+  const raw = pt - (last || pt), dt = Math.min(.05, raw); last = pt; NOW = pt;
   const t = now(), k60 = dt * 60, ez = v => 1 - Math.pow(1 - v, k60);
   for (const s of shapes) { const lv = vis.layer(s);
     while (lv.pq.length && lv.pq[0][0] <= t) { const v = lv.pq.shift()[1]; if (s.on) { lv.pulse = Math.max(lv.pulse, v); lv.hitAt = pt; lv.hits = (lv.hits || 0) + 1; if (KICKS[s.type]) { shake = Math.max(shake, .35 + s.size * .65); vis.sec(genres[s.g].cell).bump = 1; } } }
@@ -483,16 +477,30 @@ function frame() {
   view.z += (cz - view.z) * ez(.4); view.x += (lerp(W / 2, lead.x, .25) - view.x) * ez(.05); view.y += (lerp(H / 2, lead.y, .4) - view.y) * ez(.05);
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalAlpha = 1; K.setRim(mixc(L.glow, W3, .35)); oog.x += (oog.w - oog.x) * ez(.06); K.background(g, W, H, pt, (oog.x + Math.sin(pt * .2) * .4) * W * 1.4, G.tall); director(pt, t);
   g.setTransform(dpr * view.z, 0, 0, dpr * view.z, view.x * (1 - view.z) * dpr, view.y * (1 - view.z) * dpr);
-  drawCords(); for (const k of DIR_ORDER) drawGenre(k, hd, pt, t);
+  drawCords(); for (const k of DIR_ORDER) if (mini(k)) drawMini(k, hd, pt, t); else drawGenre(k, hd, pt, t);
   const sc = mixc(STYLE[sel.g].col[sel.type], W3, .15); if (!mini(sel.g)) tether(G.ring, sel, sc, .3, 2, false);                        // gekozen vorm hangt altijd zichtbaar aan de ring
-  for (const [id, q] of links) if (q.v > .02) tether(q.a, q.b, /^(s\d|toon|stap|speel|teken|wissel|zaad)/.test(id) ? sc : id.startsWith('raw') ? C.hot : id.startsWith('tempo') ? C.lemon : mixc(L.glow, W3, .3), q.v, q.n, true);
-  vliegen(pt); drawCrowd(pt); drawStrip(t, pt); drawSliders(sc); drawRing(hd, pt); drawSeeds(pt); drawDials(pt); drawDreun(pt); drawPads(pt, t);
+  for (const [id, q] of links) if (q.v > .02) tether(q.a, q.b, /^(s\d|toon|stap|speel|teken|wissel)/.test(id) ? sc : id.startsWith('raw') ? C.hot : id.startsWith('tempo') ? C.lemon : mixc(L.glow, W3, .3), q.v, q.n, true);
+  vliegen(pt); drawCrowd(pt); drawStrip(t, pt); drawSliders(sc); drawRing(hd, pt); drawDials(pt); drawDreun(pt); drawPads(pt, t);
   if (dim > .01) { g.fillStyle = `rgba(5,1,12,${dim * .8})`; g.fillRect(-50, -50, W + 100, H + 100); if (state === 'klaar') drawStrip(t, pt, true); }
   drawStop(pt, t);
-  for (const d of ptr.values()) if (d.k === 'carry') { const to = d.to && (d.to.k === 'shape' ? d.to.s : d.to.k === 'ring' ? G.ring : d.to.k === 'cell' && d.s ? byId(d.to.g, d.s.type) : null); if (to && to !== d.s) tether(d, to, d.s ? STYLE[d.s.g].col[d.s.type] : C.mint, 1, 1, true); d.s ? drawShape(d.s, d.x, d.y, 30) : seedAt(d.seed, d.x, d.y, 24, pt); }
+  for (const d of ptr.values()) if (d.k === 'carry') { const to = d.to && (d.to.k === 'shape' ? d.to.s : d.to.k === 'ring' ? G.ring : d.to.k === 'cell' && d.s ? byId(d.to.g, d.s.type) : null); if (to && to !== d.s) tether(d, to, d.s ? STYLE[d.s.g].col[d.s.type] : C.mint, 1, 1, true); drawShape(d.s, d.x, d.y, 30); }
   if (fl > .01) { g.globalCompositeOperation = 'lighter'; g.fillStyle = rgba(mixc(L.glow, W3, .4), fl * .42); g.fillRect(-50, -50, W + 100, H + 100); g.globalCompositeOperation = 'source-over'; }
   drawCoach(pt);
-  if (lens) { paintMap(bu); const sh = (shake * (1.8 + T.raw * 4) + thump * 4.5 + bu * bu * 4) * (zacht ? .2 : 1) * clamp(W / 900, .6, 1), q = fx.k && pt < fx.tot; lens({ shk: [Math.sin(pt * 71) * sh, Math.cos(pt * 59 + 1) * sh], rol: Math.sin(pt * 47) * sh * .0011, gloed: .42 + shake * .2 + fl * .4, fk: q ? fx.k : 0, fa: q ? clamp((fx.tot - pt) / fx.duur * 1.6, 0, 1) * (zacht ? .07 : .2) : 0, fp: [fx.x, fx.y], k1: L.glow.map(v => v / 255), k2: L.neb[1].map(v => v / 255),  res: [W, H], mid: [view.x, view.y], t: pt % 600, grain: .07 + T.raw * T.raw * .3 + bu * .4 + shake * .06 * T.raw + gatV * .12, disp: 2 + T.raw * 1.6 + shake * T.raw * 2.2, chop: chopV, chroma: shake * T.raw * 2.4 + bu * 1.5 + fl * 4 + chopV * 2.2, zoom: bu * .07 + fl * .16 + shake * .012, far: clamp(Math.min(W, H) / 36, 11, 24) }); }
+  maatje.bu = bu; if (lens) { paintMap(bu); lensBeeld(pt, bu, false); }
+}
+function lensBeeld(pt, bu, zelfde) {
+  const L = STYLE[key], sh = (shake * (1.8 + T.raw * 4) + thump * 4.5 + bu * bu * 4) * (zacht ? .2 : 1) * clamp(W / 900, .6, 1), q = fx.k && pt < fx.tot; lens({ shk: [Math.sin(pt * 71) * sh, Math.cos(pt * 59 + 1) * sh], rol: Math.sin(pt * 47) * sh * .0011, gloed: .42 + shake * .2 + fl * .4, fk: q ? fx.k : 0, fa: q ? clamp((fx.tot - pt) / fx.duur * 1.6, 0, 1) * (zacht ? .07 : .2) : 0, fp: [fx.x, fx.y], k1: L.glow.map(v => v / 255), k2: L.neb[1].map(v => v / 255),  res: [W, H], mid: [view.x, view.y], t: pt % 600, grain: .07 + T.raw * T.raw * .3 + bu * .4 + shake * .06 * T.raw + gatV * .12, disp: 2 + T.raw * 1.6 + shake * T.raw * 2.2, chop: chopV, chroma: shake * T.raw * 2.4 + bu * 1.5 + fl * 4 + chopV * 2.2, zoom: bu * .07 + fl * .16 + shake * .012, far: clamp(Math.min(W, H) / 36, 11, 24) }, zelfde);
+}
+// een kleine bel is een plaatje dat af en toe ververst wordt; op dit formaat zie je het verschil niet
+const plaatjes = {};
+function drawMini(k, hd, pt, t) {
+  const c = G.cells[k], bezig = pending === k || drops().has(k), om = bezig ? 1 : shapes.some(s => s.g === k && s.on) ? 2 : 6, q = plaatjes[k] || (plaatjes[k] = { v: document.createElement('canvas'), n: DIR_ORDER.indexOf(k) * 2, rx: 0 });
+  if (++q.n >= om || Math.abs(c.rx / q.rx - 1) > .1 || q.d !== dpr) {
+    q.n = 0; q.d = dpr; q.rx = c.rx; q.mx = c.rx * 1.5; q.my = c.ry * 1.6; const w = Math.ceil(q.mx * 2 * dpr), h = Math.ceil(q.my * 2 * dpr), x = q.v.getContext('2d');
+    if (q.v.width !== w || q.v.height !== h) { q.v.width = w; q.v.height = h; } x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w, h); x.setTransform(dpr, 0, 0, dpr, (q.mx - c.x) * dpr, (q.my - c.y) * dpr);
+    g = x; try { drawGenre(k, hd, pt, t); } finally { g = vel; }
+  }
+  const u = c.rx / q.rx; g.globalAlpha = 1; g.drawImage(q.v, c.x - q.mx * u, c.y - q.my * u, q.mx * 2 * u, q.my * 2 * u);
 }
 /* ---- onverwacht: op de tel, maar je weet niet wanneer en niet wat. Alleen in het donker eromheen, zodat je blijft zien wat je doet; nooit sneller dan ongeveer twee keer per seconde ---- */
 function flits(v = 1) { if (NOW - fx.laatst < .6) return; fx.laatst = NOW; fx.k = (fx.k + (Math.random() * 3 | 0)) % 4 + 1; fx.duur = (.35 + Math.random() * .5) * (v > .8 ? 1.3 : 1); fx.tot = NOW + fx.duur; fx.x = (Math.random() - .5) * .7; fx.y = (Math.random() - .5) * .6; }
@@ -515,7 +523,7 @@ function paintMap(bu) {
   for (const s of [...shapes].sort((a, b) => a.hl - b.hl || a.on - b.on)) if (!mini(s.g)) spot(s.x, s.y, shapeR(s) * 1.9, sblur(s), snoise(s), s.edge * vis.layer(s).pulse * .5);
   const R = G.ring; spot(R.x, R.y, R.r * 1.5, 0, 0, 0); spot(R.x, R.y, R.r * .62, sel.filt < .5 ? (.5 - sel.filt) * 1.7 : 0, snoise(sel), sel.edge * .25);
   G.slid.forEach(b => spot(b.x, (b.y0 + b.y1) / 2, (b.y1 - b.y0) * .72, 0, 0, 0)); spot(G.slid[2].x, headY(2), 24, Math.max(0, .5 - sel.filt) * 1.5, Math.max(0, sel.filt - .5), 0);
-  for (const b of [...G.pads, G.dreun, G.begin, G.stop, G.tempo, G.raw, ...G.seeds, G.again]) spot(b.x, b.y, b.r * 1.9, 0, 0, 0);
+  for (const b of [...G.pads, G.dreun, G.begin, G.stop, G.tempo, G.raw, G.again]) spot(b.x, b.y, b.r * 1.9, 0, 0, 0);
   spot(G.raw.x, G.raw.y, G.raw.r * 1.5, 0, T.raw * .7, T.raw * .4);
   if (coach && coach.show && coach.p) spot(coach.p.x, coach.p.y, 84, 0, 0, 0);
   if (dim > .3) { mg.fillStyle = `rgb(${dim * 120 | 0},0,0)`; mg.fillRect(0, 0, map.width, map.height); mg.fillStyle = '#000'; mg.fillRect(0, map.height * .27, map.width, map.height * .26); }
@@ -675,8 +683,6 @@ function drawSliders(col) {
     faceOf(i, v, stalk(i, y), y, 11, mixc(col, W3, .45), 1);
   });
 }
-function seedAt(z, x, y, r, pt) { const lv = vis.layer({ id: 'zaad' + z.id }); lv.tt = pt; g.save(); g.translate(x, y); g.rotate(Math.sin(pt * .7 + x) * .15); K.drawSeed(g, r, pt, 0, z.L, lv); g.restore(); }
-function drawSeeds(pt) { G.seeds.forEach((b, i) => { blob(b.x, b.y, b.r * 1.45, i * 2 + 1); g.fillStyle = 'rgba(8,2,20,.35)'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,.3)'; g.stroke(); seedAt(seeds[i], b.x, b.y + Math.sin(pt + i) * 2, b.r, pt); }); }
 function dial(b, v, col, s) { fillBlob(b.x, b.y, b.r * 1.18, s, 'rgba(8,2,20,.55)'); warc(b.x, b.y, b.r, Math.PI * .75, Math.PI * 2.25, 4, 'rgba(255,255,255,.2)', s); const a = Math.PI * (.75 + 1.5 * v); warc(b.x, b.y, b.r, Math.PI * .75, a, 4.5, rgba(col), s); bead(...onArc(b, b.r, a, s), 7.5, W3, s + 2); }
 function drawDials(pt) {
   const a = G.tempo, b = G.raw, i = BPMS.indexOf(T.bpm); dial(a, i / (BPMS.length - 1), C.lemon, 1); dial(b, T.raw, C.hot, 4);
@@ -804,7 +810,6 @@ function hit(x, y) {
   if (sel.type === 'melodie' && d < R.r * 1.27) return d < R.r * .36 ? { k: 'wissel' } : { k: 'teken', s: sel };
   if (d < R.r * .48) return { k: 'speel' }; if (d < R.r * .84) return { k: 'toon', b: R }; if (d < R.r * 1.22) return { k: 'stap', i: Math.round(((Math.atan2(y - R.y, x - R.x) + Math.PI / 2) / TAU * 16 + 16)) % 16 };
   for (let i = 0; i < 4; i++) { const b = G.slid[i]; if (Math.abs(x - b.x) < 21 && y > b.y0 - 20 && y < b.y1 + 42) return { k: 'schuif', i }; }
-  for (let i = 0; i < G.seeds.length; i++) if (near(G.seeds[i], x, y, G.seeds[i].r * 1.6)) return { k: 'zaad', seed: seeds[i] };
   let best = null, bd = 1e9; for (const s of shapes) { if (mini(s.g)) continue; const q = Math.hypot(x - s.x, y - s.y); if (q < Math.max(21, shapeR(s) * 1.35) && q < bd) { bd = q; best = s; } } if (best) return { k: 'shape', s: best };
   for (const k of DIR_ORDER) { const c = G.cells[k]; if (Math.pow((x - c.x) / (c.rx * c.k * 1.06), 2) + Math.pow((y - c.y) / (c.ry * c.k * 1.06), 2) < 1) return { k: 'cell', g: k }; }
   return { k: 'leeg' };
@@ -868,7 +873,7 @@ cv.addEventListener('pointerdown', e => {
 function slide(d, y) { const b = G.slid[d.i]; let v = clamp((b.y1 - y) / (b.y1 - b.y0), 0, 1); if (d.i === 2 && Math.abs(v - .5) < .05) v = .5; setP(sel, SL[d.i], v); }
 cv.addEventListener('pointermove', e => {
   const d = ptr.get(e.pointerId), [x, y] = unview(e.clientX, e.clientY);
-  if (!d) { const h = state === 'klaar' ? { k: 'leeg' } : hit(x, y); hover = e.pointerType === 'touch' ? null : h; oog.w = clamp(e.clientX / W * 2 - 1, -1, 1); cv.style.cursor = h.k === 'leeg' ? 'default' : h.k === 'teken' ? 'crosshair' : ['toon', 'tempo', 'raw', 'shape', 'zaad'].includes(h.k) ? 'grab' : 'pointer'; return; }
+  if (!d) { const h = state === 'klaar' ? { k: 'leeg' } : hit(x, y); hover = e.pointerType === 'touch' ? null : h; oog.w = clamp(e.clientX / W * 2 - 1, -1, 1); cv.style.cursor = h.k === 'leeg' ? 'default' : h.k === 'teken' ? 'crosshair' : ['toon', 'tempo', 'raw', 'shape'].includes(h.k) ? 'grab' : 'pointer'; return; }
   const dx = x - d.sx, dy = y - d.sy, dist = Math.hypot(dx, dy); if (dist > 6) d.moved = true;
   if (d.k === 'teken') pen(d, x, y);
   else if (d.k === 'stap') { const h = hit(x, y); if (h.k === 'stap' && h.i !== d.li) { d.li = h.i; toggleStep(sel, h.i, d.on); } }
@@ -881,7 +886,7 @@ cv.addEventListener('pointermove', e => {
   else if (d.k === 'shape' && d.moved) {
     if (dist > Math.max(64, shapeR(d.s) * 2.6)) { d.k = 'carry'; d.home = d.s.g; setP(d.s, 'size', d.size); setP(d.s, 'edge', d.edge); }       // losgescheurd
     else { setP(d.s, 'size', d.size - dy / 95); setP(d.s, 'edge', d.edge + dx / 110); const lv = vis.layer(d.s); lv.stx = dx; lv.sty = dy; }
-  } else if (d.k === 'zaad' && d.moved) d.k = 'carry';
+  }
   else if (d.k === 'cell' && d.moved) { genres[d.g].vol = clamp(d.vol - dy / 160, 0, 1); shapes.forEach(s => s.g === d.g && apply(s)); }
   d.x = x; d.y = y;
   if (d.k === 'carry') { const h = hit(x, y); d.to = h.k === 'cell' ? h : h.k === 'shape' ? h : ['speel', 'toon', 'stap', 'teken', 'wissel'].includes(h.k) ? { k: 'ring' } : null; }
@@ -897,13 +902,10 @@ function up(e) {
   else if (d.k === 'opnieuw' && !d.moved) restart();
   else if (d.k === 'terug') { state = 'klaar'; strip = take.strip || strip; $('klaar').hidden = false; }
   else if (d.k === 'shape' && !d.moved) { if (!d.s.on) { setOn(d.s, true); do1('aan'); if (d.s.type === 'stem' && !run) sayNow(d.s.g, d.s); } else if (d.was) { setOn(d.s, false); if (d.s.type === 'stem' && !run && K.ac) hush(now()); } }
-  else if (d.k === 'zaad' && !d.moved) {                                            // tik op een vondst: zijn ritme op de gekozen vorm, nog een tik = weer terug
-    const z = d.seed, b = z.back; if (b && b.s === sel && b.now === sel.pat.join()) { sel.pat = b.pat; z.back = null; } else { const pat = [...sel.pat]; rhythm(sel, i => z.steps.has(i)); z.back = { s: sel, pat, now: sel.pat.join() }; if (!sel.on) setOn(sel, true); }
-  }
   else if (d.k === 'cell' && !d.moved) { if (d.gekeken) return; front = d.g; if (run) pending = pending === d.g ? null : d.g; else takeover(d.g); sel = byId(d.g, sel.type); }
   else if (d.k === 'carry') {
-    const src = d.s ? i => note(d.s.pat[i]) : i => d.seed.steps.has(i), to = d.to;
-    if (to && to.k === 'ring') { if (!d.s) rhythm(sel, src); }
+    const src = i => note(d.s.pat[i]), to = d.to;
+    if (to && to.k === 'ring') {}
     else if (to && to.k === 'shape' && to.s !== d.s) { rhythm(to.s, src); if (!to.s.on) setOn(to.s, true); sel = to.s; }
     else if (to && to.k === 'cell' && d.s && to.g !== d.s.g) { const o = byId(to.g, d.s.type); rhythm(o, src); setOn(o, true); sel = o; }   // dezelfde rol in het andere genre krijgt het ritme
     else if (!to && d.s) setOn(d.s, false);
@@ -936,5 +938,5 @@ addEventListener('blur', () => { for (const k in pads) pads[k] = 0; if (K.ac) ap
 $('hulp').onclick = () => { $('hulp').hidden = true; };
 addEventListener('resize', resize);
 fresh = snap(); resize(); setInterval(tick, 25); requestAnimationFrame(frame);
-window.LIVE = { fx, flits, vlieg, get front() { return front; }, get state() { return state; }, get take() { return take; }, get run() { return run; }, get key() { return key; }, get sel() { return sel; }, get rec() { return rec; }, T, shapes, G, pads, genres, level: BOUWER.level, begin, finish, restart, view, foc, links, get coach() { return coach; }, get vox() { return vox; }, mouthT, now, dreunTap, get dreunOn() { return dreunOn; } };   // om te testen
+window.LIVE = { get stand() { return stand; }, set stand(v) { stand = v; resize(); }, fx, flits, vlieg, get front() { return front; }, get state() { return state; }, get take() { return take; }, get run() { return run; }, get key() { return key; }, get sel() { return sel; }, get rec() { return rec; }, T, shapes, G, pads, genres, level: BOUWER.level, begin, finish, restart, view, foc, links, get coach() { return coach; }, get vox() { return vox; }, mouthT, now, dreunTap, get dreunOn() { return dreunOn; } };   // om te testen
 })();

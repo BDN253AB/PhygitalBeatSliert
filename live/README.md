@@ -22,7 +22,7 @@ De allereerste keer wijst een klein druppeltje een paar keer heel kort de weg. D
 
 Elke bel is een genre: downtempo, reggaeton, schranz en drill. Ze lopen gelijk op één klok. Wat oplicht, klinkt; wat wazig is, zwijgt.
 
-- **Tik op een lege plek in een bel:** dat genre neemt het op de volgende maat over, met zijn eigen tempo.
+- **Tik op een lege plek in een bel:** dat genre neemt het op de volgende maat over, met zijn eigen tempo. Het begint klein, met een paar klanken; de rest tik je zelf aan.
 - **Op de telefoon** zie je één genre groot; de andere drie zijn kleine bellen erboven. Tik erop om te wisselen. Houd er een vast om hem alleen te bekijken: dan kun je er losse vormen uit bijmengen terwijl de rest doorspeelt.
 - **Sleep een bel omhoog of omlaag:** het hele genre harder of zachter.
 
@@ -52,7 +52,6 @@ De ring hoort bij de vorm die je hebt gekozen; een draad laat zien welke dat is.
 - **Wit knopje:** de toonhoogte.
 - **Midden:** live meespelen. Wat je tikt, komt meteen in het ritme.
 - **Vier schuiven:** volume, karakter, filter en ruimte.
-- **Drie losse vondsten** links van de ring: kant-en-klare ritmes. Tik erop en de gekozen vorm krijgt dat ritme, nog een tik zet het terug. Slepen op een andere vorm kan ook.
 
 ### Zelf een melodie tekenen
 
@@ -118,7 +117,7 @@ Uitleg in de app: tik vijf keer snel op een lege plek.
 
 ## Draaien
 
-Er is geen build-stap. De pagina gebruikt `bouwer.js` en `zaden.js` uit de map erboven, dus bewaar de mappen bij elkaar. Start een lokale server in de hoofdmap:
+Er is geen build-stap. De pagina gebruikt `bouwer.js` uit de map erboven, dus bewaar de mappen bij elkaar. Start een lokale server in de hoofdmap:
 
 ```
 python -m http.server 8765

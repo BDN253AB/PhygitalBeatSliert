@@ -184,7 +184,7 @@ function curve(d) {
 function audio() {
   if (ac) { if (ac.state === 'suspended') ac.resume(); return ac; }
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
-  ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: window.BUFFER || 'interactive' });
   // eindmix: lijm-compressor → begrenzer → zachte verzadiging
   const glue = ac.createDynamicsCompressor();
   glue.threshold.value = -18; glue.ratio.value = 3; glue.attack.value = .012; glue.release.value = .22;
