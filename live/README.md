@@ -12,9 +12,11 @@ Dit is de live-versie van [PhygitalBeatSliert](../README.md), de bouwer waarin j
 
 ## Snel beginnen
 
-1. Druk op het **groene driehoekje**. De jam begint met een klap.
+1. Druk op het **groene driehoekje**. De jam begint klein, met een paar intro-klanken, en de opname loopt meteen mee. De rest zet je zelf aan, zo bouw je op.
 2. Tik op een **bel** om van genre te wisselen, of op losse **vormen** om genres te mengen.
 3. Druk op de **finishvlag** als het klaar is. Daarna kun je luisteren, de **mp3** bewaren of opnieuw beginnen.
+
+De allereerste keer wijst een gloeidruppel de weg: wat je aan kunt zetten (alles met kriebelende haartjes) en hoe je het bijstelt. Doe je het na, dan gaat hij door naar het volgende.
 
 ## De vier bellen
 
@@ -33,12 +35,13 @@ Elke bel is een genre: downtempo, reggaeton, schranz en drill. Ze lopen gelijk o
 | Koraal | percussie |
 | Ei | akkoorden |
 | Maantje | melodie |
+| Lippen | stem |
 
 - **Tik op een vorm:** aan. Nog een keer tikken op een gekozen vorm: uit.
 - **Sleep een stukje of scroll:** omhoog is harder, opzij is scherper.
 - **Sleep hem ver weg:** op een andere vorm geeft hij zijn ritme door, in het niets gaat hij uit.
 
-Er kunnen drie kicks tegelijk spelen en één bas. De bas bepaalt de toonsoort.
+Er kunnen drie kicks tegelijk spelen één bas en één stem. De bas bepaalt de toonsoort.
 
 ## De grote ring
 
@@ -48,7 +51,7 @@ De ring hoort bij de vorm die je hebt gekozen; een draad laat zien welke dat is.
 - **Wit knopje:** de toonhoogte.
 - **Midden:** live meespelen. Wat je tikt, komt meteen in het ritme.
 - **Vier schuiven:** volume, karakter, filter en ruimte.
-- **Drie losse vondsten:** kant-en-klare ritmes. Sleep ze op een vorm.
+- **Drie losse vondsten** links van de ring: kant-en-klare ritmes. Tik erop en de gekozen vorm krijgt dat ritme, nog een tik zet het terug. Slepen op een andere vorm kan ook.
 
 ### Zelf een melodie tekenen
 
@@ -59,6 +62,17 @@ Kies een maantje en de ring wordt een tekenvlak.
 - Tik op een noot om hem weg te halen.
 - Tik in het midden voor een ander deuntje. Er zijn er zes per genre, en je laatste eigen tekening blijft ertussen staan.
 
+### De stemmen
+
+Tik op de lippen in een bel en hij begint, op de maat en in de toon van het akkoord. Na elke regel houdt hij twee maten zijn mond. De teksten zijn verzonnen en lekker overdreven.
+
+- **Downtempo:** een zweverige ademcoach met een koor ("voel je lever").
+- **Reggaeton:** een autotune-zanger die met zichzelf meezingt, met een koortje.
+- **Schranz:** een rave-MC en een brullende meute (pils, SOS, insane, one two three, cocaine).
+- **Drill:** een mompelende MC (zibberdezibbiet, alla smegmet) met uitroepen uit de hoek.
+
+Met de ring knip je zijn zang in stukjes: een puntje uit is daar stil. Tik in het midden voor de volgende regel. Toonhoogte en karakter veranderen vanaf het volgende stukje.
+
 ## Knoppen om vast te houden
 
 | Knop | Toets | Wat hij doet |
@@ -66,7 +80,7 @@ Kies een maantje en de ring wordt een tekenvlak.
 | Kegel | Q | bouwt op zolang je vasthoudt, loslaten is de klap |
 | Rups | W | hakt de beat in steeds kleinere stukjes |
 | Gat | E | slokt de drums op |
-| Mond | R | zingt of roept 'smegmet', per genre anders (een tik is genoeg) |
+| Mond | R | de stem van het leidende genre doet één regel; vasthouden is blijven zingen |
 
 Linksboven zit het tempo, rechtsboven hoe rauw het klinkt.
 
@@ -80,7 +94,7 @@ Andere toetsen: **spatie** is begin en eind, **1 t/m 4** kiest een genre.
 
 ## Begin, eind en opnieuw
 
-- **Driehoekje tijdens het spelen:** een verse opname met de mix die je nu hebt.
+- **Driehoekje tijdens het spelen:** een verse opname die weer klein begint, met een paar intro-klanken van het genre waar je in zit. Je bijstellingen blijven staan.
 - **Krulpijltje:** een schone machine. Ook je eigen melodie gaat dan weg.
 - **Rode stip:** je laatste opname. Breek je een jam af na meer dan 8 seconden, dan wordt die hier ook bewaard. Een nieuwe opname vervangt de vorige, en na verversen of sluiten van de pagina is hij weg.
 
@@ -99,6 +113,7 @@ Open daarna http://localhost:8765/live/
 | Bestand | Inhoud |
 | --- | --- |
 | `live.js` | de machine: geluid per vorm, ritme, beeld en bediening |
+| `stem.js` | de spraakmaker en alle teksten; geen opnames, alles wordt uitgerekend |
 | `lens.js` | onscherpte, ruis, zoom en vervorming (WebGL) |
 | `opname.js` | neemt de eindmix op |
 | `mp3-werker.js` | maakt tijdens het spelen al de mp3 (192 kbps, stereo) |
