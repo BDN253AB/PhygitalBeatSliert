@@ -168,7 +168,7 @@ function step(abs, t, sd) {
 let vox = null; const nextLine = {}, mouthT = [];
 const drop = (v, t) => { if (!v) return; v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, .02); setTimeout(() => v.g.disconnect(), (t - now() + .5) * 1000); };
 function hush(t) { drop(vox, t); vox = null; for (const s of shapes) if (s.v) { drop(s.v, t); s.v = null; } }
-const upNext = g => nextLine[g] ?? (nextLine[g] = Math.random() * STEM.LINES[g].length | 0);
+const upNext = g => nextLine[g] ?? (nextLine[g] = STEM.first ?? Math.random() * STEM.LINES[g].length | 0);
 const tint = s => s ? [s.pitch, Math.max(0, Math.round((s.edge - .35) * 5) / 5)] : [0, 0];            // toon en karakter van de vorm
 function args(g, line, part, sd, bar, s) { const D = DIRS[key]; return [g, line, part, sd, K.ac.sampleRate, D.root, D.root + D.prog[bar % D.prog.length], ...tint(s)]; }
 function warmUp(g, line, part, sd, bar, s) { if (part < STEM.LINES[g][line].length) STEM.warm(...args(g, line, part, sd, bar, s)); }
@@ -514,7 +514,9 @@ function drawKnal(s, x, y, r, a) {   // de tweede kick: een lomp tandwiel met vi
   for (let i = 12; i >= 0; i--) { const u = i / 12 * TAU, z = q * .34 * wob(u, s.n + 3); i === 12 ? g.moveTo(Math.cos(u) * z, Math.sin(u) * z) : g.lineTo(Math.cos(u) * z, Math.sin(u) * z); } g.closePath();
   const l = g.createLinearGradient(-q, -q, q, q); l.addColorStop(0, rgba(mixc(c, W3, .6))); l.addColorStop(.5, rgba(c)); l.addColorStop(1, rgba(mixc(c, K3, .6))); g.fillStyle = l; g.fill('evenodd'); g.lineJoin = 'round'; g.lineWidth = 1.5; g.strokeStyle = rgba(mixc(c, K3, .5)); g.stroke(); g.restore();
 }
+const whoSings = (g, s) => { const v = s && s.v || (vox && vox.genre === g ? vox : null); return v ? v.line : nextLine[g] ?? STEM.first ?? 0; };       // in de beestenversie heeft elk wezen een eigen bek
 function drawShape(s, x, y, r) {
+  if (s.type === 'stem' && STEM.face) { const lv = vis.layer(s), k = byId(s.g, 'stem'); STEM.face(g, s.g, x + lv.stx * .3, y + lv.sty * .3, r * 1.3, NOW + s.n, lv.pulse, s.on ? 1 - Math.max(0, s.filt - .5) * 1.3 : coachOn('aan') && s.g === key ? .6 : .34, whoSings(s.g, k) % 2); return; }
   if (s.type === 'knal') { const thin = Math.max(0, s.filt - .5) * 1.3; if (s.on && s.room > .04) for (let j = 3; j; j--) drawKnal(s, x + Math.cos(s.n + j * .5) * r * j * .75 * s.room, y + Math.sin(s.n + j * .5) * r * j * .75 * s.room, r, .42 * s.room / j + .04); drawKnal(s, x, y, r, s.on ? 1 - thin : .34); return; }
   if (s.type === 'kick') r *= [1, 1.12, 1.3][s.size < .38 ? 0 : s.size < .7 ? 1 : 2];      // net als in de sliert: harder = meer tandwielen
   const o = { r, span: r * 1.5, n: s.type === 'kick' ? undefined : 1, loops: 1.5, still: !s.on }, thin = Math.max(0, s.filt - .5) * 1.3;
@@ -636,7 +638,7 @@ function drawPads(pt, t) {
   G.pads.forEach((b, n) => {
     const on = pads[b.k] > 0, x = b.x, y = b.y, r = b.r * (on ? 1.16 : 1), L = STYLE[key]; if (on) glow(x, y, r * 2.2, L.glow, .6);
     blob(x, y, r * 1.1, n * 2.2); g.fillStyle = on ? rgba(L.glow, .45) : 'rgba(8,2,20,.6)'; g.fill(); g.lineWidth = on ? 3 : 2; g.strokeStyle = on ? '#fff' : rgba(mixc(L.glow, W3, .4), .5); g.stroke();
-    if (padShape[b.k]) { const s = padShape[b.k], lv = vis.layer(s); lv.spawn = 1; lv.tt = pt * (on ? 2 : .4); lv.pulse = b.k === 'mond' && mouthT.some(m => now() >= m && now() < m + .09) ? 1 : lv.pulse * .86; lv.charge = buildU(t) || (lv.charge || 0) * .8; K.drawElem(g, s, x, y + (b.k === 'bouw' ? r * .12 : 0), { r: r * (b.k === 'bouw' ? .5 + buildU(t) * .35 : .62) }); }
+    if (padShape[b.k]) { const s = padShape[b.k], lv = vis.layer(s); lv.spawn = 1; lv.tt = pt * (on ? 2 : .4); lv.pulse = b.k === 'mond' && mouthT.some(m => now() >= m && now() < m + .09) ? 1 : lv.pulse * .86; lv.charge = buildU(t) || (lv.charge || 0) * .8; if (b.k === 'mond' && STEM.face) STEM.face(g, key, x, y + r * .05, r * .56, NOW, lv.pulse, 1, whoSings(key, byId(key, 'stem')) % 2); else K.drawElem(g, s, x, y + (b.k === 'bouw' ? r * .12 : 0), { r: r * (b.k === 'bouw' ? .5 + buildU(t) * .35 : .62) }); }
     else if (b.k === 'hak') {       // een rups die in steeds kleinere stukjes wordt gehakt
       const u = on ? (pt * T.bpm / 15) % 4 : (pt * 1.2) % 6; let px = x - r * .8;
       for (let j = 0; j < 5; j++) {

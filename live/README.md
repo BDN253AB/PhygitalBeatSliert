@@ -73,6 +73,19 @@ Tik op de lippen in een bel en hij begint, op de maat en in de toon van het akko
 
 Met de ring knip je zijn zang in stukjes: een puntje uit is daar stil. Tik in het midden voor de volgende regel. Toonhoogte en karakter veranderen vanaf het volgende stukje.
 
+## De beesten-versie
+
+[beesten.html](https://bdn253ab.github.io/PhygitalBeatSliert/live/beesten.html) is dezelfde machine, maar met wezens in plaats van mensen in de mond. Elk genre heeft er twee; nog een tik op de mond geeft de ander.
+
+| Genre | Eerste | Tweede |
+| --- | --- | --- |
+| Downtempo | kikkervijver | walvis |
+| Reggaeton | papegaai die fluit en krast | praatbas, een snaar met lippen |
+| Schranz | monster | wolf en hyena |
+| Drill | heliumkoor | boerende borrelpot |
+
+Ook hier is alles uitgerekend, er zit geen opname in. Elk wezen maakt op zijn eigen manier geluid, en wat een toonhoogte heeft valt in het akkoord.
+
 ## De dreun
 
 De grote gelaagde knop onder begin en eind (toets **T**). Eén tik en hij staat aan, nog een tik en hij gaat uit; allebei op de eerstvolgende maat.
