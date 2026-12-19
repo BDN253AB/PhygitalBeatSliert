@@ -214,7 +214,11 @@ const STEM = (() => {
   /* de echte stem: een zinnetje uit zanger.js wordt in losse stembandtikken geknipt en opnieuw neergelegd. Dichter op elkaar = hoger, vaker herhaald = langer,
      en de mond (en dus de man) blijft dezelfde. Omdat de toon trapjes maakt in plaats van glijdt, hoor je autotune. */
   let pcm = null; const voices = {};
-  const zanger = () => { if (typeof ZANGER === 'undefined') return null; if (!pcm) { const b = atob(ZANGER.b), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); pcm = new Int16Array(u.buffer); } return ZANGER; };
+  function unpack(b, n) {            // de opnames staan in 4 bits per monster (IMA-ADPCM), zodat een telefoon weinig hoeft te laden
+    const st = [7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767], IX = [-1, -1, -1, -1, 2, 4, 6, 8], out = new Int16Array(n); let p = 0, i = 0;
+    for (let k = 0; k < n; k++) { const v = b.charCodeAt(k >> 1), c = k & 1 ? v >> 4 : v & 15, s = st[i], d = (s >> 3) + (c & 4 ? s : 0) + (c & 2 ? s >> 1 : 0) + (c & 1 ? s >> 2 : 0); p = Math.max(-32768, Math.min(32767, c & 8 ? p - d : p + d)); i = Math.max(0, Math.min(88, i + IX[c & 7])); out[k] = p; } return out;
+  }
+  const zanger = () => { if (typeof ZANGER === 'undefined') return null; if (!pcm) { pcm = unpack(atob(ZANGER.b), ZANGER.n); } return ZANGER; };
   function clip(n) { if (!voices[n]) { const [o, len, syl, dm] = ZANGER.d[n]; let m = 0; const x = Float32Array.from(pcm.subarray(o, o + len), v => v / 32768), ms = dm.map(d => m += d); voices[n] = { x, syl, m: ms, p: ms.map(c => { let q = 1e-7; for (let i = Math.max(0, c - 220); i < Math.min(len, c + 220); i++) q += x[i] * x[i]; return Math.sqrt(q / 440); }) }; } return voices[n]; }
   function tune(n, syl, o) {
     const { x, syl: src, m, p: pw } = clip(n), sr = o.sr, S = ZANGER.sr, out = new Float32Array(Math.ceil((PRE + 8 * o.sd + .12) * sr)), size = o.size || 1, seg = [];
@@ -264,8 +268,8 @@ const STEM = (() => {
   }
   // in een eigen draad alvast uitrekenen wat straks nodig is; lukt dat niet, dan gebeurt het ter plekke
   const busy = new Set(); let wk = null;
-  if (typeof document !== 'undefined') try { const z = document.createElement('script'); z.src = 'zanger.js?v=3'; z.async = true; z.onload = () => { for (const k of [...cache.keys()]) if (k.startsWith('reggaeton')) cache.delete(k); }; document.head.append(z); wk = new Worker('stem.js?v=11'); wk.onmessage = e => { busy.delete(e.data.k); if (!cache.has(e.data.k)) cache.set(e.data.k, e.data.r); if (cache.size > 14) cache.delete(cache.keys().next().value); }; wk.onerror = () => { wk = null; }; } catch (e) { wk = null; }
-  else onmessage = e => { if (e.data[0] === 'reggaeton' && typeof ZANGER === 'undefined') try { importScripts('zanger.js?v=3'); } catch (_) {} const r = chunk(...e.data); postMessage({ k: name(e.data), r }); };
+  if (typeof document !== 'undefined') try { const z = document.createElement('script'); z.src = 'zanger.js?v=4'; z.async = true; z.onload = () => { for (const k of [...cache.keys()]) if (k.startsWith('reggaeton')) cache.delete(k); }; document.head.append(z); wk = new Worker('stem.js?v=12'); wk.onmessage = e => { busy.delete(e.data.k); if (!cache.has(e.data.k)) cache.set(e.data.k, e.data.r); if (cache.size > 14) cache.delete(cache.keys().next().value); }; wk.onerror = () => { wk = null; }; } catch (e) { wk = null; }
+  else onmessage = e => { if (e.data[0] === 'reggaeton' && typeof ZANGER === 'undefined') try { importScripts('zanger.js?v=4'); } catch (_) {} const r = chunk(...e.data); postMessage({ k: name(e.data), r }); };
   const warm = (...a) => { const k = name(a); if (wk && !cache.has(k) && !busy.has(k)) { busy.add(k); wk.postMessage(a); } };
   return { render, tune, zanger, chunk, warm, fit, LINES, VOICE, CHORD };
 })();
