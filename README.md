@@ -34,6 +34,8 @@ Gewoon `index.html` openen in een browser, of via GitHub Pages. Geen build-stap,
 
 ## Live (map `live/`)
 
+![PhygitalBeatSliert Live](live/thumb.jpg)
+
 Een aparte machine naast de bouwer, met dezelfde vormen en klanken: https://bdn253ab.github.io/PhygitalBeatSliert/live/
 
 Vier genres lopen door tot je op stop en finish drukt; daarna kun je de jam als mp3 bewaren. Vijf keer tikken op een lege plek toont de uitleg.
