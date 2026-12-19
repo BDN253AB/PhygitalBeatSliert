@@ -514,7 +514,41 @@ function drawKnal(s, x, y, r, a) {   // de tweede kick: een lomp tandwiel met vi
   for (let i = 12; i >= 0; i--) { const u = i / 12 * TAU, z = q * .34 * wob(u, s.n + 3); i === 12 ? g.moveTo(Math.cos(u) * z, Math.sin(u) * z) : g.lineTo(Math.cos(u) * z, Math.sin(u) * z); } g.closePath();
   const l = g.createLinearGradient(-q, -q, q, q); l.addColorStop(0, rgba(mixc(c, W3, .6))); l.addColorStop(.5, rgba(c)); l.addColorStop(1, rgba(mixc(c, K3, .6))); g.fillStyle = l; g.fill('evenodd'); g.lineJoin = 'round'; g.lineWidth = 1.5; g.strokeStyle = rgba(mixc(c, K3, .5)); g.stroke(); g.restore();
 }
+/* ---- de monden: per genre een andere, met dikke glimmende lippen die nergens recht of gelijk zijn ----
+   downtempo smelt, reggaeton heeft goud en een zwiepende tong, schranz schreeuwt scheef met een mond in zijn mond, drill is een stapel die door elkaar praat. p = hoe hard hij nu klinkt */
+function lips(w, up, lo, open, col, warp, inside) {
+  const H = u => Math.pow(Math.max(0, 1 - u * u), .55), N = 30, line = f => { for (let i = 0; i <= N; i++) { const u = -1 + 2 * i / N, q = warp(u * w, f(u)); g.lineTo(q[0], q[1]); } }, back = f => { for (let i = N; i >= 0; i--) { const u = -1 + 2 * i / N, q = warp(u * w, f(u)); g.lineTo(q[0], q[1]); } };
+  const top = u => -open * H(u) - up * Math.pow(H(u), .7) * (1 - .34 * Math.exp(-Math.pow((u - .04) / .15, 2)) + .12 * Math.exp(-Math.pow((Math.abs(u) - .3) / .16, 2))), bot = u => open * H(u) + lo * Math.pow(H(u), .8) * (1 + .1 * Math.sin(u * 5 + 1)), it = u => -open * H(u) + up * .06 * Math.sin(u * 7), ib = u => open * H(u) + lo * .05 * Math.sin(u * 6 + 2);
+  g.beginPath(); line(top); back(bot); g.closePath(); const c = g.createLinearGradient(0, -open - up, 0, open + lo); c.addColorStop(0, rgba(mixc(col, W3, .18))); c.addColorStop(.42, rgba(mixc(col, K3, .38))); c.addColorStop(.6, rgba(mixc(col, K3, .2))); c.addColorStop(.82, rgba(mixc(col, W3, .3))); c.addColorStop(1, rgba(mixc(col, K3, .35))); g.fillStyle = c; g.fill();
+  g.lineCap = 'round'; g.strokeStyle = rgba(mixc(col, K3, .5), .45); g.lineWidth = w * .018; for (let i = 1; i < 12; i++) { const u = -1 + i / 6, v = u * 1.04; if (Math.abs(u) > .88) continue; for (const [a, b] of [[it, top], [ib, bot]]) { g.beginPath(); const q0 = warp(u * w, a(u)), q1 = warp(v * w, a(u) + (b(u) - a(u)) * (.45 + .25 * Math.sin(i * 2.7))); g.moveTo(...q0); g.lineTo(...q1); g.stroke(); } }      // groefjes
+  g.save(); g.beginPath(); line(it); back(ib); g.closePath(); g.fillStyle = '#16000f'; g.fill(); g.clip(); inside && inside(H); g.restore();
+  g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = lo * .15; for (const [a, b] of [[-.42, -.1], [.02, .12]]) { g.beginPath(); for (let i = 0; i <= 6; i++) { const u = a + (b - a) * i / 6; g.lineTo(...warp(u * w, ib(u) + (bot(u) - ib(u)) * .42)); } g.stroke(); } g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = up * .1; g.beginPath(); for (let i = 0; i <= 6; i++) { const u = -.5 + .28 * i / 6; g.lineTo(...warp(u * w, it(u) + (top(u) - it(u)) * .66)); } g.stroke();      // natte glans
+}
+function tand(x, y, w, h, col, skew = 0) { g.beginPath(); g.moveTo(x - w * .5, y); g.bezierCurveTo(x - w * .56, y + h * .6, x - w * .3 + skew, y + h * 1.04, x + skew, y + h); g.bezierCurveTo(x + w * .38 + skew, y + h * .98, x + w * .55, y + h * .5, x + w * .5, y); g.closePath(); g.fillStyle = col; g.fill(); }
+function tong(pts, w, col) { for (const [m, c] of [[1, mixc(col, K3, .12)], [.8, mixc(col, W3, .08)], [.09, mixc(col, K3, .3)]]) { g.beginPath(); g.moveTo(...pts[0]); g.bezierCurveTo(...pts[1], ...pts[2], ...pts[3]); g.strokeStyle = rgba(c); g.lineWidth = w * m; g.stroke(); } }
+function gekkeMond(genre, x, y, r, t, p, a) {
+  g.save(); g.globalAlpha *= a; g.translate(x, y); g.lineCap = g.lineJoin = 'round'; const col = STYLE[genre].col.stem, sw = Math.sin(t * 1.3), o = .1 + p * .55;
+  if (genre === 'downtempo') {            // smeltend: de onderlip hangt en druipt
+    const warp = (a0, b0) => [a0 + Math.sin(b0 / r * 2 + t) * r * .07, b0 + (a0 / r) * (a0 / r) * r * .16 + (b0 > 0 ? Math.sin(a0 / r * 3 + t * .8) * r * .08 : 0) - r * .16], c = mixc(C.uv, C.hot, .45);
+    for (const [q, l] of [[-.5, .75], [-.12, 1.05], [.34, .6]]) { const L = r * l * (.75 + .25 * Math.sin(t * .9 + q * 9)) + p * r * .2, X = q * r, Y = r * (.26 + o * .5); g.strokeStyle = rgba(mixc(c, W3, .12)); g.lineWidth = r * .15; g.beginPath(); g.moveTo(X, Y); g.quadraticCurveTo(X + r * .05, Y + L * .5, X + sw * r * .04, Y + L * .72); g.stroke(); fillBlob(X + sw * r * .04, Y + L * .78, r * .12, q * 7, rgba(mixc(c, W3, .25))); }
+    lips(r * 1.12, r * .34, r * .46, r * o * .8, c, warp, () => { fillBlob(sw * r * .1, r * (.22 + o * .5), r * .5, 3, rgba(C.pink)); });
+  } else if (genre === 'reggaeton') {     // gouden tanden en een tong die op de maat uithaalt
+    const warp = (a0, b0) => [a0 * (1 + b0 / r * .1), b0 - a0 * .16 + Math.sin(a0 / r * 2.4 + 1) * r * .07], q = r * (.45 + p * .75);
+    lips(r * 1.2, r * .4, r * .5, r * (.16 + p * .46), col, warp, () => { for (let i = 0; i < 6; i++) { const X = r * (-.66 + i * .26), h = r * (.2 + .06 * Math.sin(i * 2.3)); tand(X, -r * (.14 + p * .42) - X * .16, r * .25, h + p * r * .1, i % 3 === 1 ? '#fff6dc' : rgba(mixc(C.lemon, C.orange, .35 + .2 * Math.sin(t * 3 + i))), Math.sin(i * 4) * r * .03); } fillBlob(r * .04, r * (.24 + p * .4), r * .42, 2, rgba(mixc(mixc(C.hot, C.pink, .4), K3, .12))); });
+    tong([[r * .06, r * (.2 + p * .34)], [r * .12, r * .5 + q * .2], [r * (.5 + sw * .1), r * .5 + q * .5], [r * (.5 + Math.sin(t * 6) * .28 * (.3 + p)), r * .4 + q * .75]], r * .42, mixc(C.hot, C.pink, .4));
+  } else if (genre === 'schranz') {       // scheve schreeuw, met nog een mond erin
+    const j = p * r * .05, warp = (a0, b0) => [a0 + b0 * .3 + Math.sin(b0 / r * 6 + t * 24) * j, b0 * (1 + a0 / r * .28) + Math.sin(a0 / r * 5 + t * 19) * j], O = r * (.2 + p * .66);
+    lips(r * 1.05, r * .26, r * .32, O, mixc(C.lime, C.mint, .25), warp, () => {
+      for (let i = 0; i < 8; i++) for (const k of [-1, 1]) { const X = r * (-.84 + i * .24), Y = k * O * Math.pow(Math.max(0, 1 - X * X / r / r / 1.1), .5); g.save(); g.translate(X + k * O * .3, Y); if (k > 0) g.scale(1, -1); tand(0, -r * .03, r * .2, r * (.15 + .13 * Math.abs(Math.sin(i * 3.1 + k))) * (.6 + p * .5), i % 4 === 2 ? '#d9c46a' : '#fffbe0', Math.sin(i * 5 + k) * r * .07); g.restore(); }
+      g.save(); g.translate(r * .05, r * .04); g.rotate(-.5 + Math.sin(t * 5) * .2); const s = .16 + p * .3; lips(r * s * 1.5, r * s * .42, r * s * .5, r * s * (.15 + .6 * Math.abs(Math.sin(t * 11)) * (.2 + p)), C.hot, (a0, b0) => [a0, b0 + a0 * .1]); g.restore(); });
+  } else {                                // drill: drie ijzige monden op elkaar, elk met een eigen timing
+    [[-.18, -.62, .62, C.cyan, 0], [.2, .02, .86, C.hot, 1.3], [-.1, .74, .58, C.lemon, 2.6]].forEach(([X, Y, k, c, d], i) => { const pp = p * (.55 + .45 * Math.abs(Math.sin(t * 9 + d * 2))), q = r * k; g.save(); g.translate(X * r, Y * r * (1 + p * .12)); g.rotate([-.18, .12, -.1][i] + Math.sin(t * 1.1 + d) * .07);
+      lips(q * 1.08, q * .3, q * .4, q * (.08 + pp * .42), c, (a0, b0) => [a0, b0 + Math.sin(a0 / q * 2.6 + d + t * .7) * q * .1], () => { for (let n = 0; n < 7; n++) tand(q * (-.8 + n * .265), -q * (.06 + pp * .4), q * .25, q * (.2 + .05 * Math.sin(n * 3 + d)), n % 2 ? '#e8fbff' : '#a9dcff', q * .02 * Math.sin(n * 7)); }); g.restore(); });
+  }
+  g.restore();
+}
 function drawShape(s, x, y, r) {
+  if (s.type === 'stem') { const lv = vis.layer(s), thin = Math.max(0, s.filt - .5) * 1.3, a = s.on ? 1 - thin : coachOn('aan') && s.g === key ? .6 : .34; if (s.on && s.room > .04) for (let j = 2; j; j--) gekkeMond(s.g, x + Math.cos(s.n + j * .5) * r * j * .75 * s.room, y + Math.sin(s.n + j * .5) * r * j * .75 * s.room, r * 1.05, NOW - j * .15, lv.pulse, .35 * s.room / j); gekkeMond(s.g, x, y, r * 1.05, NOW + s.n, s.on ? lv.pulse : 0, a); return; }
   if (s.type === 'knal') { const thin = Math.max(0, s.filt - .5) * 1.3; if (s.on && s.room > .04) for (let j = 3; j; j--) drawKnal(s, x + Math.cos(s.n + j * .5) * r * j * .75 * s.room, y + Math.sin(s.n + j * .5) * r * j * .75 * s.room, r, .42 * s.room / j + .04); drawKnal(s, x, y, r, s.on ? 1 - thin : .34); return; }
   if (s.type === 'kick') r *= [1, 1.12, 1.3][s.size < .38 ? 0 : s.size < .7 ? 1 : 2];      // net als in de sliert: harder = meer tandwielen
   const o = { r, span: r * 1.5, n: s.type === 'kick' ? undefined : 1, loops: 1.5, still: !s.on }, thin = Math.max(0, s.filt - .5) * 1.3;
@@ -636,7 +670,7 @@ function drawPads(pt, t) {
   G.pads.forEach((b, n) => {
     const on = pads[b.k] > 0, x = b.x, y = b.y, r = b.r * (on ? 1.16 : 1), L = STYLE[key]; if (on) glow(x, y, r * 2.2, L.glow, .6);
     blob(x, y, r * 1.1, n * 2.2); g.fillStyle = on ? rgba(L.glow, .45) : 'rgba(8,2,20,.6)'; g.fill(); g.lineWidth = on ? 3 : 2; g.strokeStyle = on ? '#fff' : rgba(mixc(L.glow, W3, .4), .5); g.stroke();
-    if (padShape[b.k]) { const s = padShape[b.k], lv = vis.layer(s); lv.spawn = 1; lv.tt = pt * (on ? 2 : .4); lv.pulse = b.k === 'mond' && mouthT.some(m => now() >= m && now() < m + .09) ? 1 : lv.pulse * .86; lv.charge = buildU(t) || (lv.charge || 0) * .8; K.drawElem(g, s, x, y + (b.k === 'bouw' ? r * .12 : 0), { r: r * (b.k === 'bouw' ? .5 + buildU(t) * .35 : .62) }); }
+    if (padShape[b.k]) { const s = padShape[b.k], lv = vis.layer(s); lv.spawn = 1; lv.tt = pt * (on ? 2 : .4); lv.pulse = b.k === 'mond' && mouthT.some(m => now() >= m && now() < m + .09) ? 1 : lv.pulse * .86; lv.charge = buildU(t) || (lv.charge || 0) * .8; if (b.k === 'mond') gekkeMond(key, x, y - r * .04, r * .56, NOW, lv.pulse, 1); else K.drawElem(g, s, x, y + (b.k === 'bouw' ? r * .12 : 0), { r: r * (b.k === 'bouw' ? .5 + buildU(t) * .35 : .62) }); }
     else if (b.k === 'hak') {       // een rups die in steeds kleinere stukjes wordt gehakt
       const u = on ? (pt * T.bpm / 15) % 4 : (pt * 1.2) % 6; let px = x - r * .8;
       for (let j = 0; j < 5; j++) {
@@ -670,7 +704,7 @@ function drawStop(pt, t) {           // links het begin, rechts het eind; de rin
 }
 const backPos = () => G.tall ? { x: W / 2, y: G.stop.y - G.stop.r * 1.3, r: 11 } : ({ x: G.stop.x + G.stop.r * 1.05, y: G.stop.y - G.stop.r * 1.05, r: 12 });   // de laatste opname
 
-/* ---- de dreun in beeld: een zwaar beest met lagen die op de bas naar buiten klappen, en een publiek dat losgaat ---- */
+/* ---- de dreun in beeld: zware lagen die op de bas naar buiten klappen, en een publiek dat losgaat ---- */
 let thump = 0, crowd = 0;
 function dreunBeat(t, k60, ez) { while (dreunHit.length && dreunHit[0] <= t) { const h = dreunHit.shift(); if (t - h < .2) { thump = 1; if (run && run.dreun) { shake = Math.max(shake, .75); for (const k of DIR_ORDER) vis.sec(genres[k].cell).bump = Math.max(vis.sec(genres[k].cell).bump || 0, .8); } } } thump *= Math.pow(.86, k60); crowd += ((run && run.dreun && !run.over ? 1 : 0) - crowd) * ez(.07); }
 function drawCrowd(pt) {             // lange zachte armen die uit de vloer komen en op de tel springen

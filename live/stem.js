@@ -202,12 +202,12 @@ const STEM = (() => {
   /* ---- de stemmen: base = boven de grondtoon van het genre, grid = wanneer hij mag inzetten (zestienden) ---- */
   const VOICE = {
     downtempo: { base: 12, grid: 8, size: 1.1, breath: .07, glide: .05, fall: .8, rev: .5, dly: .18, gain: .55 },
-    reggaeton: { base: 12, grid: 8, size: 1.04, breath: .035, glide: .003, tilt: .7, drive: .06, hiss: .2, rev: .22, dly: .28, gain: .9 },
+    reggaeton: { base: 10, grid: 8, size: 1.04, breath: .035, glide: .003, tilt: .7, drive: .06, hiss: .2, rev: .22, dly: .28, gain: .9 },
     schranz: { base: 19, grid: 4, size: 1.14, breath: .04, glide: .03, fall: 2.5, drive: .1, hiss: .33, rev: .18, dly: .1, gain: .95 },
     drill: { base: 12, grid: 8, size: 1.04, breath: .04, glide: .03, fall: .6, rev: .2, dly: .16, gain: 1 },
   };
   // zet een gewenste hoogte op de dichtstbijzijnde toon die past bij het akkoord van nu
-  const fit = (want, root, set) => { let best = want, d = 99; for (let n = want - 7; n <= want + 7; n++) if (set.includes(((n - root) % 12 + 12) % 12) && Math.abs(n - want) < d) { d = Math.abs(n - want); best = n; } return best; };
+  const fit = (want, root, set) => { want = Math.round(want); let best = want, d = 99; for (let n = want - 7; n <= want + 7; n++) if (set.includes(((n - root) % 12 + 12) % 12) && Math.abs(n - want) < d) { d = Math.abs(n - want); best = n; } return best; };
   const CHORD = [0, 3, 7], WALK = [0, 3, 5, 7, 10];
   const cache = new Map(), name = a => [a[0], a[1], a[2], a[3].toFixed(5), ...a.slice(4)].join();
   /* geeft de lagen van één stukje: [{ data, pan, gain }], alles al in de toon van het akkoord (tonic = grondtoon nummer, root = grondtoon akkoord) */
@@ -234,8 +234,8 @@ const STEM = (() => {
       while (t < q.b) {
         while (k < 3 && t >= q.map[k + 1][0]) k++; const [t0, s0] = q.map[k], [t1, s1] = q.map[k + 1], s = (s0 + (s1 - s0) * (t - t0) / Math.max(1e-4, t1 - t0)) * S, vow = s >= q.v && s < q.ve, i = m.length ? (vow ? near(s, q.v, q.ve) : at(s)) : 0, P = m.length > 1 ? Math.min(i ? m[i] - m[i - 1] : 1e9, i + 1 < m.length ? m[i + 1] - m[i] : 1e9) : 1e9;
         if (Math.abs(m[i] - s) < P * 1.1 || vow && m[i] >= q.v && m[i] <= q.ve) {         // in een klinker altijd op toon, ook waar de echte stem kraakte
-          const u = Math.max(0, t - q.t) / q.L, n = q.h[Math.min(q.h.length - 1, u * q.h.length | 0)], want = 440 * Math.pow(2, (n - 69) / 12) * (1 + (q.L > .3 ? .011 * Math.min(1, Math.max(0, t - q.t - .18) * 6) * Math.sin(t * 36) : 0));
-          hz = hz ? hz + (want - hz) * .62 : want; const per = 1 / hz; grain(t, m[i], P, Math.sqrt(Math.min(2, per * S / P)) * edge(t) * Math.pow(Math.min(vow ? 7 : 2, .2 / pw[i]), vow ? .9 : .5) * (1 - .35 * u * u)); t += per;
+          const u = Math.max(0, t - q.t) / q.L, n = q.h[Math.min(q.h.length - 1, u * q.h.length | 0)], want = 440 * Math.pow(2, (n - 69) / 12) * (1 + (q.L > .3 ? .011 * Math.min(1, Math.max(0, t - q.t - .18) * 6) * Math.sin(t * 35 + Math.sin(t * 5)) : 0)) * (1 - (q.L > .2 ? .035 * Math.exp(-Math.max(0, t - q.t) / .03) : 0)) * (1 - (q.glue ? 0 : .06 * Math.pow(u, 8))) * (1 + rnd() * .0025);   // even aanzetten van onderen, een eigen trilling, en aan het eind loslaten
+          hz = hz ? hz + (want - hz) * .62 : want; const per = 1 / hz; grain(t, m[i], P, Math.sqrt(Math.min(2, per * S / P)) * edge(t) * Math.pow(Math.min(vow ? 7 : 2, .2 / pw[i]), vow ? .72 : .5) * (1 - .4 * u * u)); t += per;
         } else { grain(t, s + (s1 - s0 > (t1 - t0) * .8 ? 0 : rnd() * 60), 110, edge(t) * .75); t += 110 / S / size; }                        // sissen en ploffen: gewoon verder leggen
       }
     }
@@ -245,7 +245,7 @@ const STEM = (() => {
   function chunk(g, line, part, sd, sr, tonic, root, pitch = 0, rough = 0) {
     const key = name([g, line, part, sd, sr, tonic, root, pitch, rough]); if (cache.has(key)) return cache.get(key);
     const real = g === 'reggaeton' && zanger(), S = VOICE[g], [L, K] = LINES[g][line][part], base = tonic + S.base + pitch, o = { sr, sd, ...S, drive: (S.drive || 0) + rough * .8 }, out = { pre: PRE, onsets: [...L, ...(K || [])].map(s => s[0] * sd), layers: [] };
-    const lead = (h, strong) => fit(base + h, root, strong ? CHORD : WALK);
+    const lead = (h, strong) => fit(base + (real ? h * .75 : h), root, strong ? CHORD : WALK);   // de echte zanger blijft dicht bij zijn eigen hoogte, dat klinkt het menselijkst
     const up = (n, k) => { while (k--) do n++; while (!CHORD.includes(((n - root) % 12 + 12) % 12)); return n; };   // de volgende akkoordtoon erboven
     const add = (syl, opt, pan, gain, late = 0) => { out.layers.push({ data: (real ? tune(LINES[g][line][part][syl === K ? 4 : 3], syl, { ...o, size: 1, ...opt }) : render(syl, { ...o, ...opt })).data, pan, gain, late }); };
     if (L.length) add(L, { tone: lead }, 0, 1);
@@ -253,7 +253,7 @@ const STEM = (() => {
       if (K) [[-.8, 0, 1.02], [.8, 1, 1.15], [-.35, 2, 1.2], [.35, 0, .9]].forEach(([pan, k, size], i) => add(K, { size, breath: .12, hiss: .12, tone: h => up(fit(base + 12 + h - 7, root, CHORD), k) }, pan, .42, i * .02));
     } else if (g === 'reggaeton') {
       add(L, { size: .985, tone: (h, st) => lead(h, st) + .1 }, -.5, .3, .013); add(L, { size: 1.05, tone: (h, st) => up(lead(h, st), 1) }, .55, .2, .007);   // dubbel ingezongen, en een akkoordtoon erboven
-      if (K) [[.65, 0, .94], [-.65, 1, 1.06]].forEach(([pan, k, size], i) => add(K, { size, drive: .25, tone: h => up(fit(base + 5 + h - 7, root, CHORD), k) }, pan, .5, i * .012));   // zijn maten
+      if (K) [[.65, 0, .94], [-.65, 1, 1.06]].forEach(([pan, k, size], i) => add(K, { size, drive: .25, tone: h => up(fit(base + 2 + h * .6, root, CHORD), k) }, pan, .5, i * .012));   // zijn maten
     } else if (g === 'schranz') {
       if (K) [[-.85, 0, .92], [.85, 7, 1.2], [-.4, 3, 1.1], [.4, 12, 1.28], [0, 0, 1]].forEach(([pan, k, size], i) => add(K, { size, breath: .1, drive: .4 + rough * .8, hiss: .22, fall: 3 + i * .4, tone: h => root + 12 + pitch + k + h + [.15, -.2, .25, -.1, 0][i] }, pan, .4, [0, .014, .022, .009, .004][i]));   // de meute, net niet gelijk
     } else {
@@ -264,8 +264,8 @@ const STEM = (() => {
   }
   // in een eigen draad alvast uitrekenen wat straks nodig is; lukt dat niet, dan gebeurt het ter plekke
   const busy = new Set(); let wk = null;
-  if (typeof document !== 'undefined') try { const z = document.createElement('script'); z.src = 'zanger.js?v=2'; z.async = true; z.onload = () => { for (const k of [...cache.keys()]) if (k.startsWith('reggaeton')) cache.delete(k); }; document.head.append(z); wk = new Worker('stem.js?v=9'); wk.onmessage = e => { busy.delete(e.data.k); if (!cache.has(e.data.k)) cache.set(e.data.k, e.data.r); if (cache.size > 14) cache.delete(cache.keys().next().value); }; wk.onerror = () => { wk = null; }; } catch (e) { wk = null; }
-  else onmessage = e => { if (e.data[0] === 'reggaeton' && typeof ZANGER === 'undefined') try { importScripts('zanger.js?v=2'); } catch (_) {} const r = chunk(...e.data); postMessage({ k: name(e.data), r }); };
+  if (typeof document !== 'undefined') try { const z = document.createElement('script'); z.src = 'zanger.js?v=3'; z.async = true; z.onload = () => { for (const k of [...cache.keys()]) if (k.startsWith('reggaeton')) cache.delete(k); }; document.head.append(z); wk = new Worker('stem.js?v=11'); wk.onmessage = e => { busy.delete(e.data.k); if (!cache.has(e.data.k)) cache.set(e.data.k, e.data.r); if (cache.size > 14) cache.delete(cache.keys().next().value); }; wk.onerror = () => { wk = null; }; } catch (e) { wk = null; }
+  else onmessage = e => { if (e.data[0] === 'reggaeton' && typeof ZANGER === 'undefined') try { importScripts('zanger.js?v=3'); } catch (_) {} const r = chunk(...e.data); postMessage({ k: name(e.data), r }); };
   const warm = (...a) => { const k = name(a); if (wk && !cache.has(k) && !busy.has(k)) { busy.add(k); wk.postMessage(a); } };
   return { render, tune, zanger, chunk, warm, fit, LINES, VOICE, CHORD };
 })();

@@ -74,19 +74,6 @@ Tik op de lippen in een bel en hij begint, op de maat en in de toon van het akko
 
 Met de ring knip je zijn zang in stukjes: een puntje uit is daar stil. Tik in het midden voor de volgende regel. Toonhoogte en karakter veranderen vanaf het volgende stukje.
 
-## De beesten-versie
-
-[beesten.html](https://bdn253ab.github.io/PhygitalBeatSliert/live/beesten.html) is dezelfde machine, maar in de mond wisselen de teksten af met beestgeluiden. Elke tik op de mond geeft de volgende: tekst, beest, tekst, beest. Elk genre heeft twee beesten.
-
-| Genre | Eerste | Tweede |
-| --- | --- | --- |
-| Downtempo | kikkervijver | walvis |
-| Reggaeton | papegaai die fluit en krast | praatbas, een snaar met lippen |
-| Schranz | monster | wolf en hyena |
-| Drill | heliumkoor | boerende borrelpot |
-
-De beesten zijn helemaal uitgerekend, er zit geen opname in. Elk wezen maakt op zijn eigen manier geluid, en wat een toonhoogte heeft valt in het akkoord.
-
 ## De dreun
 
 De grote gelaagde knop onder begin en eind (toets **T**). Eén tik en hij staat aan, nog een tik en hij gaat uit; allebei op de eerstvolgende maat.
@@ -141,7 +128,6 @@ Open daarna http://localhost:8765/live/
 | `live.js` | de machine: geluid per vorm, ritme, beeld en bediening |
 | `stem.js` | de spraakmaker, alle teksten en de autotune |
 | `zanger.js` | de ingesproken zinnetjes voor de reggaeton-zanger |
-| `beesten.html`, `stem-beesten.js` | de versie met beestgeluiden |
 | `lens.js` | onscherpte, ruis, zoom en vervorming (WebGL) |
 | `opname.js` | neemt de eindmix op |
 | `mp3-werker.js` | maakt tijdens het spelen al de mp3 (192 kbps, stereo) |
