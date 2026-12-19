@@ -75,7 +75,7 @@ function wake() {
   }
   delays(); initRec();
 }
-const loud = s => s.on && !(pads.gat && DRUMS[s.type]) ? Math.pow(s.size / .6, 1.35) * Math.pow(genres[s.g].vol / .7, 1.4) : 0;
+const loud = s => s.on && !(pads.gat && DRUMS[s.type]) && !(s.type === 'bas' && run && run.dreun) ? Math.pow(s.size / .6, 1.35) * Math.pow(genres[s.g].vol / .7, 1.4) : 0;
 function apply(s, t, tau = .012) {   // knoppen → geluid
   const c = chan.get(s); if (!c) return; t = Math.max(t || 0, now()); const v = loud(s);
   for (const x of [c.a, c.b]) {
@@ -149,10 +149,11 @@ function step(abs, t, sd) {
   mouth(abs, t, sd);
   if (run.gatOut && !pads.gat) { run.gatOut = 0; INST.impact(master, t, .7); flash(t, .6); }
   if (pads.gat) run.gatOut = 1;
+  const hold = dreunStep(abs, t, sd, bar, b);
   const fill = bar % 4 === 3 && s >= 12 && !b && !run.hak ? K.FILLS[key][(K.rngFrom('f' + bar)() * 4) | 0] : '';   // elke vierde maat een afsluiter
   if (fill === 'tom' && shapes.some(x => x.type === 'kick' && x.on) && !pads.gat) INST.tom(master, tt, .6, [230, 190, 155, 120][s - 12] * (key === 'downtempo' ? .55 : 1));
   for (const x of shapes) {
-    if (!x.on || x.type === 'stem') continue;
+    if (!x.on || x.type === 'stem' || hold) continue;
     if (x.skip === abs) { x.skip = -1; continue; }                                  // net met de hand gespeeld
     if (b && KICKS[x.type] && abs - b.abs >= 16) continue;                        // opbouw: na een maat valt de kick weg
     if (pads.gat && DRUMS[x.type]) continue;
@@ -212,6 +213,53 @@ function sayNow(g = key, s) {        // buiten de jam: één regel ter plekke
   wake(); openUp(); hush(now()); const sd = 15 / T.bpm, t = now() + .34, v = vox = lineUp(g, master, 0);
   const go = () => { if (vox !== v || run || v.part >= STEM.LINES[g][v.line].length) return; singPart(v, t + v.part * 8 * sd, sd, v.part >> 1, s); warmUp(g, v.line, v.part, sd, v.part >> 1, s); setTimeout(go, (t + (v.part * 8 - 4) * sd - now()) * 1000); }; go();
 }
+/* de dreun: een losse knop die blijft staan. Hij haalt de gewone bas weg en zet er een diepe sub onder met een dreunend loopje van het genre.
+   bas: [tel, halve tonen, lengte] · loop: [tel, halve tonen] */
+const DREUN = {
+  downtempo: { bas: [[0, 0, 5], [6, 0, 2], [8, 0, 4], [12, 3, 2], [14, -2, 2]], loop: [[[0, 0], [3, 0], [6, 3], [8, 0], [11, 7], [14, 5]], [[0, 0], [3, 0], [6, 3], [8, 7], [10, 5], [12, 3], [14, 0]]], len: 2.4, oct: 12, v: .66 },
+  reggaeton: { bas: [[0, 0, 3], [3, 0, 3], [6, 0, 2], [8, 0, 3], [11, 0, 3], [14, 7, 2]], loop: [[[0, 0], [3, 0], [6, 3], [8, 0], [11, 0], [14, -2]], [[0, 0], [3, 0], [6, 3], [8, 7], [11, 5], [14, 3]]], len: 1.5, oct: 24, v: .56 },
+  schranz: { bas: [[1, 0, 1], [2, 0, 1], [3, 0, 1], [5, 0, 1], [6, 0, 1], [7, 0, 1], [9, 0, 1], [10, 0, 1], [11, 0, 1], [13, 0, 1], [14, 3, 1], [15, 3, 1]], loop: [[[0, 0], [2, 0], [3, 0], [5, 0], [6, 3], [8, 0], [10, 0], [11, 0], [13, 0], [14, -2]], [[0, 0], [2, 0], [3, 0], [5, 0], [6, 3], [8, 7], [10, 7], [11, 5], [13, 3], [14, 3]]], len: .8, oct: 24, v: .44 },
+  drill: { bas: [[0, 0, 6], [6, 0, 2], [10, 7, 3], [13, 0, 3]], loop: [[[0, 12], [2, 7], [4, 8], [6, 7], [8, 12], [10, 7], [12, 8], [14, 3]], [[0, 12], [2, 7], [4, 8], [6, 7], [8, 3], [10, 2], [12, 3], [14, 0]]], len: 2, oct: 24, v: .56 },
+};
+let dreunOn = false; const dreunHit = []; let squash = null;
+const hzOf = n => 440 * Math.pow(2, (n - 69) / 12), deep = n => { while (n > 38) n -= 12; while (n < 27) n += 12; return n; };
+function sub(t, n, len, slide) {     // voel je in je buik; het randje erboven maakt hem ook op een telefoon hoorbaar
+  const ac = K.ac, hz = hzOf(n), from = run && run.dreun && run.dreun.hz && slide ? run.dreun.hz : hz * 1.9, o = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), x = ac.createGain(), sh = ac.createWaveShaper(), g = ac.createGain(), end = t + len;
+  if (!squash) { squash = new Float32Array(1025); for (let i = 0; i < 1025; i++) squash[i] = Math.tanh((i / 512 - 1) * 2.2) / Math.tanh(2.2); }
+  o.type = 'sine'; o2.type = 'sawtooth'; for (const q of [o, o2]) { q.frequency.setValueAtTime(from, t); q.frequency.exponentialRampToValueAtTime(hz, t + (slide ? .09 : .035)); }
+  f.type = 'lowpass'; f.Q.value = 4; f.frequency.setValueAtTime(90, t); f.frequency.linearRampToValueAtTime(420 + T.raw * 900, t + Math.min(.06, len * .3)); f.frequency.exponentialRampToValueAtTime(110, end);
+  x.gain.value = .5; sh.curve = squash; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.42, t + .006); g.gain.setValueAtTime(.42, Math.max(t + .01, end - .05)); g.gain.linearRampToValueAtTime(0, end);
+  o.connect(sh); o2.connect(f); f.connect(x); x.connect(sh); sh.connect(g); g.connect(master.music); for (const q of [o, o2]) { q.start(t); q.stop(end + .02); } if (run && run.dreun) run.dreun.hz = hz;
+}
+function dreunTone(t, n, len, kind, v) {   // het loopje: toeter, hoover, donkere klok of grommende buis
+  const ac = K.ac, hz = hzOf(n), f = ac.createBiquadFilter(), g = ac.createGain(), end = t + len, osc = [], add = (type, mul, cents, a) => { const o = ac.createOscillator(), q = ac.createGain(); o.type = type; o.detune.value = cents; o.frequency.value = hz * mul; q.gain.value = a; o.connect(q); q.connect(f); osc.push([o, mul]); return o; };
+  f.type = 'lowpass'; let wet = .25, echo = .12;
+  if (kind === 'reggaeton') { add('sawtooth', 1, -9, .4); add('sawtooth', 1, 8, .4); add('square', .5, 0, .35); add('sawtooth', 1.5, 3, .16); f.Q.value = 3; f.frequency.setValueAtTime(500, t); f.frequency.linearRampToValueAtTime(2600 + T.raw * 2500, t + .035); f.frequency.exponentialRampToValueAtTime(700, end); for (const [o, m] of osc) { o.frequency.setValueAtTime(hz * m * .84, t); o.frequency.exponentialRampToValueAtTime(hz * m, t + .04); } echo = .2; }
+  else if (kind === 'schranz') { add('sawtooth', 1, -22, .34); add('sawtooth', 1, 19, .34); add('sawtooth', 2, 7, .22); add('square', .5, 0, .4); f.Q.value = 7; const u = run && run.dreun ? (run.dreun.n % 8) / 8 : 0; f.frequency.setValueAtTime(1000 + u * 3200 + T.raw * 1500, t); f.frequency.exponentialRampToValueAtTime(420, end); for (const [o, m] of osc) { o.frequency.setValueAtTime(hz * m * 1.5, t); o.frequency.exponentialRampToValueAtTime(hz * m, t + .05); } wet = .12; }
+  else if (kind === 'drill') { add('sawtooth', .5, -6, .34); add('sawtooth', .5, 7, .34); add('sine', 1, 0, .6); add('sine', 2.76, 0, .22); f.Q.value = 1; f.frequency.setValueAtTime(3600, t); f.frequency.exponentialRampToValueAtTime(500, end); wet = .45; echo = .22; }
+  else { add('sawtooth', 1, -5, .5); add('sawtooth', 1, 6, .5); add('square', 1, 0, .25); f.Q.value = 9; f.frequency.setValueAtTime(260, t); f.frequency.linearRampToValueAtTime(1300 + T.raw * 900, t + len * .4); f.frequency.exponentialRampToValueAtTime(240, end); wet = .35; }
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .006); g.gain.setValueAtTime(v, t + len * .5); g.gain.exponentialRampToValueAtTime(.001, end);
+  f.connect(g); g.connect(master.music); for (const [k, a] of [['rev', wet], ['dly', echo]]) { const x = ac.createGain(); x.gain.value = a; g.connect(x); x.connect(master[k]); } for (const [o] of osc) { o.start(t); o.stop(end + .02); }
+}
+function dreunPlay(k, s, n, t, sd, bar, solo) {
+  const D = DIRS[k], Q = DREUN[k], root = D.root + D.prog[bar % D.prog.length], stut = n % 4 === 3 && s >= 8;                         // elke vierde maat ratelt het loopje omhoog
+  for (const [i, o, l] of Q.bas) if (i === s) { sub(t, deep(root + o), l * sd * .96, k === 'drill' || o !== 0); dreunHit.push(t); }
+  if (stut) dreunTone(t, root + Q.oct + [0, 0, 0, 0, 3, 3, 7, 7][s - 8] + (k === 'drill' ? 12 : 0), sd * .9, k, Q.v); else for (const [i, o] of Q.loop[n % 2]) if (i === s) dreunTone(t, root + Q.oct + o, Q.len * sd, k, Q.v);
+  if (!solo && !pads.gat && !shapes.some(x => x.on && KICKS[x.type]) && note(D.pat.kick[1][s])) { INST.kick(master, t, .7, .5, 0, D); dreunHit.push(t); }   // zonder kick geen feest
+  while (dreunHit.length > 40) dreunHit.shift();
+}
+function dreunStep(abs, t, sd, bar, b) {   // geeft true in de halve tel stilte vlak voor de klap
+  const s = abs % 16, d = run.dreun;
+  if (s === 0 && dreunOn && !d) { run.dreun = { n: 0, hz: 0 }; applyAll(t); INST.drop(master, t, .9); flash(t, 1); if (run.bars.length) run.bars[run.bars.length - 1][3] = 1; }
+  else if (s === 0 && d) { if (!dreunOn) { run.dreun = null; applyAll(t); return false; } d.n++; }
+  if (!run.dreun) return dreunOn && s >= 14;
+  if (b && abs - b.abs >= 16) return false;                                                                                        // tijdens een opbouw zakt hij weg, na de klap is hij er weer
+  dreunPlay(key, s, run.dreun.n, t + (s % 2 ? sd * DIRS[key].swing * .45 : 0), sd, bar); return false;
+}
+function dreunTap() {                // aan blijft aan; buiten de jam hoor je één maat
+  if (run) { dreunOn = !dreunOn; return; }
+  wake(); openUp(); hush(now()); const sd = 15 / T.bpm, t = now() + .06; for (let s = 0; s < 16; s++) dreunPlay(key, s, 0, t + s * sd, sd, 0, true);
+}
 function startBuild(abs, t) {        // ruis en toon die blijven klimmen zolang je vasthoudt
   const ac = K.ac, g = ac.createGain(), n = ac.createBufferSource(), f = ac.createBiquadFilter(), o = ac.createOscillator(), og = ac.createGain(), bar4 = 240 / T.bpm * 4;
   const buf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -243,7 +291,7 @@ function openUp() {                 // na een slot of herstart staan de kranen d
 }
 function begin() {                  // tijdens het spelen: opnieuw opbouwen vanaf een paar intro-klanken, met al je bijstellingen
   if (run) { for (const s of shapes) s.on = s.g === key && INTRO[key].includes(s.type); if (!sel.on) sel = byId(key, INTRO[key][0]); endBuild(now(), false); for (const s of shapes) vis.layer(s).pq.length = 0; if (rec && !rec.closed) { rec.quiet = true; recStop(now()); } pending = null; }
-  wake(); const ac = K.ac, t = ac.currentTime + .12;
+  dreunOn = false; wake(); const ac = K.ac, t = ac.currentTime + .12;
   openUp(); preview(null); hush(now());
   run = { step: 0, nextT: t, t0: t, bars: [], times: [], build: null, hak: null }; strip = run.bars; state = 'speelt'; $('klaar').hidden = true; $('band').pause();
   do1('begin'); applyAll(0); recStart(t); INST.impact(master, t, .5); flash(t, 1);
@@ -254,7 +302,7 @@ function restart() {                 // terug naar een schone machine; wat je al
     const t = now(); endBuild(t, false); for (const k of ['drum', 'music', 'rev', 'dly']) { const x = master[k].gain; x.cancelScheduledValues(t); x.setTargetAtTime(0, t, .04); }
     if (rec && !rec.closed) { rec.quiet = true; recStop(t + .5); }
   }
-  if (K.ac) hush(now()); run = null; pending = null; strip = []; state = 'stil'; for (const k in pads) pads[k] = 0; ptr.clear();
+  if (K.ac) hush(now()); run = null; pending = null; dreunOn = false; strip = []; state = 'stil'; for (const k in pads) pads[k] = 0; ptr.clear();
   JSON.parse(fresh || snap()).forEach((o, i) => { Object.assign(shapes[i], o); vis.layer(shapes[i]).pq.length = 0; }); freshTunes(); fresh = snap(); preview(null); for (const k of DIR_ORDER) genres[k].vol = .7; sel = byId('downtempo', 'perc');
   T.bpm = 100; setRaw(.5); findKey(); if (K.ac) { applyAll(); delays(); flash(now(), .7); }
 }
@@ -342,7 +390,7 @@ function resize() {
     const rowH = usable * .235; DIR_ORDER.forEach((k, i) => cell(k, W * (i % 2 ? .75 : .25) + [4, -2, -3, 2][i], y0 + rowH * ((i >> 1) + .5) + [-4, 6, 2, 9][i], W * .213, rowH * .43));
     const pR = Math.min(W * .225, usable * .13), cy = y0 + rowH * 2 + pR + 22; G.ring = { x: pR + 26, y: cy, r: pR };
     const sx = G.ring.x + pR + 46, sw = (W - 24 - sx) / 3; G.slid = [0, 1, 2, 3].map(i => ({ x: sx + sw * i, y0: cy - pR * .9 + [6, -5, 3, -2][i], y1: cy + pR * .72 + [0, 7, -4, 5][i] }));
-    const yb = bot - Math.min(40, W * .1), sy = (cy + pR + yb - 44) / 2 + 6; G.again = { x: W * .12, y: sy, r: 18 }; G.seeds = seeds.map((_, i) => ({ x: W * (.36 + i * .2), y: sy + [5, -5, 3][i], r: 15 }));
+    const yb = bot - Math.min(40, W * .1), sy = (cy + pR + yb - 44) / 2 + 6; G.again = { x: W * .1, y: sy, r: 18 }; G.dreun = { x: W * .82, y: sy - 3, r: Math.min(34, W * .085) }; G.seeds = seeds.map((_, i) => ({ x: W * (.27 + i * .15), y: sy + [5, -5, 3][i], r: 15 }));
     const pr = Math.min(28, W * .066), xs = [.09, .245, .755, .91]; G.pads = ['bouw', 'hak', 'gat', 'mond'].map((k, i) => ({ k, x: W * xs[i], y: yb - 4 + [4, -5, -3, 5][i], r: pr })); G.begin = { x: W * .405, y: yb - 1, r: Math.min(34, W * .079) }; G.stop = { x: W * .597, y: yb - 8, r: Math.min(35, W * .083) };
   } else {
     const rowH = usable * .53; DIR_ORDER.forEach((k, i) => cell(k, W * (i + .5) / 4 + [0, 4, -6, 0][i], y0 + rowH * .5 + [-.04, .035, -.03, .04][i] * rowH, Math.min(W * .106, rowH * .6), rowH * .41));
@@ -350,7 +398,7 @@ function resize() {
     const sx = G.ring.x + pR + 56, gap = Math.min(56, W * .045); G.slid = [0, 1, 2, 3].map(i => ({ x: sx + gap * i, y0: py - pR * .9 + [10, -6, 4, -9][i], y1: py + pR * .85 + [-4, 8, -7, 5][i] }));
     const pr = Math.min(34, usable * .07), px = W * .12; G.pads = ['bouw', 'hak', 'gat', 'mond'].map((k, i) => ({ k, x: px + (i % 2 ? 1 : -1) * pr * 1.4 + [0, 6, 9, -3][i], y: py + (i > 1 ? 1 : -1) * pr * 1.32 + [4, -6, 2, 9][i], r: pr }));
     const zx = (px + pr * 2.6 + G.ring.x - pR) / 2; G.seeds = seeds.map((_, i) => ({ x: zx + [5, -7, 4][i], y: py + (i - (seeds.length - 1) / 2) * Math.min(58, usable * .13), r: Math.min(19, usable * .044) }));
-    G.begin = { x: W * .785, y: py + 6, r: Math.min(46, usable * .1, W * .045) }; G.stop = { x: W * .89, y: py - 6, r: Math.min(52, usable * .112, W * .05) }; G.again = { x: G.stop.x + G.stop.r * 1.35, y: G.stop.y + G.stop.r * 1.12, r: Math.max(17, G.stop.r * .38) };
+    G.dreun = { x: W * .838, y: py + usable * .145, r: Math.min(48, usable * .078) }; G.begin = { x: W * .785, y: py - usable * .045 + 6, r: Math.min(46, usable * .1, W * .045) }; G.stop = { x: W * .89, y: py - usable * .045 - 6, r: Math.min(52, usable * .112, W * .05) }; G.again = { x: G.stop.x + G.stop.r * 1.35, y: G.stop.y + G.stop.r * 1.12, r: Math.max(17, G.stop.r * .38) };
   }
   place(0, 1);
 }
@@ -392,6 +440,7 @@ function influence(h) {
   if (h.k === 'shape') return { id: 'vorm', a: h.s, to: [], set: [h.s], soft: 1 };
   if (h.k === 'tempo' || h.k === 'raw') return { id: h.k, a: G[h.k], to: all, set: lit };
   if (h.k === 'pad') { const a = G.pads.find(p => p.k === h.p); if (h.p === 'mond') return { id: h.p, a, to: [top[key]], set: lit }; const q = h.p === 'gat' ? lit.filter(s => DRUMS[s.type]) : lit; return { id: h.p, a, to: q, set: h.p === 'gat' ? lit.filter(s => !DRUMS[s.type]) : q }; }
+  if (h.k === 'dreun') return { id: 'dreun', a: G.dreun, to: [top[key]], set: lit };
   if (h.k === 'zaad') return { id: 'zaad', a: G.seeds[seeds.indexOf(h.seed)] || R, to: [R], set: [sel] };
   return null;
 }
@@ -412,7 +461,7 @@ function frame() {
     lv.pulse *= Math.pow(s.type === 'akkoord' || s.type === 'bas' ? .93 : .82, k60); lv.tt += dt * (s.on && state === 'speelt' ? .25 + lv.pulse * 2.6 : .12); lv.stx *= Math.pow(.8, k60); lv.sty *= Math.pow(.8, k60); }
   shake *= Math.pow(.84, k60); let fl = 0; for (let i = flashes.length - 1; i >= 0; i--) { const e = t - flashes[i][0]; if (e > 1.2) flashes.splice(i, 1); else if (e >= 0) fl = Math.max(fl, flashes[i][1] * Math.pow(1 - e / 1.2, 2)); }
   dim += ((state === 'klaar' ? 1 : 0) - dim) * ez(.12); chopV += ((run && run.hak ? 1 : 0) - chopV) * ez(.35); gatV += ((pads.gat && run ? 1 : 0) - gatV) * ez(.16);
-  place(pt, ez(.08)); coachStep(pt, dt);
+  dreunBeat(t, k60, ez); place(pt, ez(.08)); coachStep(pt, dt);
   // wat wordt er nu aangeraakt, en waar werkt dat op?
   const held = [...ptr.values()].filter(d => d.k !== 'carry'), act = held.length ? held.map(d => [influence(d), 1]) : hover && !ptr.size && state !== 'klaar' ? [[influence(hover), .6]] : [];
   if (coach && coach.show && coach.p && coach.p.link && coach.u > .3 && coach.u < .8 && !held.length) act.push([influence(coach.p.link), .8]);   // ook het voordoen laat de draad oplichten
@@ -433,7 +482,7 @@ function frame() {
   drawCords(); for (const k of DIR_ORDER) drawGenre(k, hd, pt, t);
   const sc = mixc(STYLE[sel.g].col[sel.type], W3, .15); tether(G.ring, sel, sc, .3, 2, false);                        // gekozen vorm hangt altijd zichtbaar aan de ring
   for (const [id, q] of links) if (q.v > .02) tether(q.a, q.b, /^(s\d|toon|stap|speel|teken|wissel|zaad)/.test(id) ? sc : id.startsWith('raw') ? C.hot : id.startsWith('tempo') ? C.lemon : mixc(L.glow, W3, .3), q.v, q.n, true);
-  drawStrip(t, pt); drawSliders(sc); drawRing(hd, pt); drawSeeds(pt); drawDials(pt); drawPads(pt, t);
+  drawCrowd(pt); drawStrip(t, pt); drawSliders(sc); drawRing(hd, pt); drawSeeds(pt); drawDials(pt); drawDreun(pt); drawPads(pt, t);
   if (dim > .01) { g.fillStyle = `rgba(5,1,12,${dim * .8})`; g.fillRect(-50, -50, W + 100, H + 100); if (state === 'klaar') drawStrip(t, pt, true); }
   drawStop(pt, t);
   for (const d of ptr.values()) if (d.k === 'carry') { const to = d.to && (d.to.k === 'shape' ? d.to.s : d.to.k === 'ring' ? G.ring : d.to.k === 'cell' && d.s ? byId(d.to.g, d.s.type) : null); if (to && to !== d.s) tether(d, to, d.s ? STYLE[d.s.g].col[d.s.type] : C.mint, 1, 1, true); d.s ? drawShape(d.s, d.x, d.y, 30) : seedAt(d.seed, d.x, d.y, 24, pt); }
@@ -452,7 +501,7 @@ function paintMap(bu) {
   for (const s of [...shapes].sort((a, b) => a.hl - b.hl || a.on - b.on)) spot(s.x, s.y, shapeR(s) * 1.9, sblur(s), snoise(s), s.edge * vis.layer(s).pulse * .5);
   const R = G.ring; spot(R.x, R.y, R.r * 1.5, 0, 0, 0); spot(R.x, R.y, R.r * .62, sel.filt < .5 ? (.5 - sel.filt) * 1.7 : 0, snoise(sel), sel.edge * .25);
   G.slid.forEach(b => spot(b.x, (b.y0 + b.y1) / 2, (b.y1 - b.y0) * .72, 0, 0, 0)); spot(G.slid[2].x, headY(2), 24, Math.max(0, .5 - sel.filt) * 1.5, Math.max(0, sel.filt - .5), 0);
-  for (const b of [...G.pads, G.begin, G.stop, G.tempo, G.raw, ...G.seeds, G.again]) spot(b.x, b.y, b.r * 1.9, 0, 0, 0);
+  for (const b of [...G.pads, G.dreun, G.begin, G.stop, G.tempo, G.raw, ...G.seeds, G.again]) spot(b.x, b.y, b.r * 1.9, 0, 0, 0);
   spot(G.raw.x, G.raw.y, G.raw.r * 1.5, 0, T.raw * .7, T.raw * .4);
   if (coach && coach.show && coach.p) spot(coach.p.x, coach.p.y, 84, 0, 0, 0);
   if (dim > .3) { mg.fillStyle = `rgb(${dim * 120 | 0},0,0)`; mg.fillRect(0, 0, map.width, map.height); mg.fillStyle = '#000'; mg.fillRect(0, map.height * .27, map.width, map.height * .26); }
@@ -621,10 +670,27 @@ function drawStop(pt, t) {           // links het begin, rechts het eind; de rin
 }
 const backPos = () => G.tall ? { x: W / 2, y: G.stop.y - G.stop.r * 1.3, r: 11 } : ({ x: G.stop.x + G.stop.r * 1.05, y: G.stop.y - G.stop.r * 1.05, r: 12 });   // de laatste opname
 
+/* ---- de dreun in beeld: een zwaar beest met lagen die op de bas naar buiten klappen, en een publiek dat losgaat ---- */
+let thump = 0, crowd = 0;
+function dreunBeat(t, k60, ez) { while (dreunHit.length && dreunHit[0] <= t) { const h = dreunHit.shift(); if (t - h < .2) { thump = 1; if (run && run.dreun) { shake = Math.max(shake, .75); for (const k of DIR_ORDER) vis.sec(genres[k].cell).bump = Math.max(vis.sec(genres[k].cell).bump || 0, .8); } } } thump *= Math.pow(.86, k60); crowd += ((run && run.dreun && !run.over ? 1 : 0) - crowd) * ez(.07); }
+function drawCrowd(pt) {             // lange zachte armen die uit de vloer komen en op de tel springen
+  if (crowd < .02) return; const n = Math.round(clamp(W / 34, 12, 44)), L = STYLE[key], cs = [L.glow, C.hot, L.col.melodie, L.col.kick], ph = run ? (now() - run.t0) * T.bpm / 60 : 0; g.lineCap = g.lineJoin = 'round';
+  for (let i = 0; i < n; i++) { const q = Math.sin(i * 12.9898) * 43758.5, r = q - Math.floor(q), x = W * (i + .5 + (r - .5) * .7) / n, jump = Math.pow(Math.abs(Math.sin((ph + (i % 3 ? 0 : .5)) * Math.PI)), .6), h = (H * (.07 + r * .1) + jump * H * .05 + thump * 16) * crowd, sway = Math.sin(ph * Math.PI / 2 + i * .8) * 16, y0 = H + 12, c = cs[i % 4], w = 7 + r * 8;
+    for (const [m, a] of [[w, .34], [w * .42, .62]]) { g.beginPath(); g.moveTo(x, y0); g.bezierCurveTo(x + sway * .2, y0 - h * .4, x - sway * .7, y0 - h * .7, x + sway, y0 - h); g.strokeStyle = rgba(i % 5 ? c : mixc(c, W3, .4), a * crowd); g.lineWidth = m; g.stroke(); }
+    for (let j = -1; j <= 1; j++) { g.beginPath(); g.moveTo(x + sway, y0 - h); g.quadraticCurveTo(x + sway + j * 5, y0 - h - 7, x + sway + j * (8 + thump * 5) + Math.sin(pt * 7 + i) * 2, y0 - h - 12 - thump * 6); g.strokeStyle = rgba(c, .7 * crowd); g.lineWidth = w * .3; g.stroke(); } }
+}
+function drawDreun(pt) {
+  const b = G.dreun, L = STYLE[key], live = !!(run && run.dreun), wait = dreunOn !== live, on = live || dreunOn, p = thump, r = b.r * (1 + p * .16), c1 = mixc(L.glow, C.hot, .35);
+  if (on) glow(b.x, b.y, b.r * (2 + p * 1.6), L.glow, .35 + p * .4 + (wait ? .25 * Math.sin(pt * 16) : 0));
+  if (live) for (const k of [0, .33, .66]) { const u = (pt * T.bpm / 120 + k) % 1; warc(b.x, b.y, b.r * (1.1 + u * 2.6), 0, TAU, 7 * (1 - u), rgba(k ? L.glow : C.hot, .55 * (1 - u)), 4 + k * 9); }   // de lucht die hij verplaatst
+  for (let j = 0; j < 5; j++) { const q = r * (1.12 - j * .2) * (1 + p * .2 * Math.sin(j * 1.7 + 1)), o = p * r * .05 * (j % 2 ? 1 : -1); fillBlob(b.x + Math.sin(j * 2.3) * r * .05 + o, b.y + Math.cos(j * 1.9) * r * .05, q, j * 2.1 + 1, j % 2 ? '#12041f' : rgba(mixc(j ? C.lemon : c1, on ? W3 : K3, on ? p * .35 : j ? .35 : .45))); }
+  fillBlob(b.x, b.y, r * .17 * (1 + p), 7, on ? '#fff' : rgba(C.hot));
+  g.strokeStyle = on ? '#fff' : rgba(mixc(c1, W3, .35), .8); g.lineCap = 'round'; for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + pt * .12, q = r * 1.16 * wob(a, 1), l = r * (.1 + p * .34 + (on ? .07 * Math.sin(pt * 9 + i * 2) : 0)); g.lineWidth = r * .09; g.beginPath(); g.moveTo(b.x + Math.cos(a) * q, b.y + Math.sin(a) * q); g.lineTo(b.x + Math.cos(a + .16) * (q + l), b.y + Math.sin(a + .16) * (q + l)); g.stroke(); }   // stekels die uitslaan
+}
 /* ---- voordoen: alleen de eerste keer wijst een gloeidruppel wat je kunt doen. Doe je het na, of duurt het te lang, dan komt het volgende ---- */
 let coach = (() => { try { return localStorage.getItem('bp-live-gezien') ? null : { i: 0, t: 0, n: 0 }; } catch (e) { return { i: 0, t: 0, n: 0 }; } })();
 const did = {}, do1 = k => { did[k] = (did[k] || 0) + 1; };
-const COACH = ['begin', 'aan', 'vorm', 'stap', 'schuif', 'genre', 'mond'];
+const COACH = ['begin', 'aan', 'vorm', 'stap', 'schuif', 'genre', 'mond', 'dreun'];
 function coachDone() { coach = null; try { localStorage.setItem('bp-live-gezien', '1'); } catch (e) {} }
 const asleep = () => ['kick', 'stem', 'bas', 'tik', 'klap', 'melodie', 'knal'].map(k => byId(key, k)).filter(s => !s.on);
 const coachOn = k => coach && COACH[coach.i] === k && coach.show;
@@ -635,6 +701,7 @@ function coachPlan(k) {              // waar gaat de druppel heen, en wat doet h
   if (k === 'stap') { const R = G.ring; let i = 0; if (sel.type !== 'melodie') while (i < 15 && sel.pat[(i + 2) % 16] !== '.') i++; const a = ((i + 2) % 16) / 16 * TAU - Math.PI / 2; return { x: R.x + Math.cos(a) * R.r, y: R.y + Math.sin(a) * R.r, r: 15 }; }
   if (k === 'schuif') { const b = G.slid[2]; return { x: b.x, y: (b.y0 + b.y1) / 2, r: 15, drag: (b.y1 - b.y0) * .34, link: { k: 'schuif', i: 2 } }; }
   if (k === 'genre') { const c = G.cells[DIR_ORDER[(DIR_ORDER.indexOf(key) + 1) % 4]]; return { x: c.x - c.rx * c.k * .12, y: c.y + c.ry * c.k * .3, r: c.rx * c.k * .5 }; }
+  if (k === 'dreun') return { x: G.dreun.x, y: G.dreun.y, r: G.dreun.r, link: { k: 'dreun' } };
   const b = G.pads.find(p => p.k === 'mond'); return { x: b.x, y: b.y, r: b.r, link: { k: 'pad', p: 'mond' } };
 }
 function coachStep(pt, dt) {
@@ -679,6 +746,7 @@ function hit(x, y) {
   if (near(G.again, x, y, G.again.r * 1.35)) return { k: 'opnieuw' };
   if (near(G.begin, x, y, G.begin.r * 1.15)) return { k: 'begin' };
   if (near(G.stop, x, y, G.stop.r * 1.15)) return { k: 'stop' };
+  if (near(G.dreun, x, y, G.dreun.r * 1.25)) return { k: 'dreun' };
   for (const b of G.pads) if (near(b, x, y, b.r * 1.25)) return { k: 'pad', p: b.k };
   if (near(G.tempo, x, y, G.tempo.r * 1.4)) return { k: 'tempo', b: G.tempo }; if (near(G.raw, x, y, G.raw.r * 1.4)) return { k: 'raw', b: G.raw };
   const R = G.ring, d = Math.hypot(x - R.x, y - R.y);
@@ -735,6 +803,7 @@ cv.addEventListener('pointerdown', e => {
   if (state === 'klaar' || state === 'sluit') return; try { cv.setPointerCapture(e.pointerId); } catch (x) {}
   const [x, y] = unview(e.clientX, e.clientY), h = hit(x, y), d = { ...h, x, y, sx: x, sy: y, moved: false }; ptr.set(e.pointerId, d);
   if (h.k === 'pad') press(h.p);
+  else if (h.k === 'dreun') { do1('dreun'); dreunTap(); }
   else if (h.k === 'speel') playNow();
   else if (h.k === 'wissel') nextTune(sel);
   else if (h.k === 'teken') { preview(null); ready(d.s); pen(d, x, y); }
@@ -808,6 +877,7 @@ addEventListener('keydown', e => {
   if (k === 'escape') { $('hulp').hidden = true; return; }
   if (state === 'klaar' || state === 'sluit') return;
   if (k === ' ') { e.preventDefault(); state === 'stil' ? begin() : finish(); }
+  else if (k === 't') { do1('dreun'); dreunTap(); }
   else if (PADKEY[k]) press(PADKEY[k]);
   else if ('1234'.includes(k)) { const x = DIR_ORDER[+k - 1]; run ? pending = x : takeover(x); }
 });
@@ -816,5 +886,5 @@ addEventListener('blur', () => { for (const k in pads) pads[k] = 0; if (K.ac) ap
 $('hulp').onclick = () => { $('hulp').hidden = true; };
 addEventListener('resize', resize);
 fresh = snap(); resize(); setInterval(tick, 25); requestAnimationFrame(frame);
-window.LIVE = { get state() { return state; }, get take() { return take; }, get run() { return run; }, get key() { return key; }, get sel() { return sel; }, get rec() { return rec; }, T, shapes, G, pads, genres, level: BOUWER.level, begin, finish, restart, view, foc, links, get coach() { return coach; }, get vox() { return vox; }, mouthT, now };   // om te testen
+window.LIVE = { get state() { return state; }, get take() { return take; }, get run() { return run; }, get key() { return key; }, get sel() { return sel; }, get rec() { return rec; }, T, shapes, G, pads, genres, level: BOUWER.level, begin, finish, restart, view, foc, links, get coach() { return coach; }, get vox() { return vox; }, mouthT, now, dreunTap, get dreunOn() { return dreunOn; } };   // om te testen
 })();

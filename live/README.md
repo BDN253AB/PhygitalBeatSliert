@@ -67,11 +67,23 @@ Kies een maantje en de ring wordt een tekenvlak.
 Tik op de lippen in een bel en hij begint, op de maat en in de toon van het akkoord. Na elke regel houdt hij twee maten zijn mond. De teksten zijn verzonnen en lekker overdreven.
 
 - **Downtempo:** een zweverige ademcoach met een koor ("voel je lever").
-- **Reggaeton:** een autotune-zanger die met zichzelf meezingt, met een koortje.
+- **Reggaeton:** een zware, lome mannenstem in het Spaans, stevig in de autotune ("un poquito, tusi tusi tusi, coño coño"), met geroep van zijn maten.
 - **Schranz:** een rave-MC en een brullende meute (pils, SOS, insane, one two three, cocaine).
 - **Drill:** een mompelende MC (zibberdezibbiet, alla smegmet) met uitroepen uit de hoek.
 
 Met de ring knip je zijn zang in stukjes: een puntje uit is daar stil. Tik in het midden voor de volgende regel. Toonhoogte en karakter veranderen vanaf het volgende stukje.
+
+## De dreun
+
+De grote gelaagde knop onder begin en eind (toets **T**). Eén tik en hij staat aan, nog een tik en hij gaat uit; allebei op de eerstvolgende maat.
+
+- Vlak ervoor valt alles even stil, dan klapt hij erin.
+- Hij vervangt de gewone bas door een diepe sub, met een dreunend loopje van het genre: grommende buis, toeter, hoover of donkere klok.
+- Elke vierde maat ratelt het loopje omhoog.
+- Staat er geen kick aan, dan neemt hij er zelf een mee.
+- Zolang hij aanstaat, springt het publiek onderin beeld mee.
+
+Buiten een jam laat een tik één maat horen.
 
 ## Knoppen om vast te houden
 

@@ -16,6 +16,7 @@ const STEM = (() => {
     p: { dur: .105, clo: .42, ah: .6, loc: LIP, fric: [.45, 1100, 1500] }, t: { dur: .1, clo: .42, ah: .3, loc: TIP, fric: [.8, 4600, 3000] }, k: { dur: .115, clo: .42, ah: .5, loc: BACK, fric: [.75, 2100, 1300] },
     b: { dur: .055, clo: .8, av: .25, loc: LIP, fric: [.2, 900, 1200] }, d: { dur: .05, clo: .75, av: .22, loc: TIP, fric: [.35, 3800, 2600] }, g: { dur: .06, clo: .72, av: .22, loc: BACK, fric: [.35, 1900, 1200] },
     m: { dur: .075, f: [260, 1050, 2200], av: .4, nas: 1 }, n: { dur: .065, f: [270, 1600, 2600], av: .4, nas: 1 },
+    J: { dur: .08, f: [260, 2050, 2850], av: .42, nas: 1 },                                                        // de ñ
     l: { dur: .06, f: [360, 1200, 2800], av: .55 }, L: { dur: .085, f: [470, 820, 2650], av: .65 }, r: { dur: .032, f: [420, 1450, 2350], av: .25 }, R: { dur: .065, f: [340, 1120, 1550], av: .6 },
     w: { dur: .07, f: [300, 620, 2200], av: .5 }, j: { dur: .06, f: [270, 2250, 3050], av: .6 },
     X: { dur: .34, f: [430, 1400, 2300], av: .75, ah: .25, trill: 1 },                                       // prrrr: een rollende tong
@@ -118,25 +119,34 @@ const STEM = (() => {
         [[[0, 3, 's m|E|g', 3], [3, 4, 'm|E|t', [5, 3, 0]]], [[0, 7.4, '|o|m', 0]]],
         [[], [[0, 7.4, '|a|', 3]], 1] ],
     ],
-    reggaeton: [   // een heel couplet is één rondje akkoorden
+    reggaeton: [   // een zware, lome straatzanger in het Spaans, stevig in de autotune; de rest is geroep van zijn maten
       [
-        [[[3, 1, 'X|a|', 7], [4, 1, '|a i|', 8], [5, 1, '|a i|', 7], [6, 2, '|a i|', [5, 3]]]],                                               // prrra, ay ay ay
-        [[[0, 2, 'm|a|', 7], [2, 1, 'm|i|', 5], [3, 1, 't|u|', 7], [4, 2, 'k|e|', 8], [6, 1.8, 's|o|', [7, 5]]]],                              // mami, tu queso
-        [[[0, 1, 'm|e|', 3], [1, 2, 'k|e|', 8], [3, 1, 'm|a|', 7], [4, 2, 's m|E|g', 8], [6, 1.8, 'm|E|t', [12, 10, 8]]]],                     // me quema, smegmet
-        [[[4, 1, '|e|', 8], [5, 1, 'h|e|', 8], [6, 1.8, '|e i|', [12, 8]]], [[0, 2, 's m|E|g', 8], [2, 2, 'm|E|t', 8]]],                        // koor: smegmet! · eh-eh-ey
-        [[[0, 2, 'b|a i|', 7], [2, 1, 'l|a|', 5], [3, 2, 'd|u|', 7], [5, 1, 'r|o|', 5], [6, 1, 'd|u|', 7], [7, .9, 'r|o|', 5]]],               // baila duro duro
-        [[[0, 1, 'k|o|', 3], [1, 1, 'm|o|', 5], [2, 1, '|u|n', 7], [3, 2, 'b|u|', 12], [5, 2.7, 'X|o|', [10, 7, 5]]]],                          // como un burrro
-        [[[0, 1, 't|o|', 3], [1, 1, 'd|a|', 5], [2, 1, 'l|a|', 7], [3, 3, 'n|o|', 11], [6, 1.8, 'c|e|', 7]], [[3, 4, '|o|', 7]]],             // toda la noche
-        [[[0, 3, 's m|E|g', 7], [3, 4.6, 'm|E|t', [11, 14, 12, 11, 7]]], [[0, 3, 's m|E|g', 7], [3, 3, 'm|E|t', 7]]] ],                        // smegmeeeet
+        [[[0, 1, '|u|m', 0], [1, 1, 'p|o|', 0], [2, 1, 'k|i|', 3], [3, 2.4, 't|o|', 3]], [[6, 1.4, '|e|', 12]]],                                // un poquito · eh!
+        [[[0, 1, 't|u|', 7], [1, 1.6, 's|i|', 7], [3, 1, 't|u|', 7], [4, 1.6, 's|i|', 5], [6, .9, 't|u|', 3], [7, .9, 's|i|', 3]]],              // tusi tusi tusi
+        [[[0, 1, '|u|m', 0], [1, 1, 'p|o|', 0], [2, 1, 'k|i|', 3], [3, 2.6, 't|o|', [5, 3]], [6, .9, 'm|a|', 3], [7, .9, '|a|s', 0]]],           // un poquito ma-as
+        [[[0, 1, 'k|o|', 7], [1, 1.8, 'J|o|', [8, 7]], [4, 1, 'k|o|', 5], [5, 2.6, 'J|o|', [7, 5, 3]]]],                                        // coño coño
+        [[[0, 1, 'd|a|', 0], [1, 1, 'm|e|', 0], [2, 1, '|u|m', 3], [3, 1, 'p|o|', 3], [4, 1, 'k|i|', 7], [5, 2.4, 't|o|', [7, 8, 7]]]],          // dame un poquito
+        [[[0, 1, 't|u|', 7], [1, 1.6, 's|i|', 7], [3, 1, 't|u|', 7], [4, 1.6, 's|i|', 5], [6, .9, 't|u|', 3], [7, .9, 's|i|', 3]], [[2, .9, 'b|o|', 7], [5, .9, 'b|o|', 7]]],
+        [[[0, .9, 't|o|', 0], [1, 1, 'd|a|', 0], [2, 1, 'l|a|', 3], [3, 1.6, 'n|o|', 8], [5, .9, 'c|e|', 7], [6, .9, 'p|a|', 5], [7, .9, 'p|i|', 3]]],   // toda la noche papi
+        [[[0, 1, 'k|o|', 7], [1, 4, 'J|o|', [12, 11, 12, 11, 7, 7]]], [[5.6, 1, 'X|a|', 7]]] ],                                                 // coñooooo · prrra!
       [
-        [[[0, 1, 'd|i|', 7], [1, 1, 'm|e|', 7], [2, 1, 'l|o|', 8], [3, 2, 's m|E|g', 7], [5, 2.6, 'm|E|t', [12, 10, 7]]]],                     // dímelo smegmet
-        [[[5, 1, 'X|a|', 8], [6, 1.8, 'p|a|', [7, 3]]], [[0, 2, '|e|', 7], [2, 2, '|o|', 7]]],                                                // koor: eh-oh · prrra-pa
-        [[[0, 1, 'k|e|', 8], [1, 1, 'k|a|', 8], [2, 1.7, 'l|o|r', 12], [4, 1, 'k|e|', 8], [5, 1, 'd|o|', 8], [6, 1.8, 'l|o|r', [12, 8]]]],       // qué calor, qué dolor
-        [[[4, 1, '|a i|', 12], [5, 1, '|a i|', 10], [6, 1.8, '|a i|', [8, 7, 3]]], [[0, 1, '|a i|', 8], [1, 1, '|a i|', 8], [2, 2, '|a i|', 8]]],
-        [[[0, 1, 'm|i|', 5], [1, 1, '|a|', 5], [2, 2, 'b w|e|', 8], [4, 1, 'l|a|', 7], [5, 2, 'b|a i|', 8], [7, .9, 'l|a|', 5]]],                // mi abuela baila
-        [[[0, 1, 'k|o|n', 5], [1, 1, 'l|a|', 5], [2, 1, 'p|a|', 7], [3, 3, 'p|a|', [12, 10]], [6, 1.8, 'j|a|', [8, 5]]]],                       // con la papaya
-        [[[0, 1, 's|i|n', 7], [1, 1, 'p|a|n', 7], [2, 1, 't|a|', 7], [3, 4, 'l|o|n', [11, 12, 11, 7]]], [[4, 3, '|o|', 7]]],                   // sin pantalón
-        [[[0, 2, 's m|E|g', 11], [2, 1, 'm|E|t', 11], [3, 1, 'm|i|', 12], [4, 1, '|a|', 14], [5, 2.7, 'm|o|r', [12, 11, 7]]], [[0, 2, 's m|E|g', 7], [2, 1, 'm|E|t', 7]]] ],   // smegmet mi amor
+        [[[0, 1.8, 'j|e|', 0], [3, 1.8, 'j|e|', 3], [6, 1.8, 'j|e|', [5, 3, 0]]]],                                                            // yeh yeh yeh
+        [[[0, 1, 'l|a|', 0], [1, 1, 'k|a|', 3], [2, 1, 'j|e|', 3], [3, 1, '|e|s', 3], [4, 2, 't|a|', 5], [6, 1.8, 'l|o|', [3, 0]]]],             // la calle está lo-
+        [[[0, 2.4, 'k|a|', [5, 7]], [3, 1, 't|u|', 7], [4, 1.6, 's|i|', 7], [6, .9, 't|u|', 5], [7, .9, 's|i|', 3]]],                           // -ca · tusi tusi
+        [[[0, 1.6, 's m|E|g', 3], [2, 2.6, 'm|E|t', [7, 5, 3]]], [[5, .8, 'b|o|', 7], [6, .8, 'b|o|', 7], [7, .8, 'b|o|', 7]]],                  // smegmet · bo bo bo!
+        [[[0, 1, '|u|m', 3], [1, 1, 'p|o|', 3], [2, 1, 'k|i|', 7], [3, 2.4, 't|o|', [8, 7]], [6, 1, 't|u|', 7], [7, .9, 's|i|', 5]]],            // un poquito tusi
+        [[[0, 1, 'k|o|', 7], [1, 1.6, 'J|o|', 8], [3, 1, 'k|o|', 7], [4, 1.6, 'J|o|', 5], [6, 1, 'k|o|', 3], [7, .9, 'J|o|', 0]]],              // coño coño coño
+        [[[0, 1, 'm|i|', 0], [1, 1, 'r|a|', 0], [2, 1, 'p|a|', 3], [3, 2, 'p|i|', 7], [5, 1, 'k|e|', 7], [6, 1.8, 'l|o|', [8, 7]]]],              // mira papi qué lo-
+        [[[0, 4.6, 'k|o|', [12, 11, 12, 11, 12, 7]]], [[5.4, 1.6, '|e i|', 12]]] ],                                                            // -cooooo · ey!
+      [
+        [[[0, 1, 't|u|', 0], [1, 1, 's|i|', 0], [2, 1, 't|u|', 0], [3, 1, 's|i|', 3], [4, 1, 't|u|', 3], [5, 1, 's|i|', 3], [6, 1, 't|u|', 7], [7, .9, 's|i|', 7]]],
+        [[[0, 1, 'k|o|', 7], [1, 3.6, 'J|o|', [8, 7, 5, 3]]], [[5.6, 1, 'X|a|', 7]]],
+        [[[0, 1, 'n|o|', 0], [1, 1, 't|e|', 0], [2, 1, 'b|a|', 3], [3, 2, 'j|a|s', 7], [5, 1, 'm|a|', 5], [6, 1.8, 'm|i|', [5, 3]]]],              // no te vayas mami
+        [[[0, 1, '|u|m', 0], [1, 1, 'p|o|', 0], [2, 1, 'k|i|', 3], [3, 3.6, 't|o|', [3, 5, 3, 0]]]],
+        [[[0, 1.6, 'd|u|', 7], [2, .9, 'r|o|', 7], [3, 1.6, 'd|u|', 7], [5, .9, 'r|o|', 5], [6, 1, 'd|u|', 3], [7, .9, 'r|o|', 3]], [[1.4, .7, 'b|o|', 7], [4.4, .7, 'b|o|', 7]]],
+        [[[0, 1, 't|u|', 7], [1, 1.6, 's|i|', 8], [3, 1, 't|u|', 7], [4, 1.6, 's|i|', 5], [6, 1, 't|u|', 3], [7, .9, 's|i|', 0]]],
+        [[[0, 1, 's|o|', 0], [1, 1, 'l|o|', 0], [2, 1, '|u|m', 3], [3, 1, 'p|o|', 3], [4, 1, 'k|i|', 7], [5, 2.6, 't|o|', [8, 7]]]],              // solo un poquito
+        [[[0, 1.6, 's m|E|g', 7], [2, 3.4, 'm|E|t', [12, 11, 12, 7, 3]]], [[6, 1.4, 'w|o|', 12]]] ],
     ],
     schranz: [   // de rave-MC roept, de meute brult terug
       [
@@ -191,7 +201,7 @@ const STEM = (() => {
   /* ---- de stemmen: base = boven de grondtoon van het genre, grid = wanneer hij mag inzetten (zestienden) ---- */
   const VOICE = {
     downtempo: { base: 12, grid: 8, size: 1.1, breath: .07, glide: .05, fall: .8, rev: .5, dly: .18, gain: .55 },
-    reggaeton: { base: 24, grid: 8, size: 1.12, breath: .015, glide: .006, rev: .3, dly: .22, gain: .5 },
+    reggaeton: { base: 12, grid: 8, size: 1.04, breath: .035, glide: .003, tilt: .7, drive: .06, hiss: .2, rev: .2, dly: .26, gain: .85 },
     schranz: { base: 19, grid: 4, size: 1.14, breath: .04, glide: .03, fall: 2.5, drive: .1, hiss: .33, rev: .18, dly: .1, gain: .95 },
     drill: { base: 12, grid: 8, size: 1.04, breath: .04, glide: .03, fall: .6, rev: .2, dly: .16, gain: 1 },
   };
@@ -210,8 +220,8 @@ const STEM = (() => {
     if (g === 'downtempo') {
       if (K) [[-.8, 0, 1.02], [.8, 1, 1.15], [-.35, 2, 1.2], [.35, 0, .9]].forEach(([pan, k, size], i) => add(K, { size, breath: .12, hiss: .12, tone: h => up(fit(base + 12 + h - 7, root, CHORD), k) }, pan, .42, i * .02));
     } else if (g === 'reggaeton') {
-      if (L.length) { add(L, { size: 1.18, hiss: .08, tone: (h, s) => up(lead(h, s), 1) }, -.5, .3); add(L, { size: 1, hiss: .08, tone: (h, s) => lead(h, s) - 12 }, .5, .28); }   // hij zingt met zichzelf mee
-      if (K) [[-.8, 0, 1.04], [.8, 1, 1.15], [-.35, 2, 1.22], [.35, 0, .98]].forEach(([pan, k, size], i) => add(K, { size, hiss: .12, breath: .05, tone: h => up(fit(base + h - 5, root, CHORD), k) }, pan, .42, i * .009));   // het koortje
+      if (L.length) { add(L, { tone: (h, st) => lead(h, st) + .09 }, -.45, .3, .011); add(L, { size: 1.04, hiss: .06, tone: (h, st) => up(lead(h, st), 2) }, .5, .17); }   // dubbel ingezongen, en een dun laagje erboven
+      if (K) [[.65, 0, .94], [-.65, 1, 1.02]].forEach(([pan, k, size], i) => add(K, { size, hiss: .2, breath: .08, drive: .3, fall: 1.5, tone: h => up(fit(base + 5 + h, root, CHORD), k) }, pan, .5, i * .012));   // zijn maten
     } else if (g === 'schranz') {
       if (K) [[-.85, 0, .92], [.85, 7, 1.2], [-.4, 3, 1.1], [.4, 12, 1.28], [0, 0, 1]].forEach(([pan, k, size], i) => add(K, { size, breath: .1, drive: .4 + rough * .8, hiss: .22, fall: 3 + i * .4, tone: h => root + 12 + pitch + k + h + [.15, -.2, .25, -.1, 0][i] }, pan, .4, [0, .014, .022, .009, .004][i]));   // de meute, net niet gelijk
     } else {
@@ -222,7 +232,7 @@ const STEM = (() => {
   }
   // in een eigen draad alvast uitrekenen wat straks nodig is; lukt dat niet, dan gebeurt het ter plekke
   const busy = new Set(); let wk = null;
-  if (typeof document !== 'undefined') try { wk = new Worker('stem.js?v=4'); wk.onmessage = e => { busy.delete(e.data.k); if (!cache.has(e.data.k)) cache.set(e.data.k, e.data.r); if (cache.size > 14) cache.delete(cache.keys().next().value); }; wk.onerror = () => { wk = null; }; } catch (e) { wk = null; }
+  if (typeof document !== 'undefined') try { wk = new Worker('stem.js?v=6'); wk.onmessage = e => { busy.delete(e.data.k); if (!cache.has(e.data.k)) cache.set(e.data.k, e.data.r); if (cache.size > 14) cache.delete(cache.keys().next().value); }; wk.onerror = () => { wk = null; }; } catch (e) { wk = null; }
   else onmessage = e => { const r = chunk(...e.data); postMessage({ k: name(e.data), r }); };
   const warm = (...a) => { const k = name(a); if (wk && !cache.has(k) && !busy.has(k)) { busy.add(k); wk.postMessage(a); } };
   return { render, chunk, warm, fit, LINES, VOICE, CHORD };
