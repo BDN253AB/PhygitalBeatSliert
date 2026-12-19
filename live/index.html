@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>PhygitalBeatSliert Live</title>
+<link rel="stylesheet" href="live.css?v=1">
+</head>
+<body>
+<canvas id="cv" aria-label="Live-machine: vier genres die doorlopen"></canvas>
+<div id="safe" aria-hidden="true"></div>
+<div id="klaar" hidden>
+  <audio id="band"></audio>
+  <button id="luister" aria-label="Luister terug"><svg viewBox="0 0 24 24"><path id="luisterP" d="M7 4l13 8-13 8z"/></svg></button>
+  <button id="bewaar" aria-label="Bewaar als mp3">mp3</button>
+  <button id="opnieuw" aria-label="Nieuwe track beginnen"><svg viewBox="0 0 24 24"><path d="M12 5a7 7 0 1 0 6.6 4.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M11 1l6 4-6 4z"/></svg></button>
+</div>
+<div id="hulp" hidden><div class="in">
+<h4>De machine</h4><ul>
+<li>Vier bellen, vier genres. Ze lopen altijd alle vier mee; alleen oplichtende vormen klinken.</li>
+<li>Tik op een bel: dat genre neemt het over bij de volgende maat. Tik op een vorm: aan of uit, dus je mengt de genres door elkaar.</li>
+<li>Er speelt één kick en één bas tegelijk: een nieuwe neemt het over.</li></ul>
+<h4>Een vorm</h4><ul>
+<li>Omhoog slepen of scrollen: harder. Opzij slepen: scherper.</li>
+<li>Ver slepen scheurt hem los. Op een andere vorm: die krijgt zijn ritme. In het niets: uit.</li></ul>
+<h4>De grote ring</h4><ul>
+<li>De 16 puntjes zijn het ritme: tik of veeg. Scrollen schuift het ritme op.</li>
+<li>Aan het knopje draaien: toon. In het midden tikken: live meespelen, dat wordt meteen opgenomen in het ritme.</li>
+<li>De vier schuiven: volume, karakter, filter, ruimte.</li>
+<li>De losse vondsten zijn ritmes uit de verzameling: sleep ze op een vorm.</li></ul>
+<h4>De vier knoppen</h4><ul>
+<li>Kegel: vasthouden bouwt op, loslaten is de klap. Blokjes: hakken. Gat: drums weg. Mond: smegmet.</li></ul>
+<h4>Klaar</h4><ul><li>De knop met de ring: start, en daarna stop en finish. De ring is na een minuut rond, maar je gaat door zolang je wilt. Daarna kun je luisteren en de mp3 bewaren.</li>
+<li>Toetsen: spatie start en finish, 1 t/m 4 genres, Q W E R de knoppen.</li></ul>
+</div></div>
+<script src="../zaden.js?v=1"></script>
+<script src="../bouwer.js?v=20261219a"></script>
+<script src="live.js?v=3"></script>
+</body>
+</html>

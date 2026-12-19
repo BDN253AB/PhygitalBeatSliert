@@ -3116,4 +3116,7 @@ function outLevel() {
 }
 window.BOUWER = { open, close, feed, setDb, setDownloads, isOpen: () => isOpen, level: outLevel, _dbg: () => ({ sel, T, cam, curCam, gal, rec, seedList, versions, saveVersion, loadVersion, recClick, expCam,
   pos: T.sections.map(s => s.layers.map(l => { const v = vis.layer(l); return [l.type, Math.round((v.x - curCam.x) * curCam.zoom + W / 2), Math.round((v.y - curCam.y) * curCam.zoom + H * curCam.cy)]; })) }) };
+// doorgeefluik voor de live-machine (map live/): dezelfde klanken en vormen, de bouwer zelf verandert er niet door
+BOUWER.kit = { get ac() { return ac; }, get out() { return out; }, buses: () => ({ drum: drumBus, music: musicBus, rev: revIn, dly: dlyIn }), setT: x => { T = x; }, setRim: c => { rimC = c; },
+  audio, applyRaw, INST, DIRS, DIR_ORDER, TYPES, SWEET, FILLS, STYLE, C, W3, K3, vis, drawElem, drawCell, drawSpine, drawSeed: drSeed, seedLook, background, bgState, ball, rgba, mixc, rngFrom, seedFromPattern, noiseHit, clamp, lerp };
 })();
