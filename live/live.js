@@ -100,6 +100,7 @@ function findKey() {                 // de bas bepaalt de toonsoort en het hele 
   if (k && k !== key) { const q = G.cells && G.cells[k]; K.bgState.from = key; K.bgState.t = performance.now() / 1000; K.bgState.x = q ? q.x : W / 2; K.bgState.y = q ? q.y : H / 2; key = k; T.dir = k; }
 }
 function takeover(g, t) {
+  front = g;
   for (const s of shapes) { s.on = s.g === g; apply(s, t); }
   T.bpm = DIRS[g].bpm; delays(); findKey();
 }
@@ -303,7 +304,7 @@ function restart() {                 // terug naar een schone machine; wat je al
     if (rec && !rec.closed) { rec.quiet = true; recStop(t + .5); }
   }
   if (K.ac) hush(now()); run = null; pending = null; dreunOn = false; strip = []; state = 'stil'; for (const k in pads) pads[k] = 0; ptr.clear();
-  JSON.parse(fresh || snap()).forEach((o, i) => { Object.assign(shapes[i], o); vis.layer(shapes[i]).pq.length = 0; }); freshTunes(); fresh = snap(); preview(null); for (const k of DIR_ORDER) genres[k].vol = .7; sel = byId('downtempo', 'perc');
+  JSON.parse(fresh || snap()).forEach((o, i) => { Object.assign(shapes[i], o); vis.layer(shapes[i]).pq.length = 0; }); freshTunes(); fresh = snap(); preview(null); for (const k of DIR_ORDER) genres[k].vol = .7; sel = byId('downtempo', 'perc'); front = 'downtempo';
   T.bpm = 100; setRaw(.5); findKey(); if (K.ac) { applyAll(); delays(); flash(now(), .7); }
 }
 function finish() { if (state === 'speelt') { state = 'sluit'; for (const k in pads) pads[k] = 0; } }
@@ -387,7 +388,8 @@ function resize() {
   G.strip = { x0: G.tempo.x + dr + 18, x1: G.raw.x - dr - 18, y: top + dr + 4 };
   const y0 = top + dr * 2 + 16, usable = bot - y0;
   if (tall) {
-    const rowH = usable * .235; DIR_ORDER.forEach((k, i) => cell(k, W * (i % 2 ? .75 : .25) + [4, -2, -3, 2][i], y0 + rowH * ((i >> 1) + .5) + [-4, 6, 2, 9][i], W * .213, rowH * .43));
+    const rowH = usable * .235, mr = Math.min(W * .105, usable * .052), my = y0 + mr + 2;      // één genre in beeld; de andere drie zijn kleine bellen erboven
+    G.slots = { big: [W * .5, y0 + mr * 2 + 16 + (rowH * 2 - mr * 2 - 10) * .5, W * .43, (rowH * 2 - mr * 2 - 14) * .5], mini: [.2, .5, .8].map((u, i) => [W * u, my + [2, -3, 3][i], W * .115, mr]) }; DIR_ORDER.forEach(k => cell(k, ...slotOf(k)));
     const pR = Math.min(W * .225, usable * .13), cy = y0 + rowH * 2 + pR + 22; G.ring = { x: pR + 26, y: cy, r: pR };
     const sx = G.ring.x + pR + 46, sw = (W - 24 - sx) / 3; G.slid = [0, 1, 2, 3].map(i => ({ x: sx + sw * i, y0: cy - pR * .9 + [6, -5, 3, -2][i], y1: cy + pR * .72 + [0, 7, -4, 5][i] }));
     const yb = bot - Math.min(40, W * .1), sy = (cy + pR + yb - 44) / 2 + 6; G.again = { x: W * .1, y: sy, r: 18 }; G.dreun = { x: W * .82, y: sy - 3, r: Math.min(34, W * .085) }; G.seeds = seeds.map((_, i) => ({ x: W * (.27 + i * .15), y: sy + [5, -5, 3][i], r: 15 }));
@@ -402,8 +404,9 @@ function resize() {
   }
   place(0, 1);
 }
+let front = 'downtempo'; const slotOf = k => k === front ? G.slots.big : G.slots.mini[DIR_ORDER.filter(x => x !== front).indexOf(k)], mini = k => G.tall && k !== front;
 function place(pt, e) {              // de bellen ademen; wie leidt komt naar voren, wie zwijgt zakt weg
-  for (const k of DIR_ORDER) { const c = G.cells[k], lit = shapes.some(s => s.g === k && s.on), to = k === key && lit ? 1.13 : lit ? 1 : .88; c.k += (to - c.k) * e; const m = c.rx * c.k * 1.12 + 8; c.x = clamp(c.hx, m, W - m) + Math.sin(pt * .31 + c.hx) * 3; c.y = c.hy + Math.sin(pt * .37 + c.hx * 2) * 4; }
+  for (const k of DIR_ORDER) { const c = G.cells[k], lit = shapes.some(s => s.g === k && s.on), to = G.tall ? (k === front ? 1 : lit ? 1.06 : .94) : k === key && lit ? 1.13 : lit ? 1 : .88; if (G.tall) { const q = slotOf(k), u = Math.min(1, e * 1.6); c.hx += (q[0] - c.hx) * u; c.hy += (q[1] - c.hy) * u; c.rx += (q[2] - c.rx) * u; c.ry += (q[3] - c.ry) * u; } c.k += (to - c.k) * e; const m = G.tall ? c.rx * c.k + 6 : c.rx * c.k * 1.12 + 8; c.x = clamp(c.hx, m, W - m) + Math.sin(pt * .31 + c.hx) * 3; c.y = c.hy + Math.sin(pt * .37 + c.hx * 2) * 4; }
   for (const s of shapes) { const c = G.cells[s.g], lv = vis.layer(s); s.x = c.x + s.spot[0] * c.rx * c.k; s.y = c.y + s.spot[1] * c.ry * c.k - s.pitch / 12 * c.ry * .12; lv.x = s.x; lv.y = s.y; lv.spawn = 1; }
 }
 const shapeR = s => { const c = G.cells[s.g]; return Math.min(c.rx * .23, c.ry * .25) * c.k * (.5 + s.size * .85) * (s.type === 'tik' || s.type === 'melodie' ? .9 : 1); };
@@ -411,7 +414,8 @@ const PA = p => -Math.PI / 2 + p / 12 * 2.45;                       // toon → 
 const unview = (x, y) => [(x - view.x) / view.z + view.x, (y - view.y) / view.z + view.y];   // schermpunt → punt in het ingezoomde beeld
 
 /* ================= 6. beeld ================= */
-let last = 0, dim = 0, shake = 0, NOW = 0, hover = null, chopV = 0, gatV = 0;
+const zacht = matchMedia('(prefers-reduced-motion: reduce)').matches, oog = { x: 0, w: 0 }, fx = { k: 0, tot: 0, duur: 1, x: 0, y: 0, laatst: 0, tel: -1 }, vliegers = [];
+let fl = 0, last = 0, dim = 0, shake = 0, NOW = 0, hover = null, chopV = 0, gatV = 0;
 const links = new Map(), foc = { v: 0, set: new Set() };
 function withDir(k, fn) { const o = T.dir; T.dir = k; try { fn(); } finally { T.dir = o; } }
 // vrije vormen: elke ronding krijgt een eigen, langzaam bewegende afwijking
@@ -459,7 +463,7 @@ function frame() {
   for (const s of shapes) { const lv = vis.layer(s);
     while (lv.pq.length && lv.pq[0][0] <= t) { const v = lv.pq.shift()[1]; if (s.on) { lv.pulse = Math.max(lv.pulse, v); lv.hitAt = pt; lv.hits = (lv.hits || 0) + 1; if (KICKS[s.type]) { shake = Math.max(shake, .35 + s.size * .65); vis.sec(genres[s.g].cell).bump = 1; } } }
     lv.pulse *= Math.pow(s.type === 'akkoord' || s.type === 'bas' ? .93 : .82, k60); lv.tt += dt * (s.on && state === 'speelt' ? .25 + lv.pulse * 2.6 : .12); lv.stx *= Math.pow(.8, k60); lv.sty *= Math.pow(.8, k60); }
-  shake *= Math.pow(.84, k60); let fl = 0; for (let i = flashes.length - 1; i >= 0; i--) { const e = t - flashes[i][0]; if (e > 1.2) flashes.splice(i, 1); else if (e >= 0) fl = Math.max(fl, flashes[i][1] * Math.pow(1 - e / 1.2, 2)); }
+  shake *= Math.pow(.84, k60); fl = 0; for (let i = flashes.length - 1; i >= 0; i--) { const e = t - flashes[i][0]; if (e > 1.2) flashes.splice(i, 1); else if (e >= 0) fl = Math.max(fl, flashes[i][1] * Math.pow(1 - e / 1.2, 2)); }
   dim += ((state === 'klaar' ? 1 : 0) - dim) * ez(.12); chopV += ((run && run.hak ? 1 : 0) - chopV) * ez(.35); gatV += ((pads.gat && run ? 1 : 0) - gatV) * ez(.16);
   dreunBeat(t, k60, ez); place(pt, ez(.08)); coachStep(pt, dt);
   // wat wordt er nu aangeraakt, en waar werkt dat op?
@@ -475,30 +479,40 @@ function frame() {
   for (const [id, q] of links) { q.v += ((seen.has(id) ? q.want : 0) - q.v) * ez(.16); if (q.v < .02 && !seen.has(id)) links.delete(id); }
   for (const s of shapes) s.hl += ((marked.has(s) ? 1 : 0) - s.hl) * ez(.18);
   // camera: duikt naar het leidende genre, veert op de kick, kruipt dichterbij tijdens een opbouw
-  const hd = head(), L = STYLE[key], bu = buildU(t), lead = G.cells[key], cz = 1 + shake * .022 + bu * .085 + fl * .06 + (run ? .012 + .01 * Math.sin(pt * .4) : 0);
+  const hd = head(), L = STYLE[key], bu = buildU(t), lead = G.cells[key], cz = 1 + shake * .034 + bu * .11 + fl * .085 + foc.v * .01 + (run ? .012 + .01 * Math.sin(pt * .4) : 0);
   view.z += (cz - view.z) * ez(.4); view.x += (lerp(W / 2, lead.x, .25) - view.x) * ez(.05); view.y += (lerp(H / 2, lead.y, .4) - view.y) * ez(.05);
-  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalAlpha = 1; K.setRim(mixc(L.glow, W3, .35)); K.background(g, W, H, pt, 0, G.tall);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalAlpha = 1; K.setRim(mixc(L.glow, W3, .35)); oog.x += (oog.w - oog.x) * ez(.06); K.background(g, W, H, pt, (oog.x + Math.sin(pt * .2) * .4) * W * 1.4, G.tall); director(pt, t);
   g.setTransform(dpr * view.z, 0, 0, dpr * view.z, view.x * (1 - view.z) * dpr, view.y * (1 - view.z) * dpr);
   drawCords(); for (const k of DIR_ORDER) drawGenre(k, hd, pt, t);
-  const sc = mixc(STYLE[sel.g].col[sel.type], W3, .15); tether(G.ring, sel, sc, .3, 2, false);                        // gekozen vorm hangt altijd zichtbaar aan de ring
+  const sc = mixc(STYLE[sel.g].col[sel.type], W3, .15); if (!mini(sel.g)) tether(G.ring, sel, sc, .3, 2, false);                        // gekozen vorm hangt altijd zichtbaar aan de ring
   for (const [id, q] of links) if (q.v > .02) tether(q.a, q.b, /^(s\d|toon|stap|speel|teken|wissel|zaad)/.test(id) ? sc : id.startsWith('raw') ? C.hot : id.startsWith('tempo') ? C.lemon : mixc(L.glow, W3, .3), q.v, q.n, true);
-  drawCrowd(pt); drawStrip(t, pt); drawSliders(sc); drawRing(hd, pt); drawSeeds(pt); drawDials(pt); drawDreun(pt); drawPads(pt, t);
+  vliegen(pt); drawCrowd(pt); drawStrip(t, pt); drawSliders(sc); drawRing(hd, pt); drawSeeds(pt); drawDials(pt); drawDreun(pt); drawPads(pt, t);
   if (dim > .01) { g.fillStyle = `rgba(5,1,12,${dim * .8})`; g.fillRect(-50, -50, W + 100, H + 100); if (state === 'klaar') drawStrip(t, pt, true); }
   drawStop(pt, t);
   for (const d of ptr.values()) if (d.k === 'carry') { const to = d.to && (d.to.k === 'shape' ? d.to.s : d.to.k === 'ring' ? G.ring : d.to.k === 'cell' && d.s ? byId(d.to.g, d.s.type) : null); if (to && to !== d.s) tether(d, to, d.s ? STYLE[d.s.g].col[d.s.type] : C.mint, 1, 1, true); d.s ? drawShape(d.s, d.x, d.y, 30) : seedAt(d.seed, d.x, d.y, 24, pt); }
   if (fl > .01) { g.globalCompositeOperation = 'lighter'; g.fillStyle = rgba(mixc(L.glow, W3, .4), fl * .42); g.fillRect(-50, -50, W + 100, H + 100); g.globalCompositeOperation = 'source-over'; }
   drawCoach(pt);
-  if (lens) { paintMap(bu); lens({ res: [W, H], mid: [view.x, view.y], t: pt % 600, grain: .07 + T.raw * T.raw * .3 + bu * .4 + shake * .06 * T.raw + gatV * .12, disp: 2 + T.raw * 1.6 + shake * T.raw * 2.2, chop: chopV, chroma: shake * T.raw * 2.4 + bu * 1.5 + fl * 4 + chopV * 2.2, zoom: bu * .07 + fl * .16 + shake * .012, far: clamp(Math.min(W, H) / 36, 11, 24) }); }
+  if (lens) { paintMap(bu); const sh = (shake * (1.8 + T.raw * 4) + thump * 4.5 + bu * bu * 4) * (zacht ? .2 : 1) * clamp(W / 900, .6, 1), q = fx.k && pt < fx.tot; lens({ shk: [Math.sin(pt * 71) * sh, Math.cos(pt * 59 + 1) * sh], rol: Math.sin(pt * 47) * sh * .0011, gloed: .42 + shake * .2 + fl * .4, fk: q ? fx.k : 0, fa: q ? clamp((fx.tot - pt) / fx.duur * 1.6, 0, 1) * (zacht ? .07 : .2) : 0, fp: [fx.x, fx.y], k1: L.glow.map(v => v / 255), k2: L.neb[1].map(v => v / 255),  res: [W, H], mid: [view.x, view.y], t: pt % 600, grain: .07 + T.raw * T.raw * .3 + bu * .4 + shake * .06 * T.raw + gatV * .12, disp: 2 + T.raw * 1.6 + shake * T.raw * 2.2, chop: chopV, chroma: shake * T.raw * 2.4 + bu * 1.5 + fl * 4 + chopV * 2.2, zoom: bu * .07 + fl * .16 + shake * .012, far: clamp(Math.min(W, H) / 36, 11, 24) }); }
+}
+/* ---- onverwacht: op de tel, maar je weet niet wanneer en niet wat. Alleen in het donker eromheen, zodat je blijft zien wat je doet; nooit sneller dan ongeveer twee keer per seconde ---- */
+function flits(v = 1) { if (NOW - fx.laatst < .6) return; fx.laatst = NOW; fx.k = (fx.k + (Math.random() * 3 | 0)) % 4 + 1; fx.duur = (.35 + Math.random() * .5) * (v > .8 ? 1.3 : 1); fx.tot = NOW + fx.duur; fx.x = (Math.random() - .5) * .7; fx.y = (Math.random() - .5) * .6; }
+function vlieg() { const l = shapes.filter(s => s.on); if (vliegers.length > 1 || !l.length) return; vliegers.push({ s: l[Math.random() * l.length | 0], t: NOW, a: Math.random() * TAU, d: .9 + Math.random() * .5 }); }
+function director(pt, t) {
+  if (!run || run.over || !run.times.length) { fx.tel = -1; return; } if (fl > .6) flits(fl); let st = -1; for (const x of run.times) if (x[0] <= t) st = x[1]; const tel = st >> 2; if (st < 0 || tel === fx.tel) return; fx.tel = tel;
+  const gek = (.04 + T.raw * .08 + (run.dreun ? .12 : 0) + buildU(t) * .2 + (tel % 8 === 7 ? .14 : 0)) * (zacht ? .3 : 1), d = Math.random(); if (d < gek) flits(); else if (d < gek * 1.7) vlieg();
+}
+function vliegen(pt) {               // een klinkende vorm die vlak langs de camera scheert
+  for (let i = vliegers.length - 1; i >= 0; i--) { const q = vliegers[i], u = (pt - q.t) / q.d; if (u >= 1) { vliegers.splice(i, 1); continue; } const e = u * u, m = Math.min(W, H); g.save(); g.translate(W / 2 + Math.cos(q.a) * W * (.08 + e * .7), H * .42 + Math.sin(q.a) * H * (.06 + e * .6)); g.rotate(u * 3); g.globalAlpha = Math.sin(u * Math.PI) * .55; drawShape({ ...q.s, room: 0, pitch: 0 }, 0, 0, m * (.02 + e * .3)); g.restore(); }
 }
 // de scherptekaart: wat telt is scherp, de rest raakt uit beeld
 const near2 = k => hover && (hover.g === k || (hover.s && hover.s.g === k));
-const sblur = s => clamp((s.on ? Math.max(0, .5 - s.filt) * 1.7 : near2(s.g) ? .06 : coachOn('aan') && s.g === key ? .03 : .21) + (DRUMS[s.type] ? gatV * .9 : 0) + foc.v * (foc.set.has(s) ? 0 : .34), 0, 1);
+const sblur = s => clamp((mini(s.g) ? .02 : s.on ? Math.max(0, .5 - s.filt) * 1.7 : near2(s.g) ? .06 : coachOn('aan') && s.g === key ? .03 : .27) + (DRUMS[s.type] ? gatV * .9 : 0) + foc.v * (foc.set.has(s) ? 0 : .42), 0, 1);
 const snoise = s => s.on ? Math.max(0, s.filt - .5) * .9 + Math.max(0, s.edge - .55) * .5 : 0;
 function spot(x, y, r, b, n, w) { const k = map.width / W, X = ((x - view.x) * view.z + view.x) * k, Y = ((y - view.y) * view.z + view.y) * k, q = mg.createRadialGradient(X, Y, 0, X, Y, r * k), c = `${clamp(b, 0, 1) * 255 | 0},${clamp(n, 0, 1) * 255 | 0},${clamp(w, 0, 1) * 255 | 0}`; q.addColorStop(0, `rgba(${c},1)`); q.addColorStop(.68, `rgba(${c},1)`); q.addColorStop(1, `rgba(${c},0)`); mg.fillStyle = q; mg.beginPath(); mg.arc(X, Y, r * k, 0, TAU); mg.fill(); }
 function paintMap(bu) {
-  const b0 = clamp(.1 + bu * .7, 0, 1); mg.fillStyle = `rgb(${b0 * 255 | 0},0,${bu * 60 | 0})`; mg.fillRect(0, 0, map.width, map.height);
-  for (const k of DIR_ORDER) { const c = G.cells[k], lit = shapes.some(s => s.g === k && s.on), b = (k === key && lit ? 0 : lit ? .08 : near2(k) ? .05 : .17) + foc.v * .17 + bu * (k === key ? .1 : .6); spot(c.x, c.y, Math.max(c.rx, c.ry) * c.k * 1.12, b, 0, vis.sec(genres[k].cell).bump * .25); }
-  for (const s of [...shapes].sort((a, b) => a.hl - b.hl || a.on - b.on)) spot(s.x, s.y, shapeR(s) * 1.9, sblur(s), snoise(s), s.edge * vis.layer(s).pulse * .5);
+  const b0 = clamp(.16 + bu * .7, 0, 1); mg.fillStyle = `rgb(${b0 * 255 | 0},0,${bu * 60 | 0})`; mg.fillRect(0, 0, map.width, map.height);
+  for (const k of DIR_ORDER) { const c = G.cells[k], lit = shapes.some(s => s.g === k && s.on), b = (mini(k) || (G.tall && k === front) ? 0 : k === key && lit ? 0 : lit ? .08 : near2(k) ? .05 : .17) + foc.v * .17 + bu * (k === key ? .1 : .6); spot(c.x, c.y, Math.max(c.rx, c.ry) * c.k * 1.12, b, 0, vis.sec(genres[k].cell).bump * .25); }
+  for (const s of [...shapes].sort((a, b) => a.hl - b.hl || a.on - b.on)) if (!mini(s.g)) spot(s.x, s.y, shapeR(s) * 1.9, sblur(s), snoise(s), s.edge * vis.layer(s).pulse * .5);
   const R = G.ring; spot(R.x, R.y, R.r * 1.5, 0, 0, 0); spot(R.x, R.y, R.r * .62, sel.filt < .5 ? (.5 - sel.filt) * 1.7 : 0, snoise(sel), sel.edge * .25);
   G.slid.forEach(b => spot(b.x, (b.y0 + b.y1) / 2, (b.y1 - b.y0) * .72, 0, 0, 0)); spot(G.slid[2].x, headY(2), 24, Math.max(0, .5 - sel.filt) * 1.5, Math.max(0, sel.filt - .5), 0);
   for (const b of [...G.pads, G.dreun, G.begin, G.stop, G.tempo, G.raw, ...G.seeds, G.again]) spot(b.x, b.y, b.r * 1.9, 0, 0, 0);
@@ -558,6 +572,11 @@ function drawShape(s, x, y, r) {
   });
 }
 function drawCords() {               // de vier genres zijn één doorlopende sliert
+  if (G.tall) {                      // telefoon: de kleine bellen als kralen aan een draad, het grote genre aan zijn eigen draad
+    const row = DIR_ORDER.filter(mini).map(k => [k, G.cells[k]]).sort((a, b) => a[1].x - b[1].x), seg = (a, b, k, w) => { const f = cord(a, b, k.length, 3); g.beginPath(); for (let j = 0; j <= 10; j++) g.lineTo(...f(j / 10)); g.lineCap = 'round'; g.strokeStyle = rgba(STYLE[k].glow, .22); g.lineWidth = w * 3; g.stroke(); g.strokeStyle = rgba(STYLE[k].glow, .75); g.lineWidth = w; g.stroke(); };
+    let p = { x: -20, y: row[0][1].y + 6 }; for (const [k, c] of row) { const e = c.rx * c.k * .96; seg(p, { x: c.x - e, y: c.y }, k, 2); p = { x: c.x + e, y: c.y }; } seg(p, { x: W + 20, y: p.y - 6 }, row[2][0], 2);
+    const c = G.cells[front], e = c.rx * c.k * .96; seg({ x: -20, y: c.y + 8 }, { x: c.x - e, y: c.y }, front, 3.5); seg({ x: c.x + e, y: c.y }, { x: W + 20, y: c.y - 8 }, front, 3.5); return;
+  }
   DIR_ORDER.forEach((k, i) => {
     const c = G.cells[k], e = c.rx * c.k * .96, n = G.cells[DIR_ORDER[i + 1]], lit = shapes.some(s => s.g === k && s.on), col = STYLE[k].glow;
     const line = (a, b, c1, c2) => {
@@ -587,7 +606,7 @@ function drawGenre(k, hd, pt, t) {
       const lv = vis.layer(s), r = shapeR(s) * (1 + s.hl * .3), col = STYLE[k].col[s.type];
       if (s.on && (lv.pulse > .06 || s.hl > .05)) glow(s.x, s.y, r * (1.7 + lv.pulse), col, .45 * lv.pulse + s.hl * .3);
       drawShape(s, s.x, s.y, r);
-      if (s === sel) { g.save(); g.setLineDash([3, 6]); g.lineDashOffset = -pt * 14; warc(s.x, s.y, r * 1.5 + 4, 0, TAU, 2, '#fff', s.n); g.restore(); }
+      if (s === sel && !mini(k)) { g.save(); g.setLineDash([3, 6]); g.lineDashOffset = -pt * 14; warc(s.x, s.y, r * 1.5 + 4, 0, TAU, 2, '#fff', s.n); g.restore(); }
       if (over === false && dropsOn(s)) warc(s.x, s.y, r * 1.6 + 5, 0, TAU, 3, '#fff', s.n + 1);
     }
   });
@@ -724,7 +743,7 @@ function drawDreun(pt) {
 /* ---- voordoen: alleen de eerste keer wijst een gloeidruppel wat je kunt doen. Doe je het na, of duurt het te lang, dan komt het volgende ---- */
 let coach = (() => { try { return localStorage.getItem('bp-live-gezien') ? null : { i: 0, t: 0, n: 0 }; } catch (e) { return { i: 0, t: 0, n: 0 }; } })();
 const did = {}, do1 = k => { did[k] = (did[k] || 0) + 1; };
-const COACH = ['begin', 'aan', 'vorm', 'stap', 'schuif', 'genre', 'mond', 'dreun'];
+const COACH = ['begin', 'aan', 'stap', 'schuif', 'genre'];      // alleen het hoognodige; de rest ontdek je
 function coachDone() { coach = null; try { localStorage.setItem('bp-live-gezien', '1'); } catch (e) {} }
 const asleep = () => ['kick', 'stem', 'bas', 'tik', 'klap', 'melodie', 'knal'].map(k => byId(key, k)).filter(s => !s.on);
 const coachOn = k => coach && COACH[coach.i] === k && coach.show;
@@ -740,11 +759,12 @@ function coachPlan(k) {              // waar gaat de druppel heen, en wat doet h
 }
 function coachStep(pt, dt) {
   if (!coach) return; const k = COACH[coach.i]; if (state === 'klaar' || state === 'sluit') { if (did.begin) coachDone(); return; }
-  const need = k === 'aan' ? 3 : 1, long = k === 'begin' ? 1e9 : k === 'aan' ? 40 : 11;
-  if ((did[k] || 0) >= need || coach.t > long || (k === 'aan' && !asleep().length)) { coach.i++; coach.t = -1.6; coach.show = false; if (coach.i >= COACH.length) coachDone(); return; }
+  const need = 1, long = k === 'begin' ? 1e9 : 2.6;
+  if ((did[k] || 0) >= need || coach.t > long || (k === 'aan' && !asleep().length)) { coach.i++; coach.t = -1.6; coach.n = 0; coach.show = false; if (coach.i >= COACH.length) coachDone(); return; }
   if (k !== 'begin' && state !== 'speelt') { coach.show = false; return; }
-  if (ptr.size) { coach.t = Math.min(coach.t, long - 4); coach.n = 0; coach.show = false; return; }                 // je bent zelf bezig: de druppel gaat opzij
-  coach.t += dt; coach.n += dt; const wait = k === 'begin' ? 1 : k === 'aan' && !did.aan ? 2.4 : 1; coach.show = coach.t > 0 && coach.n > wait; coach.u = ((coach.n - wait) % 2.8) / 2.8; coach.p = coach.show ? coachPlan(k) : null; if (!coach.p) coach.show = false;
+  if (ptr.size) { coach.t = Math.min(coach.t, 0); coach.n = 0; coach.show = false; return; }                 // je bent zelf bezig: de druppel gaat opzij
+  coach.t += dt; if (coach.t > 0) coach.n += dt; const wait = k === 'begin' ? 2 : .2; coach.show = coach.t > 0 && coach.n > wait && coach.n < wait + 2.2; coach.u = clamp((coach.n - wait) / 2.2, 0, 1);      // één keer voordoen is genoeg
+   coach.p = coach.show ? coachPlan(k) : null; if (!coach.p) coach.show = false;
 }
 // geen vinger maar een gloeidruppel: hij kringelt naar binnen, spat in de vorm, of hangt aan het vel en trekt het op en neer
 function coachAt(p, u) {
@@ -753,11 +773,7 @@ function coachAt(p, u) {
   const q = 1 - e(u / .4); return [p.x + Math.cos(u * 17 + 1) * q * 74, p.y + Math.sin(u * 17 + 1) * q * 60];
 }
 function drawCoach(pt) {
-  if (coachOn('aan')) for (const [i, s] of asleep().entries()) {                                                    // wat nog slaapt, kriebelt: haartjes die naar buiten groeien
-    const c = mixc(STYLE[s.g].col[s.type], W3, .45), r = shapeR(s) * 1.05; g.strokeStyle = rgba(c, .75); g.lineCap = 'round';
-    for (let j = 0; j < 13; j++) { const a = j / 13 * TAU + s.n + Math.sin(pt * .7 + j) * .12, p = Math.pow(.5 + .5 * Math.sin(pt * 4.2 - i * 1.3 - j * .9), 2), l = r * (.12 + p * .5), b = a + Math.sin(pt * 3 + j * 2) * .25; g.lineWidth = 1 + p * 2.4; g.beginPath(); g.moveTo(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r); g.quadraticCurveTo(s.x + Math.cos(a) * (r + l * .6), s.y + Math.sin(a) * (r + l * .6), s.x + Math.cos(b) * (r + l), s.y + Math.sin(b) * (r + l)); g.stroke(); if (p > .8) fillBlob(s.x + Math.cos(b) * (r + l), s.y + Math.sin(b) * (r + l), 2.6, j, rgba(c, .9)); }
-  }
-  if (!coach || !coach.show || !coach.p) return; const p = coach.p, u = coach.u, z = G.tall ? .8 : 1, [x, y] = coachAt(p, u), C1 = C.lime, C2 = C.hot;
+  if (!coach || !coach.show || !coach.p) return; const p = coach.p, u = coach.u, z = G.tall ? .5 : .62, [x, y] = coachAt(p, u), C1 = mixc(STYLE[key].glow, W3, .6), C2 = STYLE[key].glow; g.save(); g.globalAlpha = .7;
   const fade = clamp((1 - u) / .12, 0, 1);
   if (p.drag) {                      // het vel rekt mee met de druppel
     const on = clamp((u - .2) / .08, 0, 1) * clamp((.9 - u) / .08, 0, 1), o = p.y - y, d = Math.abs(o) / p.drag, up = -Math.PI / 2 * Math.sign(o || 1);
@@ -765,12 +781,12 @@ function drawCoach(pt) {
       g.beginPath(); for (let i = 0; i <= 40; i++) { const a = P[i % 40], b = P[(i + 1) % 40], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; i ? g.quadraticCurveTo(a[0], a[1], mx, my) : g.moveTo(mx, my); } g.closePath(); g.fillStyle = rgba(C1, .13 * on); g.fill(); g.lineWidth = 3.5; g.strokeStyle = rgba(C1, .95 * on); g.stroke(); }
     if (on > 0) for (const q of [-1, 1]) for (let i = 1; i < 4; i++) { const v = (pt * 1.1 + i / 3) % 1; fillBlob(p.x + (p.s ? p.r * 1.75 : 22) + Math.sin(i * 2 + pt * 3) * 3, p.y + q * (4 + v * p.drag * 1.2), (4.5 - v * 3) * z, i, rgba(q < 0 ? C1 : C2, on * (1 - v))); }   // omhoog meer, omlaag minder
   } else if (u > .38) {              // de druppel spat: slierten schieten eruit en vallen terug
-    const v = (u - .38) / .5; if (v < 1) for (let i = 0; i < 11; i++) { const a = i / 11 * TAU + Math.sin(i * 7) * .25, l = p.r * (.75 + .55 * Math.abs(Math.sin(i * 4.7))) * Math.sin(Math.pow(v, .55) * Math.PI) * 1.25, r0 = p.r * .55, b = a + Math.sin(i * 3 + v * 4) * .22, c = i % 3 ? C1 : C2, X = p.x + Math.cos(b) * (r0 + l), Y = p.y + Math.sin(b) * (r0 + l);
+    const v = (u - .38) / .5; if (v < 1) for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + Math.sin(i * 7) * .25, l = p.r * .6 * (.75 + .55 * Math.abs(Math.sin(i * 4.7))) * Math.sin(Math.pow(v, .55) * Math.PI) * 1.25, r0 = p.r * .55, b = a + Math.sin(i * 3 + v * 4) * .22, c = i % 3 ? C1 : C2, X = p.x + Math.cos(b) * (r0 + l), Y = p.y + Math.sin(b) * (r0 + l);
       g.strokeStyle = rgba(c, 1 - v * v); g.lineCap = 'round'; g.lineWidth = (6 - 4 * v) * z; g.beginPath(); g.moveTo(p.x + Math.cos(a) * r0, p.y + Math.sin(a) * r0); g.quadraticCurveTo(p.x + Math.cos(a) * (r0 + l * .6), p.y + Math.sin(a) * (r0 + l * .6), X, Y); g.stroke(); fillBlob(X, Y, (5.5 - 3 * v) * z, i, rgba(mixc(c, W3, .4), 1 - v * v)); }
   }
-  const body = p.drag ? fade : clamp((.46 - u) / .06, 0, 1); if (body <= 0) return;
+  const body = p.drag ? fade : clamp((.46 - u) / .06, 0, 1); if (body <= 0) { g.restore(); return; }
   for (let j = 13; j; j--) { const [a, b] = coachAt(p, Math.max(0, u - j * .011)); fillBlob(a, b, (10.5 - j * .72) * z * body, j + 3, rgba(mixc(C1, C2, j / 13), body * (1 - j / 16))); }   // staart
-  glow(x, y, 40 * z, C1, .5 * body); fillBlob(x, y, 15 * z * body, 9, '#12042a'); bead(x, y, 12.5 * z * body, C1, 9); fillBlob(x + Math.cos(pt * 5) * 3, y + Math.sin(pt * 4) * 3, 4.6 * z * body, 5, rgba(C2)); g.globalAlpha = 1;
+  glow(x, y, 40 * z, C1, .5 * body); fillBlob(x, y, 15 * z * body, 9, '#12042a'); bead(x, y, 12.5 * z * body, C1, 9); fillBlob(x + Math.cos(pt * 5) * 3, y + Math.sin(pt * 4) * 3, 4.6 * z * body, 5, rgba(C2)); g.restore();
 }
 
 /* ================= 7. bediening ================= */
@@ -789,7 +805,7 @@ function hit(x, y) {
   if (d < R.r * .48) return { k: 'speel' }; if (d < R.r * .84) return { k: 'toon', b: R }; if (d < R.r * 1.22) return { k: 'stap', i: Math.round(((Math.atan2(y - R.y, x - R.x) + Math.PI / 2) / TAU * 16 + 16)) % 16 };
   for (let i = 0; i < 4; i++) { const b = G.slid[i]; if (Math.abs(x - b.x) < 21 && y > b.y0 - 20 && y < b.y1 + 42) return { k: 'schuif', i }; }
   for (let i = 0; i < G.seeds.length; i++) if (near(G.seeds[i], x, y, G.seeds[i].r * 1.6)) return { k: 'zaad', seed: seeds[i] };
-  let best = null, bd = 1e9; for (const s of shapes) { const q = Math.hypot(x - s.x, y - s.y); if (q < Math.max(21, shapeR(s) * 1.35) && q < bd) { bd = q; best = s; } } if (best) return { k: 'shape', s: best };
+  let best = null, bd = 1e9; for (const s of shapes) { if (mini(s.g)) continue; const q = Math.hypot(x - s.x, y - s.y); if (q < Math.max(21, shapeR(s) * 1.35) && q < bd) { bd = q; best = s; } } if (best) return { k: 'shape', s: best };
   for (const k of DIR_ORDER) { const c = G.cells[k]; if (Math.pow((x - c.x) / (c.rx * c.k * 1.06), 2) + Math.pow((y - c.y) / (c.ry * c.k * 1.06), 2) < 1) return { k: 'cell', g: k }; }
   return { k: 'leeg' };
 }
@@ -846,13 +862,13 @@ cv.addEventListener('pointerdown', e => {
   else if (h.k === 'tempo') { d.a = angle(h.b, x, y); d.v = BPMS.indexOf(T.bpm); } else if (h.k === 'raw') { d.a = angle(h.b, x, y); d.v = T.raw; }
   else if (h.k === 'schuif') slide(d, y);
   else if (h.k === 'shape') { d.size = h.s.size; d.edge = h.s.edge; d.was = sel === h.s; sel = h.s; }
-  else if (h.k === 'cell') d.vol = genres[h.g].vol;
+  else if (h.k === 'cell') { d.vol = genres[h.g].vol; if (mini(h.g)) d.kijk = setTimeout(() => { if (ptr.get(e.pointerId) === d && !d.moved) { d.gekeken = true; front = h.g; sel = byId(h.g, sel.type); } }, 380); }      // vasthouden: alleen kijken, om er losse klanken uit te pakken
   else if (h.k === 'leeg') { const n = performance.now(); empties = [...empties.filter(q => n - q < 1600), n]; if (empties.length >= 5) { empties = []; $('hulp').hidden = false; } }
 });
 function slide(d, y) { const b = G.slid[d.i]; let v = clamp((b.y1 - y) / (b.y1 - b.y0), 0, 1); if (d.i === 2 && Math.abs(v - .5) < .05) v = .5; setP(sel, SL[d.i], v); }
 cv.addEventListener('pointermove', e => {
   const d = ptr.get(e.pointerId), [x, y] = unview(e.clientX, e.clientY);
-  if (!d) { const h = state === 'klaar' ? { k: 'leeg' } : hit(x, y); hover = e.pointerType === 'touch' ? null : h; cv.style.cursor = h.k === 'leeg' ? 'default' : h.k === 'teken' ? 'crosshair' : ['toon', 'tempo', 'raw', 'shape', 'zaad'].includes(h.k) ? 'grab' : 'pointer'; return; }
+  if (!d) { const h = state === 'klaar' ? { k: 'leeg' } : hit(x, y); hover = e.pointerType === 'touch' ? null : h; oog.w = clamp(e.clientX / W * 2 - 1, -1, 1); cv.style.cursor = h.k === 'leeg' ? 'default' : h.k === 'teken' ? 'crosshair' : ['toon', 'tempo', 'raw', 'shape', 'zaad'].includes(h.k) ? 'grab' : 'pointer'; return; }
   const dx = x - d.sx, dy = y - d.sy, dist = Math.hypot(dx, dy); if (dist > 6) d.moved = true;
   if (d.k === 'teken') pen(d, x, y);
   else if (d.k === 'stap') { const h = hit(x, y); if (h.k === 'stap' && h.i !== d.li) { d.li = h.i; toggleStep(sel, h.i, d.on); } }
@@ -884,7 +900,7 @@ function up(e) {
   else if (d.k === 'zaad' && !d.moved) {                                            // tik op een vondst: zijn ritme op de gekozen vorm, nog een tik = weer terug
     const z = d.seed, b = z.back; if (b && b.s === sel && b.now === sel.pat.join()) { sel.pat = b.pat; z.back = null; } else { const pat = [...sel.pat]; rhythm(sel, i => z.steps.has(i)); z.back = { s: sel, pat, now: sel.pat.join() }; if (!sel.on) setOn(sel, true); }
   }
-  else if (d.k === 'cell' && !d.moved) { if (run) pending = pending === d.g ? null : d.g; else takeover(d.g); sel = byId(d.g, sel.type); }
+  else if (d.k === 'cell' && !d.moved) { if (d.gekeken) return; front = d.g; if (run) pending = pending === d.g ? null : d.g; else takeover(d.g); sel = byId(d.g, sel.type); }
   else if (d.k === 'carry') {
     const src = d.s ? i => note(d.s.pat[i]) : i => d.seed.steps.has(i), to = d.to;
     if (to && to.k === 'ring') { if (!d.s) rhythm(sel, src); }
@@ -913,12 +929,12 @@ addEventListener('keydown', e => {
   if (k === ' ') { e.preventDefault(); state === 'stil' ? begin() : finish(); }
   else if (k === 't') { do1('dreun'); dreunTap(); }
   else if (PADKEY[k]) press(PADKEY[k]);
-  else if ('1234'.includes(k)) { const x = DIR_ORDER[+k - 1]; run ? pending = x : takeover(x); }
+  else if ('1234'.includes(k)) { const x = DIR_ORDER[+k - 1]; run ? pending = x : takeover(x); sel = byId(x, sel.type); }
 });
 addEventListener('keyup', e => { const p = PADKEY[e.key.toLowerCase()]; if (p) letGo(p); });
 addEventListener('blur', () => { for (const k in pads) pads[k] = 0; if (K.ac) applyAll(); });
 $('hulp').onclick = () => { $('hulp').hidden = true; };
 addEventListener('resize', resize);
 fresh = snap(); resize(); setInterval(tick, 25); requestAnimationFrame(frame);
-window.LIVE = { get state() { return state; }, get take() { return take; }, get run() { return run; }, get key() { return key; }, get sel() { return sel; }, get rec() { return rec; }, T, shapes, G, pads, genres, level: BOUWER.level, begin, finish, restart, view, foc, links, get coach() { return coach; }, get vox() { return vox; }, mouthT, now, dreunTap, get dreunOn() { return dreunOn; } };   // om te testen
+window.LIVE = { fx, flits, vlieg, get front() { return front; }, get state() { return state; }, get take() { return take; }, get run() { return run; }, get key() { return key; }, get sel() { return sel; }, get rec() { return rec; }, T, shapes, G, pads, genres, level: BOUWER.level, begin, finish, restart, view, foc, links, get coach() { return coach; }, get vox() { return vox; }, mouthT, now, dreunTap, get dreunOn() { return dreunOn; } };   // om te testen
 })();

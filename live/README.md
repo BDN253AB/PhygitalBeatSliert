@@ -16,13 +16,14 @@ Dit is de live-versie van [PhygitalBeatSliert](../README.md), de bouwer waarin j
 2. Tik op een **bel** om van genre te wisselen, of op losse **vormen** om genres te mengen.
 3. Druk op de **finishvlag** als het klaar is. Daarna kun je luisteren, de **mp3** bewaren of opnieuw beginnen.
 
-De allereerste keer wijst een gloeidruppel de weg: wat je aan kunt zetten (alles met kriebelende haartjes) en hoe je het bijstelt. Doe je het na, dan gaat hij door naar het volgende.
+De allereerste keer wijst een klein druppeltje een paar keer heel kort de weg. Daarna is het weg.
 
 ## De vier bellen
 
 Elke bel is een genre: downtempo, reggaeton, schranz en drill. Ze lopen gelijk op één klok. Wat oplicht, klinkt; wat wazig is, zwijgt.
 
 - **Tik op een lege plek in een bel:** dat genre neemt het op de volgende maat over, met zijn eigen tempo.
+- **Op de telefoon** zie je één genre groot; de andere drie zijn kleine bellen erboven. Tik erop om te wisselen. Houd er een vast om hem alleen te bekijken: dan kun je er losse vormen uit bijmengen terwijl de rest doorspeelt.
 - **Sleep een bel omhoog of omlaag:** het hele genre harder of zachter.
 
 | Vorm | Geluid |
@@ -104,6 +105,8 @@ Andere toetsen: **spatie** is begin en eind, **1 t/m 4** kiest een genre.
 - Raak een knop aan en er loopt licht naar alles waar hij op werkt. De rest raakt onscherp.
 - Hard is groot, scherp is stekelig, een dicht filter is wazig, een open filter is dun en korrelig, galm geeft schimmen.
 - Bovenin groeit per maat een gekleurde kraal. Het sterretje staat op één minuut; dan is ook de ring om de finishvlag rond. Je mag gewoon doorgaan.
+- Alles wat klinkt gloeit. De kick laat het beeld schudden en een klap trekt het naar je toe.
+- Af en toe licht de achtergrond onverwacht op met een patroon, of scheert er een vorm langs. Staat op je toestel 'minder beweging' aan, dan is dat veel rustiger.
 
 ## Begin, eind en opnieuw
 
